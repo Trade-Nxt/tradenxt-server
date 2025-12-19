@@ -1,0 +1,230 @@
+const mongoose = require('mongoose');
+
+const customerSchema = new mongoose.Schema({
+  customerCode: {
+    type: String,
+    unique: true
+  },
+  companyName: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  // Multi-branch support fields
+  customerType: {
+    type: String,
+    enum: ['main_admin', 'branch'],
+    default: 'main_admin'
+  },
+  parentCustomerId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer',
+    default: null
+  },
+  mainAdminId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer',
+    default: null
+  },
+  branchCode: {
+    type: String,
+    sparse: true,
+    uppercase: true
+  },
+  branchName: {
+    type: String,
+    trim: true
+  },
+  gstNumber: String,
+  panNumber: String,
+  contactDetails: {
+    primaryContact: {
+      type: String,
+      required: true
+    },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true
+    },
+    phone: {
+      type: String,
+      required: true
+    },
+    alternatePhone: String
+  },
+  addresses: {
+    billing: {
+      street: String,
+      city: String,
+      state: String,
+      pincode: String,
+      country: {
+        type: String,
+        default: 'India'
+      }
+    },
+    shipping: [{
+      name: String,
+      street: String,
+      city: String,
+      state: String,
+      pincode: String,
+      isDefault: {
+        type: Boolean,
+        default: false
+      }
+    }]
+  },
+  locations: [{
+    name: {
+      type: String,
+      required: true
+    },
+    type: {
+      type: String,
+      enum: ['plant', 'warehouse', 'office'],
+      required: true
+    },
+    address: {
+      street: String,
+      city: String,
+      state: String,
+      pincode: String
+    },
+    monthlyBudget: {
+      type: Number,
+      default: 0
+    },
+    budgetUsed: {
+      type: Number,
+      default: 0
+    },
+    budgetPeriod: {
+      type: String,
+      enum: ['monthly', 'quarterly'],
+      default: 'monthly'
+    },
+    isActive: {
+      type: Boolean,
+      default: true
+    }
+  }],
+  onboarding: {
+    currentStep: {
+      type: Number,
+      default: 1
+    },
+    steps: [{
+      stepNumber: Number,
+      name: String,
+      isCompleted: {
+        type: Boolean,
+        default: false
+      },
+      completedAt: Date,
+      completedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+      }
+    }],
+    isCompleted: {
+      type: Boolean,
+      default: false
+    }
+  },
+  settings: {
+    accessModes: [{
+      type: String,
+      enum: ['web', 'mobile']
+    }],
+    paymentTerms: {
+      type: String,
+      enum: ['net_15', 'net_30', 'net_45', 'advance'],
+      default: 'net_30'
+    },
+    approvalRequired: {
+      type: Boolean,
+      default: true
+    },
+    maxOrderValue: Number,
+    autoApprovalLimit: Number
+  },
+  documents: [{
+    type: {
+      type: String,
+      enum: ['gst_certificate', 'pan_card', 'agreement'],
+      required: true
+    },
+    fileName: String,
+    filePath: String,
+    uploadedAt: {
+      type: Date,
+      default: Date.now
+    }
+  }],
+  isActive: {
+    type: Boolean,
+    default: true
+  }
+}, {
+  timestamps: true
+});
+
+// Virtual field for branches
+customerSchema.virtual('branches', {
+  ref: 'Customer',
+  localField: '_id',
+  foreignField: 'parentCustomerId'
+});
+
+// Auto-generate customer code
+customerSchema.pre('save', async function(next) {
+  if (!this.customerCode) {
+    const timestamp = Date.now().toString().slice(-6);
+    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+    this.customerCode = `CUST${timestamp}${random}`;
+  }
+  
+  // Auto-generate branch code for branches
+  if (this.customerType === 'branch' && !this.branchCode) {
+    const timestamp = Date.now().toString().slice(-6);
+    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+    this.branchCode = `BR${timestamp}${random}`;
+  }
+  
+  // Set mainAdminId for branches
+  if (this.customerType === 'branch' && this.parentCustomerId && !this.mainAdminId) {
+    this.mainAdminId = this.parentCustomerId;
+  }
+  
+  next();
+});
+
+// Initialize onboarding steps
+customerSchema.pre('save', function(next) {
+  if (this.isNew && this.onboarding.steps.length === 0) {
+    this.onboarding.steps = [
+      { stepNumber: 1, name: 'Company Details' },
+      { stepNumber: 2, name: 'Address Information' },
+      { stepNumber: 3, name: 'Location Setup' },
+      { stepNumber: 4, name: 'User Creation' },
+      { stepNumber: 5, name: 'Document Upload' },
+      { stepNumber: 6, name: 'Settings Configuration' }
+    ];
+  }
+  next();
+});
+
+// Indexes for efficient queries
+customerSchema.index({ parentCustomerId: 1 });
+customerSchema.index({ mainAdminId: 1 });
+customerSchema.index({ branchCode: 1 });
+customerSchema.index({ customerType: 1 });
+
+// Enable virtuals in JSON
+customerSchema.set('toJSON', { virtuals: true });
+customerSchema.set('toObject', { virtuals: true });
+
+module.exports = mongoose.model('Customer', customerSchema);

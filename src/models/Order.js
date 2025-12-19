@@ -1,0 +1,258 @@
+const mongoose = require('mongoose');
+const { ORDER_STATUS, APPROVAL_STATUS } = require('../config/constants');
+
+const orderSchema = new mongoose.Schema({
+  orderNumber: {
+    type: String,
+    unique: true
+  },
+  customerId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer',
+    required: true
+  },
+  // Branch order fields
+  branchId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer',
+    default: null
+  },
+  requiresApproval: {
+    type: Boolean,
+    default: false
+  },
+  approvalStatus: {
+    type: String,
+    enum: ['pending', 'approved', 'rejected', 'not_required'],
+    default: 'not_required'
+  },
+  approvedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  approvedAt: {
+    type: Date,
+    default: null
+  },
+  rejectionReason: {
+    type: String,
+    default: null
+  },
+  locationId: {
+    type: mongoose.Schema.Types.ObjectId,
+    required: false
+  },
+  placedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
+  },
+  items: [{
+    productId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Product',
+      required: true
+    },
+    sku: String,
+    name: String,
+    quantity: {
+      type: Number,
+      required: true,
+      min: 1
+    },
+    unitPrice: {
+      type: Number,
+      required: true,
+      min: 0
+    },
+    discountPercent: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100
+    },
+    discountAmount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    taxableAmount: {
+      type: Number,
+      required: true,
+      min: 0
+    },
+    gstRate: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 100
+    },
+    gstAmount: {
+      type: Number,
+      required: true,
+      min: 0
+    },
+    totalAmount: {
+      type: Number,
+      required: true,
+      min: 0
+    }
+  }],
+  totals: {
+    subtotal: {
+      type: Number,
+      required: true,
+      min: 0
+    },
+    totalDiscount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    taxableAmount: {
+      type: Number,
+      required: true,
+      min: 0
+    },
+    gstTotal: {
+      type: Number,
+      required: true,
+      min: 0
+    },
+    grandTotal: {
+      type: Number,
+      required: true,
+      min: 0
+    }
+  },
+  deliveryDetails: {
+    type: {
+      address: {
+        street: String,
+        city: String,
+        state: String,
+        pincode: String
+      },
+      expectedDate: Date,
+      instructions: String
+    },
+    required: false
+  },
+  purchaseOrder: {
+    number: String,
+    document: String, // S3 path
+    uploadedAt: Date
+  },
+  status: {
+    type: String,
+    enum: Object.values(ORDER_STATUS),
+    default: ORDER_STATUS.DRAFT
+  },
+  budgetCheck: {
+    monthlyBudget: Number,
+    usedBudget: Number,
+    remainingBudget: Number,
+    isWithinBudget: {
+      type: Boolean,
+      default: true
+    }
+  },
+  approvals: [{
+    level: {
+      type: Number,
+      required: true
+    },
+    approverId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true
+    },
+    status: {
+      type: String,
+      enum: Object.values(APPROVAL_STATUS),
+      default: APPROVAL_STATUS.PENDING
+    },
+    comments: String,
+    timestamp: {
+      type: Date,
+      default: Date.now
+    },
+    isRequired: {
+      type: Boolean,
+      default: true
+    }
+  }],
+  vendors: [{
+    vendorId: mongoose.Schema.Types.ObjectId,
+    vendorName: String,
+    assignedItems: [mongoose.Schema.Types.ObjectId], // References to items._id
+    status: {
+      type: String,
+      enum: ['assigned', 'confirmed', 'processing', 'shipped', 'delivered'],
+      default: 'assigned'
+    },
+    expectedDelivery: Date,
+    documents: [{
+      type: {
+        type: String,
+        enum: ['invoice', 'challan', 'pod', 'grn']
+      },
+      fileName: String,
+      filePath: String,
+      uploadedAt: {
+        type: Date,
+        default: Date.now
+      }
+    }]
+  }],
+  timeline: [{
+    status: String,
+    timestamp: {
+      type: Date,
+      default: Date.now
+    },
+    updatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    comments: String,
+    metadata: mongoose.Schema.Types.Mixed
+  }]
+}, {
+  timestamps: true
+});
+
+// Auto-generate order number
+orderSchema.pre('save', async function(next) {
+  if (!this.orderNumber) {
+    const year = new Date().getFullYear();
+    const timestamp = Date.now();
+    const random = Math.floor(Math.random() * 1000);
+    this.orderNumber = `ORD-${year}-${timestamp}-${random}`;
+  }
+  next();
+});
+
+// Add timeline entry on status change
+orderSchema.pre('save', function(next) {
+  if (this.isModified('status') && !this.isNew) {
+    this.timeline.push({
+      status: this.status,
+      timestamp: new Date(),
+      updatedBy: this.placedBy, // Will be overridden in controller
+      comments: `Status changed to ${this.status}`
+    });
+  }
+  next();
+});
+
+// Compound indexes for performance
+orderSchema.index({ customerId: 1, status: 1 });
+orderSchema.index({ branchId: 1 });
+orderSchema.index({ approvalStatus: 1 });
+orderSchema.index({ requiresApproval: 1, approvalStatus: 1 });
+orderSchema.index({ createdAt: -1 });
+orderSchema.index({ 'items.productId': 1 });
+
+module.exports = mongoose.model('Order', orderSchema);

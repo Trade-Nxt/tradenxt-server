@@ -1,0 +1,181 @@
+const Budget = require('../models/Budget');
+const Customer = require('../models/Customer');
+
+// Allocate budget to branch
+const allocateBranchBudget = async (req, res) => {
+  try {
+    const { branchId, allocatedAmount, period, startDate, endDate, notes } = req.body;
+
+    // Verify branch exists
+    const branch = await Customer.findOne({
+      _id: branchId,
+      customerType: 'branch'
+    });
+
+    if (!branch) {
+      return res.status(404).json({ error: 'Branch not found' });
+    }
+
+    // Create or update budget
+    const budget = new Budget({
+      customerId: branch.mainAdminId,
+      branchId: branch._id,
+      budgetType: 'branch',
+      allocatedAmount,
+      usedAmount: 0,
+      period: period || 'monthly',
+      startDate: startDate || new Date(),
+      endDate: endDate || new Date(new Date().setMonth(new Date().getMonth() + 1)),
+      allocatedBy: req.user._id,
+      isActive: true,
+      metadata: {
+        notes: notes || ''
+      }
+    });
+
+    await budget.save();
+
+    res.status(201).json({
+      message: 'Budget allocated successfully',
+      budget
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+// Get main customer budget overview
+const getMainBudget = async (req, res) => {
+  try {
+    const customerId = req.user.customerId._id;
+
+    // Get all branch budgets
+    const branchBudgets = await Budget.find({
+      customerId,
+      budgetType: 'branch',
+      isActive: true
+    }).populate('branchId', 'branchName branchCode');
+
+    // Calculate totals
+    const totalAllocated = branchBudgets.reduce((sum, b) => sum + b.allocatedAmount, 0);
+    const totalUsed = branchBudgets.reduce((sum, b) => sum + b.usedAmount, 0);
+    const totalAvailable = totalAllocated - totalUsed;
+
+    res.json({
+      summary: {
+        totalAllocated,
+        totalUsed,
+        totalAvailable,
+        utilizationPercentage: totalAllocated > 0 ? (totalUsed / totalAllocated * 100).toFixed(2) : 0
+      },
+      branchBudgets
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Get branch budget
+const getBranchBudget = async (req, res) => {
+  try {
+    const { branchId } = req.params;
+
+    // Branch users can only see their own budget
+    if (req.user.userType === 'branch_user' && req.user.branchId.toString() !== branchId) {
+      return res.status(403).json({ error: 'Access denied to this branch' });
+    }
+
+    const budget = await Budget.findOne({
+      branchId,
+      isActive: true,
+      startDate: { $lte: new Date() },
+      endDate: { $gte: new Date() }
+    }).populate('branchId', 'branchName branchCode')
+      .populate('allocatedBy', 'firstName lastName');
+
+    if (!budget) {
+      return res.status(404).json({ error: 'No active budget found for this branch' });
+    }
+
+    res.json({ budget });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Get budget overview (all budgets)
+const getBudgetOverview = async (req, res) => {
+  try {
+    const customerId = req.user.customerId._id;
+
+    const budgets = await Budget.find({
+      customerId,
+      isActive: true
+    }).populate('branchId', 'branchName branchCode')
+      .populate('allocatedBy', 'firstName lastName')
+      .sort({ createdAt: -1 });
+
+    const summary = {
+      totalBudgets: budgets.length,
+      totalAllocated: budgets.reduce((sum, b) => sum + b.allocatedAmount, 0),
+      totalUsed: budgets.reduce((sum, b) => sum + b.usedAmount, 0),
+      totalAvailable: budgets.reduce((sum, b) => sum + b.availableAmount, 0)
+    };
+
+    res.json({
+      summary,
+      budgets
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Update branch budget allocation
+const updateBranchBudget = async (req, res) => {
+  try {
+    const { branchId } = req.params;
+    const { allocatedAmount, notes } = req.body;
+
+    const budget = await Budget.findOne({
+      branchId,
+      isActive: true,
+      startDate: { $lte: new Date() },
+      endDate: { $gte: new Date() }
+    });
+
+    if (!budget) {
+      return res.status(404).json({ error: 'No active budget found' });
+    }
+
+    // Cannot reduce below used amount
+    if (allocatedAmount < budget.usedAmount) {
+      return res.status(400).json({ 
+        error: 'Cannot reduce budget below used amount',
+        usedAmount: budget.usedAmount
+      });
+    }
+
+    budget.allocatedAmount = allocatedAmount;
+    if (notes) {
+      budget.metadata.notes = notes;
+    }
+
+    await budget.save();
+
+    res.json({
+      message: 'Budget updated successfully',
+      budget
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+module.exports = {
+  allocateBranchBudget,
+  getMainBudget,
+  getBranchBudget,
+  getBudgetOverview,
+  updateBranchBudget
+};

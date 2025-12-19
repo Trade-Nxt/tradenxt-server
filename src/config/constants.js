@@ -1,0 +1,41 @@
+const USER_ROLES = {
+  SUPER_ADMIN: 'super_admin',
+  OPS_ADMIN: 'ops_admin',
+  CUSTOMER_ADMIN: 'customer_admin',
+  APPROVER: 'approver',
+  PURCHASER: 'purchaser',
+  VIEWER: 'viewer'
+};
+
+const ORDER_STATUS = {
+  DRAFT: 'draft',
+  PENDING_APPROVAL: 'pending_approval',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  PROCESSING: 'processing',
+  PARTIALLY_SHIPPED: 'partially_shipped',
+  SHIPPED: 'shipped',
+  DELIVERED: 'delivered',
+  CANCELLED: 'cancelled'
+};
+
+const VENDOR_STATUS = {
+  ASSIGNED: 'assigned',
+  CONFIRMED: 'confirmed',
+  PROCESSING: 'processing',
+  SHIPPED: 'shipped',
+  DELIVERED: 'delivered'
+};
+
+const APPROVAL_STATUS = {
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected'
+};
+
+module.exports = {
+  USER_ROLES,
+  ORDER_STATUS,
+  APPROVAL_STATUS,
+  VENDOR_STATUS
+};

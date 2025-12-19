@@ -1,0 +1,359 @@
+const Customer = require('../models/Customer');
+const User = require('../models/User');
+const { uploadToS3, getSignedUrl } = require('../services/fileUpload');
+const { sendWelcomeEmail, sendOnboardingStepEmail, sendUserCreatedEmail } = require('../services/emailService');
+const { generateSecurePassword } = require('../utils/generatePassword');
+const { USER_ROLES } = require('../config/constants');
+
+const createCustomer = async (req, res) => {
+  try {
+    console.log('Request body:', JSON.stringify(req.body, null, 2));
+    const { users, ...customerData } = req.body;
+    console.log('Users extracted:', users);
+    console.log('Users length:', users?.length);
+    
+    const customer = new Customer(customerData);
+    await customer.save();
+    console.log('Customer saved:', customer._id);
+
+    // Create users if provided
+    const createdUsers = [];
+    if (users && users.length > 0) {
+      console.log('Creating users:', JSON.stringify(users, null, 2));
+      for (const userData of users) {
+        try {
+          const user = new User({
+            email: userData.email,
+            password: userData.password,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            role: userData.role,
+            customerId: customer._id,
+            phone: customerData.contactDetails.phone
+          });
+          await user.save();
+          createdUsers.push(user._id);
+          console.log('User created successfully:', user._id);
+        } catch (userError) {
+          console.error('Error creating user:', userError.message, userError.stack);
+        }
+      }
+    } else {
+      console.log('No users to create');
+    }
+
+    res.status(201).json({
+      message: 'Customer created successfully',
+      customer: {
+        id: customer._id,
+        customerCode: customer.customerCode,
+        companyName: customer.companyName,
+        onboardingStep: customer.onboarding.currentStep
+      },
+      usersCreated: createdUsers.length
+    });
+  } catch (error) {
+    console.error('Error creating customer:', error);
+    res.status(400).json({ error: error.message });
+  }
+};
+
+const getCustomers = async (req, res) => {
+  try {
+    const { page = 1, limit = 10, search, status } = req.query;
+    const query = {};
+
+    if (search) {
+      query.$or = [
+        { companyName: { $regex: search, $options: 'i' } },
+        { customerCode: { $regex: search, $options: 'i' } },
+        { gstNumber: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    if (status) {
+      query.isActive = status === 'active';
+    }
+
+    const customers = await Customer.find(query)
+      .limit(limit * 1)
+      .skip((page - 1) * limit)
+      .sort({ createdAt: -1 });
+
+    // Get users for each customer
+    const customersWithUsers = await Promise.all(
+      customers.map(async (customer) => {
+        const users = await User.find({ customerId: customer._id }).select('-password');
+        return {
+          ...customer.toObject(),
+          users
+        };
+      })
+    );
+
+    const total = await Customer.countDocuments(query);
+
+    res.json({
+      customers: customersWithUsers,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        pages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const getCustomer = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.id);
+    
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    // Get users for this customer
+    const users = await User.find({ customerId: customer._id }).select('-password');
+
+    // Generate signed URLs for documents
+    const documentsWithUrls = customer.documents.map(doc => ({
+      ...doc.toObject(),
+      downloadUrl: getSignedUrl(doc.filePath)
+    }));
+
+    res.json({
+      ...customer.toObject(),
+      documents: documentsWithUrls,
+      users
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const updateCustomer = async (req, res) => {
+  try {
+    const customer = await Customer.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
+
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    res.json({
+      message: 'Customer updated successfully',
+      customer
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+const deleteCustomer = async (req, res) => {
+  try {
+    const customer = await Customer.findByIdAndDelete(req.params.id);
+    
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    await User.deleteMany({ customerId: req.params.id });
+
+    res.json({ message: 'Customer deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const addLocation = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.id);
+    
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    customer.locations.push(req.body);
+    await customer.save();
+
+    res.json({
+      message: 'Location added successfully',
+      location: customer.locations[customer.locations.length - 1]
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+const updateLocation = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.id);
+    
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    const location = customer.locations.id(req.params.locationId);
+    if (!location) {
+      return res.status(404).json({ error: 'Location not found' });
+    }
+
+    Object.assign(location, req.body);
+    await customer.save();
+
+    res.json({
+      message: 'Location updated successfully',
+      location
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+const createUser = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.id);
+    
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    const tempPassword = generateSecurePassword();
+    
+    const user = new User({
+      ...req.body,
+      customerId: customer._id,
+      password: tempPassword
+    });
+    await user.save();
+
+    // Send user creation email
+    // await sendUserCreatedEmail(
+    //   user.email,
+    //   `${user.firstName} ${user.lastName}`,
+    //   tempPassword,
+    //   customer.companyName
+    // );
+
+    res.status(201).json({
+      message: 'User created successfully',
+      user: {
+        id: user._id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role
+      }
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+const getOnboardingStatus = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.id).select('onboarding');
+    
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    res.json(customer.onboarding);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const completeOnboardingStep = async (req, res) => {
+  try {
+    const { stepNumber } = req.body;
+    const customer = await Customer.findById(req.params.id);
+    
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    const step = customer.onboarding.steps.find(s => s.stepNumber === stepNumber);
+    if (!step) {
+      return res.status(400).json({ error: 'Invalid step number' });
+    }
+
+    step.isCompleted = true;
+    step.completedAt = new Date();
+    step.completedBy = req.user._id;
+
+    // Update current step to next incomplete step
+    const nextStep = customer.onboarding.steps.find(s => !s.isCompleted);
+    customer.onboarding.currentStep = nextStep ? nextStep.stepNumber : stepNumber;
+
+    // Check if all steps completed
+    const allCompleted = customer.onboarding.steps.every(s => s.isCompleted);
+    customer.onboarding.isCompleted = allCompleted;
+
+    await customer.save();
+
+    // Send notification email
+    // await sendOnboardingStepEmail(
+    //   customer.contactDetails.email,
+    //   step.name,
+    //   customer.companyName
+    // );
+
+    res.json({
+      message: 'Onboarding step completed',
+      onboarding: customer.onboarding
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+const uploadDocument = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    const customer = await Customer.findById(req.params.id);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    const uploadResult = await uploadToS3(req.file, `customers/${customer.customerCode}`);
+    
+    customer.documents.push({
+      type: req.body.documentType,
+      fileName: uploadResult.fileName,
+      filePath: uploadResult.filePath
+    });
+
+    await customer.save();
+
+    res.json({
+      message: 'Document uploaded successfully',
+      document: customer.documents[customer.documents.length - 1]
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+module.exports = {
+  createCustomer,
+  getCustomers,
+  getCustomer,
+  updateCustomer,
+  deleteCustomer,
+  addLocation,
+  updateLocation,
+  createUser,
+  getOnboardingStatus,
+  completeOnboardingStep,
+  uploadDocument
+};

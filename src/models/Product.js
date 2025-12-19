@@ -1,0 +1,125 @@
+const mongoose = require('mongoose');
+
+const productSchema = new mongoose.Schema({
+  sku: {
+    type: String,
+    unique: true,
+    uppercase: true
+  },
+  name: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  description: {
+    type: String,
+    trim: true
+  },
+  shortDescription: {
+    type: String,
+    trim: true,
+    maxlength: 200
+  },
+  categoryId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Category',
+    required: true
+  },
+  brand: {
+    type: String,
+    trim: true
+  },
+  specifications: [{
+    name: {
+      type: String,
+      required: true
+    },
+    value: {
+      type: String,
+      required: true
+    },
+    unit: String
+  }],
+  images: [{
+    url: String,
+    alt: String,
+    isPrimary: {
+      type: Boolean,
+      default: false
+    }
+  }],
+  pricing: {
+    basePrice: {
+      type: Number,
+      required: true,
+      min: 0
+    },
+    mrp: {
+      type: Number,
+      min: 0
+    },
+    gstRate: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 100
+    },
+    hsnCode: {
+      type: String,
+      required: true
+    }
+  },
+  inventory: {
+    unit: {
+      type: String,
+      enum: ['piece', 'kg', 'meter', 'liter', 'box', 'set'],
+      required: true
+    },
+    minOrderQty: {
+      type: Number,
+      default: 1,
+      min: 1
+    },
+    maxOrderQty: {
+      type: Number,
+      min: 1
+    },
+    stockStatus: {
+      type: String,
+      enum: ['in_stock', 'low_stock', 'out_of_stock'],
+      default: 'in_stock'
+    }
+  },
+  tags: [String],
+  isActive: {
+    type: Boolean,
+    default: true
+  }
+}, {
+  timestamps: true
+});
+
+// Auto-generate SKU if not provided
+productSchema.pre('save', async function(next) {
+  if (!this.sku) {
+    const count = await mongoose.model('Product').countDocuments();
+    this.sku = `PRD${String(count + 1).padStart(4, '0')}`;
+  }
+  next();
+});
+
+// Ensure only one primary image
+productSchema.pre('save', function(next) {
+  const primaryImages = this.images.filter(img => img.isPrimary);
+  if (primaryImages.length > 1) {
+    this.images.forEach((img, index) => {
+      if (index > 0) img.isPrimary = false;
+    });
+  }
+  next();
+});
+
+// Text index for search
+productSchema.index({ name: 'text', description: 'text', brand: 'text' });
+
+module.exports = mongoose.model('Product', productSchema);
