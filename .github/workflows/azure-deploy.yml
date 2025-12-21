@@ -1,4 +1,4 @@
-name: Deploy to Azure App Service
+name: Build and Push to Azure Container Registry
 
 on:
   push:
@@ -7,45 +7,32 @@ on:
   workflow_dispatch:
 
 env:
-  AZURE_WEBAPP_NAME: tradenxt-api
-  NODE_VERSION: '20.x'
+  REGISTRY: tradenxtregistry.azurecr.io
+  IMAGE_NAME: tradenxt-server
 
 jobs:
-  build-and-deploy:
+  build-and-push:
     runs-on: ubuntu-latest
     
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        cache: 'npm'
-
-    - name: Install dependencies
-      run: npm ci
-
-    - name: Run tests
-      run: npm test --if-present
-
-    - name: Create deployment package
-      run: |
-        zip -r deploy.zip . -x "*.git*" "node_modules/*" "coverage/*" "*.log"
-
-    - name: Deploy to Azure Web App
-      uses: azure/webapps-deploy@v2
-      with:
-        app-name: ${{ env.AZURE_WEBAPP_NAME }}
-        publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-        package: deploy.zip
-
     - name: Azure Login
       uses: azure/login@v1
       with:
         creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-    - name: Restart App Service
+    - name: Login to Azure Container Registry
+      uses: azure/docker-login@v1
+      with:
+        login-server: ${{ env.REGISTRY }}
+        username: ${{ secrets.ACR_USERNAME }}
+        password: ${{ secrets.ACR_PASSWORD }}
+
+    - name: Build and push Docker image
       run: |
-        az webapp restart --name ${{ env.AZURE_WEBAPP_NAME }} --resource-group tradenxt-rg
+        docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} .
+        docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest .
+        docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+        docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
