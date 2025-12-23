@@ -144,6 +144,16 @@ const orderSchema = new mongoose.Schema({
     document: String, // S3 path
     uploadedAt: Date
   },
+  invoiceId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Invoice',
+    default: null
+  },
+  invoiceStatus: {
+    type: String,
+    enum: ['not_generated', 'generated', 'sent'],
+    default: 'not_generated'
+  },
   status: {
     type: String,
     enum: Object.values(ORDER_STATUS),
