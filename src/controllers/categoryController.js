@@ -1,4 +1,5 @@
 const Category = require('../models/Category');
+const Product = require('../models/Product');
 
 const createCategory = async (req, res) => {
   try {
@@ -12,24 +13,27 @@ const createCategory = async (req, res) => {
 
 const getCategories = async (req, res) => {
   try {
-    const { page = 1, limit = 10, search, level } = req.query;
-    const query = {};
+    const { page = 1, limit = 100, search, level1, level2, level3 } = req.query;
+    const query = { isActive: true };
 
     if (search) {
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { code: { $regex: search, $options: 'i' } }
+        { categoryId: { $regex: search, $options: 'i' } },
+        { level1MainCategory: { $regex: search, $options: 'i' } },
+        { level2SubCategory: { $regex: search, $options: 'i' } },
+        { level3ProductType: { $regex: search, $options: 'i' } },
+        { hsnCode: { $regex: search, $options: 'i' } }
       ];
     }
 
-    if (level) {
-      query.level = parseInt(level);
-    }
+    if (level1) query.level1MainCategory = level1;
+    if (level2) query.level2SubCategory = level2;
+    if (level3) query.level3ProductType = level3;
 
     const categories = await Category.find(query)
       .limit(limit * 1)
       .skip((page - 1) * limit)
-      .sort({ createdAt: -1 });
+      .sort({ categoryId: 1 });
 
     const total = await Category.countDocuments(query);
 
@@ -77,6 +81,11 @@ const updateCategory = async (req, res) => {
 
 const deleteCategory = async (req, res) => {
   try {
+    const productCount = await Product.countDocuments({ category: req.params.id });
+    if (productCount > 0) {
+      return res.status(400).json({ error: `Cannot delete category. ${productCount} products are associated with it.` });
+    }
+
     const category = await Category.findByIdAndDelete(req.params.id);
     if (!category) {
       return res.status(404).json({ error: 'Category not found' });
@@ -87,10 +96,90 @@ const deleteCategory = async (req, res) => {
   }
 };
 
+const getLevel1Categories = async (req, res) => {
+  try {
+    const categories = await Category.distinct('level1MainCategory', { isActive: true });
+    res.json({ categories: categories.sort() });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const getLevel2Categories = async (req, res) => {
+  try {
+    const { level1 } = req.params;
+    const categories = await Category.distinct('level2SubCategory', { 
+      level1MainCategory: level1,
+      isActive: true 
+    });
+    res.json({ categories: categories.sort() });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const getLevel3Categories = async (req, res) => {
+  try {
+    const { level1, level2 } = req.params;
+    const categories = await Category.find({ 
+      level1MainCategory: level1,
+      level2SubCategory: level2,
+      isActive: true 
+    }).select('level3ProductType categoryId hsnCode');
+    res.json({ categories });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const getCategoryByHSN = async (req, res) => {
+  try {
+    const { hsnCode } = req.params;
+    const category = await Category.findOne({ hsnCode, isActive: true });
+    if (!category) {
+      return res.status(404).json({ error: 'Category not found' });
+    }
+    res.json(category);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const getCategoryHierarchy = async (req, res) => {
+  try {
+    const categories = await Category.find({ isActive: true }).sort({ categoryId: 1 });
+    
+    const hierarchy = {};
+    categories.forEach(cat => {
+      if (!hierarchy[cat.level1MainCategory]) {
+        hierarchy[cat.level1MainCategory] = {};
+      }
+      if (!hierarchy[cat.level1MainCategory][cat.level2SubCategory]) {
+        hierarchy[cat.level1MainCategory][cat.level2SubCategory] = [];
+      }
+      hierarchy[cat.level1MainCategory][cat.level2SubCategory].push({
+        _id: cat._id,
+        categoryId: cat.categoryId,
+        level3ProductType: cat.level3ProductType,
+        hsnCode: cat.hsnCode
+      });
+    });
+
+    res.json({ hierarchy });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 module.exports = {
   createCategory,
   getCategories,
   getCategory,
   updateCategory,
-  deleteCategory
+  deleteCategory,
+  getLevel1Categories,
+  getLevel2Categories,
+  getLevel3Categories,
+  getCategoryByHSN,
+  getCategoryHierarchy
 };
