@@ -45,7 +45,142 @@ const getUser = async (req, res) => {
   }
 };
 
+const createUser = async (req, res) => {
+  try {
+    const { firstName, lastName, email, contactNo, departmentName, designation, branchName, branchLocation } = req.body;
+
+    if (!firstName || !lastName) {
+      return res.status(400).json({ 
+        error: 'firstName and lastName are required' 
+      });
+    }
+
+    if (!email) {
+      return res.status(400).json({ 
+        error: 'email is required' 
+      });
+    }
+
+    if (!contactNo) {
+      return res.status(400).json({ 
+        error: 'contactNo is required' 
+      });
+    }
+
+    // Check if email already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ 
+        error: 'Email already exists. Please use a different email.' 
+      });
+    }
+
+    // Generate temporary password
+    const tempPassword = Math.random().toString(36).slice(-8);
+
+    // Create user
+    const user = new User({
+      email,
+      password: tempPassword,
+      firstName,
+      lastName,
+      phone: contactNo,
+      role: 'purchaser',
+      userType: 'main_admin',
+      canApproveOrders: false,
+      canCreateBranches: false,
+      isActive: true
+    });
+
+    await user.save();
+
+    res.status(201).json({
+      message: 'User created successfully',
+      user: {
+        _id: user._id,
+        name: `${user.firstName} ${user.lastName}`,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        isActive: user.isActive,
+        createdAt: user.createdAt
+      }
+    });
+  } catch (error) {
+    console.error('Error creating user:', error);
+    res.status(400).json({ error: error.message });
+  }
+};
+
+const updateUser = async (req, res) => {
+  try {
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    ).select('-password');
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({
+      message: 'User updated successfully',
+      user
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+const deleteUser = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Check if ID is a valid MongoDB ObjectId
+    if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    const user = await User.findByIdAndDelete(id);
+    
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({ message: 'User deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const updateUserStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { isActive: status === 'active' },
+      { new: true }
+    ).select('-password');
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({
+      message: 'User status updated successfully',
+      user
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
 module.exports = {
   getUsers,
-  getUser
+  getUser,
+  createUser,
+  updateUser,
+  deleteUser,
+  updateUserStatus
 };

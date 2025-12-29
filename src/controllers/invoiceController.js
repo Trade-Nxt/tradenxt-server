@@ -12,7 +12,7 @@ exports.generateInvoice = async (req, res) => {
       return res.status(404).json({ error: 'Order not found' });
     }
 
-    if (order.approvalStatus !== 'approved' && order.approvalStatus !== 'not_required') {
+    if (order.status !== 'approved' && order.status !== 'pending_approval') {
       return res.status(400).json({ error: 'Order must be approved before generating invoice' });
     }
 
@@ -25,22 +25,32 @@ exports.generateInvoice = async (req, res) => {
     // Calculate due date based on payment terms
     const invoiceDate = new Date();
     const dueDate = new Date(invoiceDate);
-    const days = parseInt(paymentTerms.split(' ')[1]);
+    const days = parseInt(paymentTerms.split(' ')[1]) || 30;
     dueDate.setDate(dueDate.getDate() + days);
 
-    const invoice = new Invoice({
+    // Create simplified invoice structure
+    const invoiceData = {
       orderId: order._id,
-      customerId: order.customerId,
-      branchId: order.branchId,
       invoiceDate,
       dueDate,
-      items: order.items,
-      totals: order.totals,
+      amount: order.totals?.grandTotal || 0,
       paymentTerms,
       notes,
       generatedBy: req.user._id,
       status: 'sent'
-    });
+    };
+    
+    // Add customerId only if it exists
+    if (order.customerId) {
+      invoiceData.customerId = order.customerId;
+    }
+    
+    // Add branchId only if it exists
+    if (order.branchId) {
+      invoiceData.branchId = order.branchId;
+    }
+
+    const invoice = new Invoice(invoiceData);
 
     await invoice.save();
 
@@ -55,7 +65,7 @@ exports.generateInvoice = async (req, res) => {
     });
   } catch (error) {
     console.error('Generate invoice error:', error);
-    res.status(500).json({ error: 'Failed to generate invoice' });
+    res.status(500).json({ error: error.message || 'Failed to generate invoice' });
   }
 };
 

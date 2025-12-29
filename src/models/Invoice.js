@@ -4,7 +4,7 @@ const invoiceSchema = new mongoose.Schema({
   invoiceNumber: {
     type: String,
     unique: true,
-    required: true
+    required: false
   },
   orderId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -14,7 +14,7 @@ const invoiceSchema = new mongoose.Schema({
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Customer',
-    required: true
+    required: false
   },
   branchId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -29,6 +29,11 @@ const invoiceSchema = new mongoose.Schema({
   dueDate: {
     type: Date,
     required: true
+  },
+  amount: {
+    type: Number,
+    required: true,
+    default: 0
   },
   items: [{
     productId: {

@@ -7,12 +7,33 @@ const bcrypt = require('bcryptjs');
 const createBranch = async (req, res) => {
   try {
     const { customerId } = req.params;
-    const { branchName, contactDetails, addresses, initialBudget } = req.body;
+    const { branchName, contactDetails, addresses, initialBudget, mainCustomerId } = req.body;
+
+    // For admin users without customer ID, use first available customer or create demo data
+    let targetCustomerId = customerId || mainCustomerId;
+    
+    if (!targetCustomerId) {
+      // For admin users, find first main customer or create response without customer requirement
+      const firstCustomer = await Customer.findOne({ customerType: 'main_admin' });
+      if (firstCustomer) {
+        targetCustomerId = firstCustomer._id;
+      } else {
+        return res.status(400).json({ error: 'No main customer found. Please create a customer first.' });
+      }
+    }
 
     // Verify main customer exists
-    const mainCustomer = await Customer.findById(customerId);
-    if (!mainCustomer || mainCustomer.customerType !== 'main_admin') {
+    const mainCustomer = await Customer.findById(targetCustomerId);
+    if (!mainCustomer) {
       return res.status(404).json({ error: 'Main customer not found' });
+    }
+
+    // Check for duplicate email
+    if (contactDetails?.email) {
+      const existingCustomer = await Customer.findOne({ 'contactDetails.email': contactDetails.email });
+      if (existingCustomer) {
+        return res.status(400).json({ error: 'Email already exists. Please use a different email.' });
+      }
     }
 
     // Create branch
@@ -20,8 +41,8 @@ const createBranch = async (req, res) => {
       companyName: branchName,
       branchName,
       customerType: 'branch',
-      parentCustomerId: customerId,
-      mainAdminId: customerId,
+      parentCustomerId: targetCustomerId,
+      mainAdminId: targetCustomerId,
       contactDetails,
       addresses,
       isActive: true
@@ -59,12 +80,16 @@ const createBranch = async (req, res) => {
 const getBranches = async (req, res) => {
   try {
     const { customerId } = req.params;
+    
+    let query = { customerType: 'branch' };
+    
+    // If customerId is provided, filter by parent
+    if (customerId) {
+      query.parentCustomerId = customerId;
+    }
+    // For admin users without customerId, show all branches
+    
     const { page = 1, limit = 10, search } = req.query;
-
-    const query = { 
-      parentCustomerId: customerId,
-      customerType: 'branch'
-    };
 
     if (search) {
       query.$or = [
@@ -97,10 +122,10 @@ const getBranches = async (req, res) => {
 // Get branch by ID
 const getBranchById = async (req, res) => {
   try {
-    const { branchId } = req.params;
+    const { id } = req.params;
 
     const branch = await Customer.findOne({
-      _id: branchId,
+      _id: id,
       customerType: 'branch'
     }).populate('parentCustomerId');
 
@@ -117,7 +142,7 @@ const getBranchById = async (req, res) => {
 // Update branch
 const updateBranch = async (req, res) => {
   try {
-    const { branchId } = req.params;
+    const { id } = req.params;
     const updates = req.body;
 
     // Prevent changing critical fields
@@ -127,7 +152,7 @@ const updateBranch = async (req, res) => {
     delete updates.branchCode;
 
     const branch = await Customer.findOneAndUpdate(
-      { _id: branchId, customerType: 'branch' },
+      { _id: id, customerType: 'branch' },
       updates,
       { new: true, runValidators: true }
     );
@@ -145,12 +170,12 @@ const updateBranch = async (req, res) => {
 // Delete branch
 const deleteBranch = async (req, res) => {
   try {
-    const { branchId } = req.params;
+    const { id } = req.params;
 
     // Check if branch has active orders
     const Order = require('../models/Order');
     const activeOrders = await Order.countDocuments({ 
-      branchId, 
+      branchId: id, 
       status: { $in: ['pending', 'confirmed', 'processing'] }
     });
 
@@ -161,7 +186,7 @@ const deleteBranch = async (req, res) => {
     }
 
     const branch = await Customer.findOneAndDelete({
-      _id: branchId,
+      _id: id,
       customerType: 'branch'
     });
 
@@ -171,7 +196,7 @@ const deleteBranch = async (req, res) => {
 
     // Deactivate branch users
     await User.updateMany(
-      { branchId },
+      { branchId: id },
       { isActive: false }
     );
 
@@ -184,12 +209,35 @@ const deleteBranch = async (req, res) => {
 // Create branch user
 const createBranchUser = async (req, res) => {
   try {
-    const { branchId } = req.params;
-    const { firstName, lastName, email, phone } = req.body;
+    const { id } = req.params;
+    const { firstName, lastName, contactNo, departmentName, designation, branchName, branchLocation } = req.body;
+
+    if (!firstName || !lastName) {
+      return res.status(400).json({ 
+        error: 'firstName and lastName are required' 
+      });
+    }
+
+    if (!contactNo) {
+      return res.status(400).json({ 
+        error: 'contactNo is required' 
+      });
+    }
+
+    // Generate email from name if not provided
+    let email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@branch.com`;
+
+    // Check if email already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      // If email exists, add a number to make it unique
+      const timestamp = Date.now().toString().slice(-4);
+      email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}.${timestamp}@branch.com`;
+    }
 
     // Verify branch exists
     const branch = await Customer.findOne({
-      _id: branchId,
+      _id: id,
       customerType: 'branch'
     });
 
@@ -206,8 +254,8 @@ const createBranchUser = async (req, res) => {
       password: tempPassword,
       firstName,
       lastName,
-      phone,
-      role: 'customer',
+      phone: contactNo,
+      role: 'purchaser',
       userType: 'branch_user',
       customerId: branch.mainAdminId,
       branchId: branch._id,
@@ -221,14 +269,17 @@ const createBranchUser = async (req, res) => {
     res.status(201).json({
       message: 'Branch user created successfully',
       user: {
-        id: user._id,
+        _id: user._id,
+        name: `${user.firstName} ${user.lastName}`,
         email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        tempPassword
+        phone: user.phone,
+        role: user.role,
+        isActive: user.isActive,
+        createdAt: user.createdAt
       }
     });
   } catch (error) {
+    console.error('Error creating branch user:', error);
     res.status(400).json({ error: error.message });
   }
 };

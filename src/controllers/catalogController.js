@@ -4,6 +4,62 @@ const CustomerProductCatalog = require('../models/CustomerProductCatalog');
 const getCustomerCatalog = async (req, res) => {
   try {
     const customerId = req.user.customerId;
+    const userRole = req.user.role;
+    
+    // If admin user, show all products
+    if (!customerId && (userRole === 'super_admin' || userRole === 'ops_admin')) {
+      const { category, search, page = 1, limit = 50 } = req.query;
+      
+      let query = { isActive: true };
+      if (category) {
+        query.categoryId = category;
+      }
+      if (search) {
+        query.$or = [
+          { name: { $regex: search, $options: 'i' } },
+          { sku: { $regex: search, $options: 'i' } },
+          { description: { $regex: search, $options: 'i' } }
+        ];
+      }
+      
+      const total = await Product.countDocuments(query);
+      const products = await Product.find(query)
+        .populate('categoryId')
+        .skip((page - 1) * limit)
+        .limit(parseInt(limit))
+        .lean();
+      
+      const formattedProducts = products.map(product => ({
+        _id: product._id,
+        name: product.name,
+        sku: product.sku,
+        description: product.description,
+        brand: product.brand,
+        category: product.categoryId,
+        images: product.images || [],
+        customPrice: product.pricing?.basePrice || 0,
+        basePrice: product.pricing?.basePrice || 0,
+        mrp: product.pricing?.mrp || 0,
+        gstRate: product.pricing?.gstRate || 0,
+        hsnCode: product.pricing?.hsnCode || '',
+        unit: product.inventory?.unit || '',
+        minOrderQty: product.inventory?.minOrderQty || 1,
+        stockStatus: product.inventory?.stockStatus || 'out_of_stock',
+        inStock: product.inventory?.stockStatus === 'in_stock',
+        isActive: product.isActive,
+        tags: product.tags || []
+      }));
+      
+      return res.json({
+        products: formattedProducts,
+        pagination: {
+          page: parseInt(page),
+          limit: parseInt(limit),
+          total,
+          pages: Math.ceil(total / limit)
+        }
+      });
+    }
     
     if (!customerId) {
       return res.status(400).json({ error: 'Customer ID not found' });

@@ -50,6 +50,10 @@ const userSchema = new mongoose.Schema({
     ref: 'Customer',
     default: null
   },
+  branchIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer'
+  }],
   canApproveOrders: {
     type: Boolean,
     default: false

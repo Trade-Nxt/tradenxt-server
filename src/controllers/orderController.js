@@ -11,9 +11,13 @@ const createOrder = async (req, res) => {
   try {
     const { items, locationId, deliveryAddress, purchaseOrderNumber, expectedDeliveryDate } = req.body;
 
-    // Validate items
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: 'Items array is required' });
+    // For admin users, customerId can be provided in request body (optional)
+    // For customer users, use their own customerId
+    let customerId;
+    if (req.user.role === 'super_admin' || req.user.role === 'ops_admin') {
+      customerId = req.body.customerId || null; // Optional for admin users
+    } else {
+      customerId = req.user.customerId;
     }
 
     // Fetch products and calculate pricing
@@ -30,7 +34,7 @@ const createOrder = async (req, res) => {
 
       // Get customer-specific pricing
       const catalogEntry = await CustomerProductCatalog.findOne({
-        customerId: req.user.customerId,
+        customerId: customerId,
         productId: item.productId,
         isActive: true
       });
@@ -65,7 +69,7 @@ const createOrder = async (req, res) => {
     if (locationId) {
       try {
         budgetCheck = await BudgetService.checkBudget(
-          req.user.customerId,
+          customerId,
           locationId,
           grandTotal
         );
@@ -75,13 +79,13 @@ const createOrder = async (req, res) => {
       }
     }
 
-    // Determine if order requires approval (branch users)
-    const requiresApproval = req.user.userType === 'branch_user';
+    // All orders require approval by default
+    const requiresApproval = true;
     const branchId = req.user.branchId || null;
 
     // Create order object
     const orderData = {
-      customerId: req.user.customerId,
+      customerId: customerId,
       branchId,
       requiresApproval,
       approvalStatus: requiresApproval ? 'pending' : 'not_required',
@@ -115,14 +119,8 @@ const createOrder = async (req, res) => {
       order.approvals = [];
     }
 
-    // Set initial status based on approval requirement
-    if (requiresApproval) {
-      order.status = ORDER_STATUS.PENDING_APPROVAL;
-    } else if (requiredApprovals.length > 0) {
-      order.status = ORDER_STATUS.PENDING_APPROVAL;
-    } else {
-      order.status = ORDER_STATUS.APPROVED;
-    }
+    // Set initial status - all orders start as pending approval
+    order.status = ORDER_STATUS.PENDING_APPROVAL;
 
     // Add initial timeline entry
     order.timeline.push({
@@ -136,7 +134,7 @@ const createOrder = async (req, res) => {
 
     // Update budget usage only if locationId is provided
     if (locationId) {
-      await BudgetService.updateLocationBudgetUsage(req.user.customerId, locationId);
+      await BudgetService.updateLocationBudgetUsage(customerId, locationId);
     }
 
     // Send approval notifications if needed

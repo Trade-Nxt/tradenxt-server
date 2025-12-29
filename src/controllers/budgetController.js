@@ -47,7 +47,35 @@ const allocateBranchBudget = async (req, res) => {
 // Get main customer budget overview
 const getMainBudget = async (req, res) => {
   try {
-    const customerId = req.user.customerId._id;
+    const customerId = req.user.customerId;
+    const userRole = req.user.role;
+    
+    // If admin user, show all budgets across all customers
+    if (!customerId && (userRole === 'super_admin' || userRole === 'ops_admin')) {
+      const allBudgets = await Budget.find({
+        budgetType: 'branch',
+        isActive: true
+      }).populate('branchId', 'branchName branchCode')
+        .populate('customerId', 'companyName');
+      
+      const totalAllocated = allBudgets.reduce((sum, b) => sum + b.allocatedAmount, 0);
+      const totalUsed = allBudgets.reduce((sum, b) => sum + b.usedAmount, 0);
+      const totalAvailable = totalAllocated - totalUsed;
+      
+      return res.json({
+        summary: {
+          totalAllocated,
+          totalUsed,
+          totalAvailable,
+          utilizationPercentage: totalAllocated > 0 ? (totalUsed / totalAllocated * 100).toFixed(2) : 0
+        },
+        branchBudgets: allBudgets
+      });
+    }
+    
+    if (!customerId) {
+      return res.status(400).json({ error: 'Customer ID not found' });
+    }
 
     // Get all branch budgets
     const branchBudgets = await Budget.find({
@@ -106,7 +134,11 @@ const getBranchBudget = async (req, res) => {
 // Get budget overview (all budgets)
 const getBudgetOverview = async (req, res) => {
   try {
-    const customerId = req.user.customerId._id;
+    const customerId = req.user.customerId;
+    
+    if (!customerId) {
+      return res.status(400).json({ error: 'Customer ID not found' });
+    }
 
     const budgets = await Budget.find({
       customerId,

@@ -233,14 +233,6 @@ const createUser = async (req, res) => {
     });
     await user.save();
 
-    // Send user creation email
-    // await sendUserCreatedEmail(
-    //   user.email,
-    //   `${user.firstName} ${user.lastName}`,
-    //   tempPassword,
-    //   customer.companyName
-    // );
-
     res.status(201).json({
       message: 'User created successfully',
       user: {
@@ -253,6 +245,101 @@ const createUser = async (req, res) => {
     });
   } catch (error) {
     res.status(400).json({ error: error.message });
+  }
+};
+
+const getCustomerUsers = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.id);
+    
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    const users = await User.find({ customerId: customer._id }).select('-password');
+
+    res.json({
+      users: users.map(user => ({
+        _id: user._id,
+        name: `${user.firstName} ${user.lastName}`,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        customerId: user.customerId,
+        branchIds: user.branchIds || [],
+        isActive: user.isActive,
+        createdAt: user.createdAt
+      }))
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const updateCustomerUser = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.id);
+    
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.userId, customerId: customer._id },
+      {
+        firstName: req.body.name?.split(' ')[0] || req.body.firstName,
+        lastName: req.body.name?.split(' ').slice(1).join(' ') || req.body.lastName,
+        email: req.body.email,
+        phone: req.body.phone,
+        role: req.body.role,
+        branchIds: req.body.branchIds
+      },
+      { new: true, runValidators: true }
+    ).select('-password');
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({
+      message: 'User updated successfully',
+      user: {
+        _id: user._id,
+        name: `${user.firstName} ${user.lastName}`,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        customerId: user.customerId,
+        branchIds: user.branchIds || [],
+        isActive: user.isActive,
+        createdAt: user.createdAt
+      }
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+const deleteCustomerUser = async (req, res) => {
+  try {
+    const customer = await Customer.findById(req.params.id);
+    
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    const user = await User.findOneAndDelete({
+      _id: req.params.userId,
+      customerId: customer._id
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({ message: 'User deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 };
 
@@ -353,6 +440,9 @@ module.exports = {
   addLocation,
   updateLocation,
   createUser,
+  getCustomerUsers,
+  updateCustomerUser,
+  deleteCustomerUser,
   getOnboardingStatus,
   completeOnboardingStep,
   uploadDocument

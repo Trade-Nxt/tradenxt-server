@@ -29,12 +29,40 @@ router.use(authenticate);
 
 // Order creation and management
 router.post('/', 
-  authorize([USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.APPROVER, USER_ROLES.PURCHASER]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.APPROVER, USER_ROLES.PURCHASER]),
   validate(orderCreateSchema),
   createOrder
 );
 
 router.get('/', getOrders);
+
+// Pending approval orders (must be before /:id route)
+router.get('/pending-approval', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.APPROVER]),
+  async (req, res) => {
+    try {
+      const customerId = req.user.customerId;
+      const userRole = req.user.role;
+      const Order = require('../models/Order');
+      
+      let query = { status: 'pending_approval' };
+      
+      // Only filter by customerId for non-admin users
+      if (customerId && userRole !== 'super_admin' && userRole !== 'ops_admin') {
+        query.customerId = customerId;
+      }
+      
+      const orders = await Order.find(query)
+        .populate('customerId', 'companyName')
+        .populate('placedBy', 'firstName lastName')
+        .sort({ createdAt: -1 });
+      
+      res.json({ orders });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+);
 
 router.get('/:id', getOrder);
 
@@ -74,7 +102,7 @@ router.post('/:id/documents',
 
 // Order cancellation
 router.delete('/:id', 
-  authorize([USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.APPROVER, USER_ROLES.PURCHASER]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.APPROVER, USER_ROLES.PURCHASER]),
   validate(orderCancelSchema),
   cancelOrder
 );

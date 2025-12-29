@@ -73,7 +73,7 @@ app.use('/api/v1/catalog', catalogRoutes);
 app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/reports', reportRoutes);
-app.use('/api/v1', branchRoutes);
+app.use('/api/v1/branches', branchRoutes);
 app.use('/api/v1', orderApprovalRoutes);
 app.use('/api/v1', budgetRoutes);
 app.use('/api/v1/invoices', invoiceRoutes);
