@@ -1,6 +1,6 @@
 const User = require('../models/User');
 const Customer = require('../models/Customer');
-const { APPROVAL_STATUS } = require('../config/constants');
+const { APPROVAL_STATUS, ORDER_STATUS } = require('../config/constants');
 
 class ApprovalService {
   static async determineApprovals(order) {
@@ -117,10 +117,10 @@ class ApprovalService {
 
       if (rejectedApprovals.length > 0) {
         // If any approval is rejected, reject the entire order
-        order.status = 'rejected';
+        order.status = ORDER_STATUS.REJECTED;
       } else if (pendingApprovals.length === 0) {
         // All approvals complete, approve the order
-        order.status = 'approved';
+        order.status = ORDER_STATUS.APPROVED;
       }
 
       await order.save();

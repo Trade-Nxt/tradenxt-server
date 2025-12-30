@@ -129,7 +129,10 @@ exports.getInvoiceByOrderId = async (req, res) => {
       .populate('generatedBy', 'firstName lastName email');
 
     if (!invoice) {
-      return res.status(404).json({ error: 'Invoice not found for this order' });
+      return res.json({ 
+        invoice: null, 
+        message: 'No invoice generated for this order yet' 
+      });
     }
 
     res.json({ invoice });

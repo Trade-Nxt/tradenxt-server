@@ -1,5 +1,6 @@
 const Order = require('../models/Order');
 const Budget = require('../models/Budget');
+const { ORDER_STATUS } = require('../config/constants');
 
 // Get pending approval orders
 const getPendingApprovalOrders = async (req, res) => {
@@ -90,7 +91,7 @@ const approveOrder = async (req, res) => {
     order.approvalStatus = 'approved';
     order.approvedBy = req.user._id;
     order.approvedAt = new Date();
-    order.status = 'confirmed';
+    order.status = ORDER_STATUS.APPROVED;
     
     order.timeline.push({
       status: 'approved',
@@ -135,7 +136,7 @@ const rejectOrder = async (req, res) => {
     order.approvedBy = req.user._id;
     order.approvedAt = new Date();
     order.rejectionReason = rejectionReason;
-    order.status = 'cancelled';
+    order.status = ORDER_STATUS.CANCELLED;
     
     order.timeline.push({
       status: 'rejected',
