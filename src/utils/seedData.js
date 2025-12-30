@@ -13,7 +13,7 @@ const seedDefaultAdmin = async () => {
     }
 
     // Create default admin user
-    const hashedPassword = await bcrypt.hash('TradeNXT@2024', 12);
+    const hashedPassword = await bcrypt.hash('admin123', 12);
     
     const adminUser = new User({
       firstName: 'TradeNXT',
@@ -32,7 +32,7 @@ const seedDefaultAdmin = async () => {
     logger.info('Default admin user created successfully');
     console.log('✅ Default admin user created:');
     console.log('   Email: admin@tradenxt.com');
-    console.log('   Password: TradeNXT@2024');
+    console.log('   Password: admin123');
     
   } catch (error) {
     logger.error('Error creating default admin user:', error);
