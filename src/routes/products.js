@@ -6,11 +6,12 @@ const {
   updateProduct,
   deleteProduct,
   uploadProductImages,
+  deleteProductImage,
   searchProducts,
   bulkUpload
 } = require('../controllers/productController');
 const { authenticate, authorize } = require('../middleware/auth');
-const { upload } = require('../services/fileUpload');
+const { upload } = require('../services/azureStorage');
 const { validate, productCreateSchema } = require('../middleware/validation');
 const { USER_ROLES } = require('../config/constants');
 
@@ -45,8 +46,14 @@ router.delete('/:id',
 // Image upload
 router.post('/:id/images', 
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
-  upload.array('images', 5),
+  upload.array('images', 10),
   uploadProductImages
+);
+
+// Delete image
+router.delete('/:id/images/:imageIndex', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
+  deleteProductImage
 );
 
 // Bulk operations

@@ -292,6 +292,13 @@ const updateOrderStatus = async (req, res) => {
       return res.status(404).json({ error: 'Order not found' });
     }
 
+    // Check delivery proof before marking as delivered
+    if (status === ORDER_STATUS.DELIVERED && !order.deliveryProof?.imageUrl) {
+      return res.status(400).json({ 
+        error: 'Delivery proof photo is required before marking order as delivered' 
+      });
+    }
+
     // Validate status transition
     const validTransitions = {
       [ORDER_STATUS.APPROVED]: [ORDER_STATUS.PROCESSING],
@@ -455,6 +462,48 @@ const cancelOrder = async (req, res) => {
   }
 };
 
+const uploadDeliveryProof = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No image uploaded' });
+    }
+
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    if (order.status !== ORDER_STATUS.SHIPPED) {
+      return res.status(400).json({ error: 'Order must be in shipped status to upload delivery proof' });
+    }
+
+    const uploadResult = await uploadToS3(req.file, `delivery-proofs/${order.orderNumber}`);
+    
+    order.deliveryProof = {
+      imageUrl: uploadResult.url,
+      uploadedBy: req.user._id,
+      uploadedAt: new Date()
+    };
+
+    order.timeline.push({
+      status: 'delivery_proof_uploaded',
+      timestamp: new Date(),
+      updatedBy: req.user._id,
+      comments: 'Delivery proof uploaded'
+    });
+
+    await order.save();
+
+    res.json({
+      message: 'Delivery proof uploaded successfully',
+      deliveryProof: order.deliveryProof
+    });
+
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
 module.exports = {
   createOrder,
   getOrders,
@@ -464,5 +513,6 @@ module.exports = {
   updateOrderStatus,
   assignVendor,
   uploadOrderDocument,
-  cancelOrder
+  cancelOrder,
+  uploadDeliveryProof
 };

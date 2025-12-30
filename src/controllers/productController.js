@@ -1,6 +1,6 @@
 const Product = require('../models/Product');
 const Category = require('../models/Category');
-const { uploadToS3 } = require('../services/fileUpload');
+const { uploadToAzure } = require('../services/azureStorage');
 
 const createProduct = async (req, res) => {
   try {
@@ -136,27 +136,62 @@ const uploadProductImages = async (req, res) => {
       return res.status(400).json({ error: 'No images uploaded' });
     }
 
+    if (req.files.length > 10) {
+      return res.status(400).json({ error: 'Maximum 10 images allowed' });
+    }
+
     const product = await Product.findById(req.params.id);
     if (!product) {
       return res.status(404).json({ error: 'Product not found' });
     }
 
     const uploadPromises = req.files.map(async (file, index) => {
-      const uploadResult = await uploadToS3(file, `products/${product.sku}`);
+      const uploadResult = await uploadToAzure(file, `products/${product.sku || product._id}`);
       return {
-        url: uploadResult.filePath,
-        alt: `${product.name} - Image ${index + 1}`,
+        url: uploadResult.url,
+        alt: `${product.name} - Image ${product.images.length + index + 1}`,
         isPrimary: index === 0 && product.images.length === 0
       };
     });
 
     const newImages = await Promise.all(uploadPromises);
     product.images.push(...newImages);
+    
+    // Limit to 10 images total
+    if (product.images.length > 10) {
+      product.images = product.images.slice(0, 10);
+    }
+    
     await product.save();
 
     res.json({
       message: 'Images uploaded successfully',
-      images: newImages
+      images: product.images
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+const deleteProductImage = async (req, res) => {
+  try {
+    const { id, imageIndex } = req.params;
+    
+    const product = await Product.findById(id);
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    if (imageIndex < 0 || imageIndex >= product.images.length) {
+      return res.status(400).json({ error: 'Invalid image index' });
+    }
+
+    product.images.splice(imageIndex, 1);
+    await product.save();
+
+    res.json({
+      message: 'Image deleted successfully',
+      images: product.images
     });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -233,6 +268,7 @@ module.exports = {
   updateProduct,
   deleteProduct,
   uploadProductImages,
+  deleteProductImage,
   searchProducts,
   bulkUpload
 };

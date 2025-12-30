@@ -144,6 +144,14 @@ const orderSchema = new mongoose.Schema({
     document: String, // S3 path
     uploadedAt: Date
   },
+  deliveryProof: {
+    imageUrl: String,
+    uploadedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    uploadedAt: Date
+  },
   invoiceId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Invoice',

@@ -8,7 +8,8 @@ const {
   updateOrderStatus,
   assignVendor,
   uploadOrderDocument,
-  cancelOrder
+  cancelOrder,
+  uploadDeliveryProof
 } = require('../controllers/orderController');
 const { authenticate, authorize } = require('../middleware/auth');
 const { upload } = require('../services/fileUpload');
@@ -98,6 +99,13 @@ router.post('/:id/documents',
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.PURCHASER]),
   upload.single('document'),
   uploadOrderDocument
+);
+
+// Delivery proof upload
+router.post('/:id/delivery-proof', 
+  authorize([USER_ROLES.CUSTOMER_ADMIN]),
+  upload.single('image'),
+  uploadDeliveryProof
 );
 
 // Order cancellation
