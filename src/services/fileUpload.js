@@ -1,17 +1,17 @@
-const AWS = require('aws-sdk');
+const { BlobServiceClient } = require('@azure/storage-blob');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-// Check if AWS is configured
-const useS3 = process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY;
+// Check if Azure Storage is configured
+const useAzure = process.env.AZURE_STORAGE_ACCOUNT_NAME && process.env.AZURE_STORAGE_ACCOUNT_KEY;
 
-// Configure AWS S3
-const s3 = useS3 ? new AWS.S3({
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-  region: process.env.AWS_REGION
-}) : null;
+// Configure Azure Blob Storage
+const blobServiceClient = useAzure ? BlobServiceClient.fromConnectionString(
+  `DefaultEndpointsProtocol=https;AccountName=${process.env.AZURE_STORAGE_ACCOUNT_NAME};AccountKey=${process.env.AZURE_STORAGE_ACCOUNT_KEY};EndpointSuffix=core.windows.net`
+) : null;
+
+const containerName = process.env.AZURE_STORAGE_CONTAINER_NAME || 'tradenxtstorage';
 
 // Multer configuration for memory storage
 const storage = multer.memoryStorage();
@@ -35,9 +35,9 @@ const upload = multer({
   }
 });
 
-const uploadToS3 = async (file, folder = 'documents') => {
-  // Use local storage if S3 not configured
-  if (!useS3) {
+const uploadToAzure = async (file, folder = 'documents') => {
+  // Use local storage if Azure not configured
+  if (!useAzure) {
     const uploadDir = path.join(__dirname, '../../uploads', folder);
     if (!fs.existsSync(uploadDir)) {
       fs.mkdirSync(uploadDir, { recursive: true });
@@ -55,23 +55,23 @@ const uploadToS3 = async (file, folder = 'documents') => {
     };
   }
 
-  // Use S3 if configured
+  // Use Azure Blob Storage if configured
   const fileName = `${folder}/${Date.now()}-${file.originalname}`;
   
-  const params = {
-    Bucket: process.env.AWS_S3_BUCKET,
-    Key: fileName,
-    Body: file.buffer,
-    ContentType: file.mimetype,
-    ACL: 'private'
-  };
-
   try {
-    const result = await s3.upload(params).promise();
+    const containerClient = blobServiceClient.getContainerClient(containerName);
+    const blockBlobClient = containerClient.getBlockBlobClient(fileName);
+    
+    await blockBlobClient.upload(file.buffer, file.buffer.length, {
+      blobHTTPHeaders: {
+        blobContentType: file.mimetype
+      }
+    });
+    
     return {
       fileName: file.originalname,
-      filePath: result.Key,
-      url: result.Location
+      filePath: fileName,
+      url: blockBlobClient.url
     };
   } catch (error) {
     throw new Error(`File upload failed: ${error.message}`);
@@ -79,22 +79,29 @@ const uploadToS3 = async (file, folder = 'documents') => {
 };
 
 const getSignedUrl = (filePath, expiresIn = 3600) => {
-  if (!useS3) {
+  if (!useAzure) {
     // Return local file path
     return `/${filePath}`;
   }
 
-  const params = {
-    Bucket: process.env.AWS_S3_BUCKET,
-    Key: filePath,
-    Expires: expiresIn
-  };
-
-  return s3.getSignedUrl('getObject', params);
+  try {
+    const containerClient = blobServiceClient.getContainerClient(containerName);
+    const blockBlobClient = containerClient.getBlockBlobClient(filePath);
+    
+    // Generate SAS URL with read permissions
+    const sasUrl = blockBlobClient.generateSasUrl({
+      permissions: 'r',
+      expiresOn: new Date(Date.now() + expiresIn * 1000)
+    });
+    
+    return sasUrl;
+  } catch (error) {
+    return `https://${process.env.AZURE_STORAGE_ACCOUNT_NAME}.blob.core.windows.net/${containerName}/${filePath}`;
+  }
 };
 
 const deleteFile = async (filePath) => {
-  if (!useS3) {
+  if (!useAzure) {
     // Delete local file
     const fullPath = path.join(__dirname, '../../', filePath);
     if (fs.existsSync(fullPath)) {
@@ -103,13 +110,10 @@ const deleteFile = async (filePath) => {
     return true;
   }
 
-  const params = {
-    Bucket: process.env.AWS_S3_BUCKET,
-    Key: filePath
-  };
-
   try {
-    await s3.deleteObject(params).promise();
+    const containerClient = blobServiceClient.getContainerClient(containerName);
+    const blockBlobClient = containerClient.getBlockBlobClient(filePath);
+    await blockBlobClient.delete();
     return true;
   } catch (error) {
     throw new Error(`File deletion failed: ${error.message}`);
@@ -118,7 +122,7 @@ const deleteFile = async (filePath) => {
 
 module.exports = {
   upload,
-  uploadToS3,
+  uploadToS3: uploadToAzure, // Keep same function name for compatibility
   getSignedUrl,
   deleteFile
 };

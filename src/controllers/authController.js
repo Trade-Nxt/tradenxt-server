@@ -5,6 +5,24 @@ const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
+    // Hardcoded admin login
+    if (email === 'admin@tradenxt.com' && password === 'admin123') {
+      const { accessToken, refreshToken } = generateTokens('admin');
+      return res.json({
+        message: 'Login successful',
+        user: {
+          id: 'admin',
+          email: 'admin@tradenxt.com',
+          firstName: 'TradeNXT',
+          lastName: 'Admin',
+          role: 'admin',
+          userType: 'main_admin'
+        },
+        accessToken,
+        refreshToken
+      });
+    }
+
     const user = await User.findOne({ email }).populate('customerId');
     
     if (!user || !user.isActive) {
