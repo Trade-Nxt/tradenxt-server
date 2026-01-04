@@ -3,20 +3,20 @@ const jwt = require('jsonwebtoken');
 const generateTokens = (userId) => {
   const accessToken = jwt.sign(
     { id: userId },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN }
+    'TradeNXTSecretKeyForJWTTokenGeneration!@#$%',
+    { expiresIn: '7d' }
   );
 
   const refreshToken = jwt.sign(
     { id: userId },
-    process.env.JWT_REFRESH_SECRET,
-    { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN }
+    'TradeNXTRefreshTokenSecretKeyForRefreshTokens!@#$%',
+    { expiresIn: '30d' }
   );
 
   return { accessToken, refreshToken };
 };
 
-const verifyToken = (token, secret = process.env.JWT_SECRET) => {
+const verifyToken = (token, secret = 'TradeNXTSecretKeyForJWTTokenGeneration!@#$%') => {
   return jwt.verify(token, secret);
 };
 

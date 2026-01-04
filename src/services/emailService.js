@@ -1,9 +1,23 @@
 const { EmailClient } = require('@azure/communication-email');
 
-// Configure Azure Communication Services
-const emailClient = new EmailClient(process.env.AZURE_COMMUNICATION_CONNECTION_STRING);
+// Configure Azure Communication Services with fallback
+let emailClient = null;
+try {
+  if (process.env.AZURE_COMMUNICATION_CONNECTION_STRING) {
+    emailClient = new EmailClient(process.env.AZURE_COMMUNICATION_CONNECTION_STRING);
+  }
+} catch (error) {
+  console.log('Email service not configured, emails will be logged instead');
+}
 
 const sendEmail = async (to, subject, html, text = null) => {
+  if (!emailClient) {
+    console.log(`Email would be sent to: ${to}`);
+    console.log(`Subject: ${subject}`);
+    console.log(`Content: ${html}`);
+    return { status: 'logged' };
+  }
+
   const emailMessage = {
     senderAddress: process.env.EMAIL_FROM,
     content: {

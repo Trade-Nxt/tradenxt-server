@@ -6,7 +6,7 @@ const login = async (req, res) => {
     const { email, password } = req.body;
 
     // Hardcoded admin login
-    if (email === 'admin@tradenxt.com' && password === 'admin123') {
+    if (email === 'admin@tradenxt.com' && password === 'tradenxt123') {
       const { accessToken, refreshToken } = generateTokens('admin');
       return res.json({
         message: 'Login successful',
