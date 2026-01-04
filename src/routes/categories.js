@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate } = require('../middleware/auth');
+const { authenticate, authorize } = require('../middleware/auth');
+const { USER_ROLES } = require('../config/constants');
 const {
   createCategory,
   getCategories,
@@ -22,10 +23,19 @@ router.get('/level2/:level1', getLevel2Categories);
 router.get('/level3/:level1/:level2', getLevel3Categories);
 router.get('/hsn/:hsnCode', getCategoryByHSN);
 
-router.post('/', createCategory);
+router.post('/', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
+  createCategory
+);
 router.get('/', getCategories);
 router.get('/:id', getCategory);
-router.put('/:id', updateCategory);
-router.delete('/:id', deleteCategory);
+router.put('/:id', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
+  updateCategory
+);
+router.delete('/:id', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
+  deleteCategory
+);
 
 module.exports = router;
