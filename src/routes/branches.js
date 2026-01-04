@@ -11,9 +11,8 @@ const {
   createBranchUser
 } = require('../controllers/branchController');
 
-// All routes require authentication and main admin access
+// All routes require authentication
 router.use(authenticate);
-router.use(isMainAdmin);
 
 // Get all branches
 router.get('/', getBranches);
