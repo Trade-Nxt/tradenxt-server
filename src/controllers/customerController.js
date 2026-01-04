@@ -136,14 +136,48 @@ const getCustomer = async (req, res) => {
 
 const updateCustomer = async (req, res) => {
   try {
+    const { users, ...customerData } = req.body;
+    
     const customer = await Customer.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      customerData,
       { new: true, runValidators: true }
     );
 
     if (!customer) {
       return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    // Handle user updates if provided
+    if (users && users.length > 0) {
+      for (const userData of users) {
+        if (userData._id) {
+          // Update existing user
+          await User.findByIdAndUpdate(
+            userData._id,
+            {
+              firstName: userData.firstName,
+              lastName: userData.lastName,
+              email: userData.email,
+              role: userData.role,
+              locationAccess: userData.locationAccess
+            },
+            { new: true, runValidators: true }
+          );
+        } else {
+          // Create new user
+          const user = new User({
+            email: userData.email,
+            password: userData.password,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            role: userData.role,
+            customerId: customer._id,
+            locationAccess: userData.locationAccess
+          });
+          await user.save();
+        }
+      }
     }
 
     res.json({
