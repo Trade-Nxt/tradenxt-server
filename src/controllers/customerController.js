@@ -150,32 +150,52 @@ const updateCustomer = async (req, res) => {
 
     // Handle user updates if provided
     if (users && users.length > 0) {
+      console.log('Processing users:', JSON.stringify(users, null, 2));
       for (const userData of users) {
-        if (userData._id) {
-          // Update existing user
-          await User.findByIdAndUpdate(
-            userData._id,
-            {
+        try {
+          // Clean email - remove mailto: prefix if present
+          const cleanEmail = userData.email?.replace('mailto:', '') || userData.email;
+          
+          // Map old roles to new roles
+          let mappedRole = userData.role;
+          if (userData.role === 'customer_admin') {
+            mappedRole = 'central_admin';
+          } else if (userData.role === 'approver' || userData.role === 'purchaser' || userData.role === 'viewer') {
+            mappedRole = 'branch_admin';
+          }
+          
+          if (userData._id) {
+            // Update existing user
+            console.log('Updating existing user:', userData._id);
+            await User.findByIdAndUpdate(
+              userData._id,
+              {
+                firstName: userData.firstName,
+                lastName: userData.lastName,
+                email: cleanEmail,
+                role: mappedRole,
+                locationAccess: userData.locationAccess
+              },
+              { new: true, runValidators: true }
+            );
+          } else {
+            // Create new user
+            console.log('Creating new user:', cleanEmail);
+            const user = new User({
+              email: cleanEmail,
+              password: userData.password,
               firstName: userData.firstName,
               lastName: userData.lastName,
-              email: userData.email,
-              role: userData.role,
+              role: mappedRole,
+              customerId: customer._id,
               locationAccess: userData.locationAccess
-            },
-            { new: true, runValidators: true }
-          );
-        } else {
-          // Create new user
-          const user = new User({
-            email: userData.email,
-            password: userData.password,
-            firstName: userData.firstName,
-            lastName: userData.lastName,
-            role: userData.role,
-            customerId: customer._id,
-            locationAccess: userData.locationAccess
-          });
-          await user.save();
+            });
+            await user.save();
+            console.log('New user created:', user._id);
+          }
+        } catch (userError) {
+          console.error('Error processing user:', userError.message);
+          console.error('User data:', JSON.stringify(userData, null, 2));
         }
       }
     }
@@ -185,6 +205,7 @@ const updateCustomer = async (req, res) => {
       customer
     });
   } catch (error) {
+    console.error('Error updating customer:', error);
     res.status(400).json({ error: error.message });
   }
 };
