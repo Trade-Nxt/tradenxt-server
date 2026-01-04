@@ -255,7 +255,7 @@ const createBranchUser = async (req, res) => {
       firstName,
       lastName,
       phone: contactNo,
-      role: 'purchaser',
+      role: 'branch_admin',
       userType: 'branch_user',
       customerId: branch.mainAdminId,
       branchId: branch._id,

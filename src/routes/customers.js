@@ -43,12 +43,12 @@ router.get('/',
 );
 
 router.get('/:id', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   getCustomer
 );
 
 router.put('/:id', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   updateCustomer
 );
 
@@ -59,54 +59,54 @@ router.delete('/:id',
 
 // Location Management
 router.post('/:id/locations', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   validate(locationSchema),
   addLocation
 );
 
 router.put('/:id/locations/:locationId', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   validate(locationSchema),
   updateLocation
 );
 
 // User Management
 router.get('/:id/users', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   getCustomerUsers
 );
 
 router.post('/:id/users', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   validate(userCreateForCustomerSchema),
   createUser
 );
 
 router.put('/:id/users/:userId', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   updateCustomerUser
 );
 
 router.delete('/:id/users/:userId', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   deleteCustomerUser
 );
 
 // Onboarding
 router.get('/:id/onboarding', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   getOnboardingStatus
 );
 
 router.post('/:id/onboarding/complete-step', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   validate(onboardingStepSchema),
   completeOnboardingStep
 );
 
 // Document Upload
 router.post('/:id/documents', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   upload.single('document'),
   uploadDocument
 );

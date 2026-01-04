@@ -21,7 +21,7 @@ class ApprovalService {
       if (order.totals.grandTotal > (customer.settings.autoApprovalLimit || 0)) {
         const approver = await User.findOne({
           customerId: order.customerId,
-          role: { $in: ['customer_admin', 'approver'] },
+          role: { $in: ['central_admin', 'branch_admin'] },
           'approvalLimits.maxOrderValue': { $gte: order.totals.grandTotal },
           isActive: true
         }).sort({ 'approvalLimits.maxOrderValue': 1 });
@@ -42,7 +42,7 @@ class ApprovalService {
         
         const seniorApprover = await User.findOne({
           customerId: order.customerId,
-          role: 'customer_admin',
+          role: 'central_admin',
           isActive: true
         });
 
@@ -60,7 +60,7 @@ class ApprovalService {
       if (!order.budgetCheck.isWithinBudget) {
         const budgetApprover = await User.findOne({
           customerId: order.customerId,
-          role: 'customer_admin',
+          role: 'central_admin',
           isActive: true
         });
 
@@ -142,7 +142,7 @@ class ApprovalService {
       const customer = await Customer.findById(customerId);
       const approvers = await User.find({
         customerId,
-        role: { $in: ['customer_admin', 'approver'] },
+        role: { $in: ['central_admin', 'branch_admin'] },
         isActive: true
       }).select('firstName lastName email role approvalLimits');
 
@@ -164,7 +164,7 @@ class ApprovalService {
 
       // High-value approvers
       if (customer.settings?.maxOrderValue && orderValue > customer.settings.maxOrderValue) {
-        const highValueApprovers = approvers.filter(u => u.role === 'customer_admin');
+        const highValueApprovers = approvers.filter(u => u.role === 'central_admin');
         matrix.push({
           level: 2,
           type: 'high_value',
@@ -175,7 +175,7 @@ class ApprovalService {
 
       // Budget exceeded approvers
       if (budgetExceeded) {
-        const budgetExceededApprovers = approvers.filter(u => u.role === 'customer_admin');
+        const budgetExceededApprovers = approvers.filter(u => u.role === 'central_admin');
         matrix.push({
           level: 3,
           type: 'budget_exceeded',

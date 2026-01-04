@@ -30,7 +30,7 @@ const userCreateSchema = z.object({
   firstName: z.string().min(1),
   lastName: z.string().min(1),
   phone: z.string().optional(),
-  role: z.enum(['super_admin', 'ops_admin', 'customer_admin', 'approver', 'purchaser', 'viewer']),
+  role: z.enum(['super_admin', 'ops_admin', 'central_admin', 'branch_admin']),
   customerId: z.string().regex(/^[0-9a-fA-F]{24}$/).optional()
 });
 
@@ -88,7 +88,7 @@ const userCreateForCustomerSchema = z.object({
   firstName: z.string().min(1),
   lastName: z.string().min(1),
   phone: z.string().optional(),
-  role: z.enum(['customer_admin', 'approver', 'purchaser', 'viewer']),
+  role: z.enum(['central_admin', 'branch_admin']),
   locationAccess: z.array(z.object({
     locationId: z.string().regex(/^[0-9a-fA-F]{24}$/),
     permissions: z.array(z.enum(['view', 'order', 'approve']))

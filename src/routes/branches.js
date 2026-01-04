@@ -20,7 +20,7 @@ router.get('/', getBranches);
 
 // Create branch
 router.post('/', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   createBranch
 );
 
@@ -35,7 +35,7 @@ router.delete('/:id', canManageBranches, deleteBranch);
 
 // Branch user management
 router.post('/:id/users', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   (req, res, next) => {
     console.log('Creating branch user with payload:', req.body);
     next();
@@ -45,7 +45,7 @@ router.post('/:id/users',
 
 // Get branch users
 router.get('/:id/users', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   async (req, res) => {
     try {
       const { id } = req.params;
@@ -65,7 +65,7 @@ router.get('/:id/users',
 
 // Update branch user
 router.put('/:id/users/:userId', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   async (req, res) => {
     try {
       const { id, userId } = req.params;
@@ -90,7 +90,7 @@ router.put('/:id/users/:userId',
 
 // Delete branch user
 router.delete('/:id/users/:userId', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   async (req, res) => {
     try {
       const { id, userId } = req.params;
