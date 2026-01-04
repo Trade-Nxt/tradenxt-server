@@ -1,10 +1,8 @@
 const USER_ROLES = {
   SUPER_ADMIN: 'super_admin',
   OPS_ADMIN: 'ops_admin',
-  CUSTOMER_ADMIN: 'customer_admin',
-  APPROVER: 'approver',
-  PURCHASER: 'purchaser',
-  VIEWER: 'viewer'
+  CENTRAL_ADMIN: 'central_admin', // Full access for customer company, approve orders, all access
+  BRANCH_ADMIN: 'branch_admin'    // View and buy products, see invoices and status
 };
 
 const ORDER_STATUS = {
