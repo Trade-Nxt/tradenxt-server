@@ -30,7 +30,7 @@ router.use(authenticate);
 
 // Order creation and management
 router.post('/', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.APPROVER, USER_ROLES.PURCHASER]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
   validate(orderCreateSchema),
   createOrder
 );
@@ -39,7 +39,7 @@ router.get('/', getOrders);
 
 // Pending approval orders (must be before /:id route)
 router.get('/pending-approval', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.APPROVER]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   async (req, res) => {
     try {
       const customerId = req.user.customerId;
@@ -69,13 +69,13 @@ router.get('/:id', getOrder);
 
 // Order approval workflow
 router.post('/:id/approve', 
-  authorize([USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.APPROVER]),
+  authorize([USER_ROLES.CENTRAL_ADMIN]),
   validate(orderApprovalSchema),
   approveOrder
 );
 
 router.post('/:id/reject', 
-  authorize([USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.APPROVER]),
+  authorize([USER_ROLES.CENTRAL_ADMIN]),
   validate(orderApprovalSchema),
   rejectOrder
 );
@@ -96,21 +96,21 @@ router.post('/:id/assign-vendor',
 
 // Document upload
 router.post('/:id/documents', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.PURCHASER]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
   upload.single('document'),
   uploadOrderDocument
 );
 
 // Delivery proof upload
 router.post('/:id/delivery-proof', 
-  authorize([USER_ROLES.CUSTOMER_ADMIN]),
+  authorize([USER_ROLES.CENTRAL_ADMIN]),
   upload.single('image'),
   uploadDeliveryProof
 );
 
 // Order cancellation
 router.delete('/:id', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CUSTOMER_ADMIN, USER_ROLES.APPROVER, USER_ROLES.PURCHASER]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
   validate(orderCancelSchema),
   cancelOrder
 );

@@ -164,12 +164,11 @@ const getOrders = async (req, res) => {
     let query = {};
 
     // Role-based filtering
-    if (req.user.role === 'customer_admin' || req.user.role === 'approver' || 
-        req.user.role === 'purchaser' || req.user.role === 'viewer') {
+    if (req.user.role === 'central_admin' || req.user.role === 'branch_admin') {
       query.customerId = req.user.customerId;
       
-      // Location-based filtering for non-admin roles
-      if (req.user.role !== 'customer_admin' && req.user.locationAccess?.length > 0) {
+      // Location-based filtering for branch admin
+      if (req.user.role === 'branch_admin' && req.user.locationAccess?.length > 0) {
         query.locationId = { $in: req.user.locationAccess.map(l => l.locationId) };
       }
     }
