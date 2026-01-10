@@ -11,7 +11,7 @@ const {
   cancelOrder,
   uploadDeliveryProof
 } = require('../controllers/orderController');
-const { authenticate, authorize } = require('../middleware/auth');
+const { authenticate, authorize, hidePricingForBranchAdmin } = require('../middleware/auth');
 const { upload } = require('../services/fileUpload');
 const { 
   validate, 
@@ -28,9 +28,12 @@ const router = express.Router();
 // All routes require authentication
 router.use(authenticate);
 
+// Apply pricing filter middleware to all order routes
+router.use(hidePricingForBranchAdmin);
+
 // Order creation and management
 router.post('/', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
   validate(orderCreateSchema),
   createOrder
 );
@@ -39,7 +42,7 @@ router.get('/', getOrders);
 
 // Pending approval orders (must be before /:id route)
 router.get('/pending-approval', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   async (req, res) => {
     try {
       const customerId = req.user.customerId;
@@ -49,7 +52,7 @@ router.get('/pending-approval',
       let query = { status: 'pending_approval' };
       
       // Only filter by customerId for non-admin users
-      if (customerId && userRole !== 'super_admin' && userRole !== 'ops_admin') {
+      if (customerId && userRole !== 'super_admin') {
         query.customerId = customerId;
       }
       
@@ -82,21 +85,21 @@ router.post('/:id/reject',
 
 // Order status management
 router.put('/:id/status', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN]),
   validate(orderStatusUpdateSchema),
   updateOrderStatus
 );
 
 // Vendor assignment (admin only for Phase 1)
 router.post('/:id/assign-vendor', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN]),
   validate(vendorAssignmentSchema),
   assignVendor
 );
 
 // Document upload
 router.post('/:id/documents', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
   upload.single('document'),
   uploadOrderDocument
 );
@@ -110,7 +113,7 @@ router.post('/:id/delivery-proof',
 
 // Order cancellation
 router.delete('/:id', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
   validate(orderCancelSchema),
   cancelOrder
 );

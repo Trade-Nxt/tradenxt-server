@@ -14,7 +14,7 @@ const createOrder = async (req, res) => {
     // For admin users, customerId can be provided in request body (optional)
     // For customer users, use their own customerId
     let customerId;
-    if (req.user.role === 'super_admin' || req.user.role === 'ops_admin') {
+    if (req.user.role === 'super_admin') {
       customerId = req.body.customerId || null; // Optional for admin users
     } else {
       customerId = req.user.customerId;
@@ -174,7 +174,7 @@ const getOrders = async (req, res) => {
     }
 
     // Admin can filter by customer
-    if ((req.user.role === 'super_admin' || req.user.role === 'ops_admin') && customerId) {
+    if ((req.user.role === 'super_admin') && customerId) {
       query.customerId = customerId;
     }
 

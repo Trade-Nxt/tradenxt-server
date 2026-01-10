@@ -1,5 +1,6 @@
 const Budget = require('../models/Budget');
 const Customer = require('../models/Customer');
+const BudgetEnhancementRequest = require('../models/BudgetEnhancementRequest');
 
 // Allocate budget to branch
 const allocateBranchBudget = async (req, res) => {
@@ -51,7 +52,7 @@ const getMainBudget = async (req, res) => {
     const userRole = req.user.role;
     
     // If admin user, show all budgets across all customers
-    if (!customerId && (userRole === 'super_admin' || userRole === 'ops_admin')) {
+    if (!customerId && (userRole === 'super_admin')) {
       const allBudgets = await Budget.find({
         budgetType: 'branch',
         isActive: true
@@ -209,5 +210,169 @@ module.exports = {
   getMainBudget,
   getBranchBudget,
   getBudgetOverview,
-  updateBranchBudget
+  updateBranchBudget,
+  createBudgetEnhancementRequest,
+  getBudgetEnhancementRequests,
+  reviewBudgetEnhancementRequest
+};
+
+// Create budget enhancement request (Branch Admin only)
+const createBudgetEnhancementRequest = async (req, res) => {
+  try {
+    const { requestedAmount, justification, priority, requestType } = req.body;
+    
+    if (!req.user.branchId) {
+      return res.status(400).json({ error: 'Branch ID not found for user' });
+    }
+
+    // Get current budget
+    const currentBudget = await Budget.findOne({
+      branchId: req.user.branchId,
+      isActive: true,
+      startDate: { $lte: new Date() },
+      endDate: { $gte: new Date() }
+    });
+
+    if (!currentBudget) {
+      return res.status(404).json({ error: 'No active budget found for your branch' });
+    }
+
+    // Check for existing pending request
+    const existingRequest = await BudgetEnhancementRequest.findOne({
+      branchId: req.user.branchId,
+      status: 'pending'
+    });
+
+    if (existingRequest) {
+      return res.status(400).json({ error: 'You already have a pending budget enhancement request' });
+    }
+
+    const request = new BudgetEnhancementRequest({
+      branchId: req.user.branchId,
+      customerId: req.user.customerId,
+      requestedBy: req.user._id,
+      currentBudget: currentBudget.allocatedAmount,
+      requestedAmount,
+      justification,
+      priority: priority || 'medium',
+      requestType: requestType || 'increase',
+      metadata: {
+        originalRequestedAmount: requestedAmount
+      }
+    });
+
+    await request.save();
+
+    const populatedRequest = await BudgetEnhancementRequest.findById(request._id)
+      .populate('branchId', 'branchName branchCode')
+      .populate('requestedBy', 'firstName lastName email');
+
+    res.status(201).json({
+      message: 'Budget enhancement request submitted successfully',
+      request: populatedRequest
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+// Get budget enhancement requests (Central Admin - all requests, Branch Admin - own requests)
+const getBudgetEnhancementRequests = async (req, res) => {
+  try {
+    const { status, page = 1, limit = 10 } = req.query;
+    let query = {};
+
+    // Branch admins can only see their own requests
+    if (req.user.role === 'branch_admin') {
+      query.branchId = req.user.branchId;
+    } else if (req.user.role === 'central_admin' && req.user.customerId) {
+      // Central admins see requests for their customer
+      query.customerId = req.user.customerId;
+    }
+
+    if (status) {
+      query.status = status;
+    }
+
+    const requests = await BudgetEnhancementRequest.find(query)
+      .populate('branchId', 'branchName branchCode')
+      .populate('requestedBy', 'firstName lastName email')
+      .populate('reviewedBy', 'firstName lastName email')
+      .limit(limit * 1)
+      .skip((page - 1) * limit)
+      .sort({ createdAt: -1 });
+
+    const total = await BudgetEnhancementRequest.countDocuments(query);
+
+    res.json({
+      requests,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        pages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Review budget enhancement request (Central Admin only)
+const reviewBudgetEnhancementRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const { status, reviewComments, approvedAmount } = req.body;
+
+    if (!['approved', 'rejected'].includes(status)) {
+      return res.status(400).json({ error: 'Status must be either approved or rejected' });
+    }
+
+    const request = await BudgetEnhancementRequest.findById(requestId);
+    if (!request) {
+      return res.status(404).json({ error: 'Budget enhancement request not found' });
+    }
+
+    if (request.status !== 'pending') {
+      return res.status(400).json({ error: 'Request has already been reviewed' });
+    }
+
+    request.status = status;
+    request.reviewedBy = req.user._id;
+    request.reviewedAt = new Date();
+    request.reviewComments = reviewComments;
+
+    if (status === 'approved') {
+      const finalApprovedAmount = approvedAmount || request.requestedAmount;
+      request.metadata.approvedAmount = finalApprovedAmount;
+      request.metadata.effectiveDate = new Date();
+      
+      // Update the actual budget
+      const budget = await Budget.findOne({
+        branchId: request.branchId,
+        isActive: true,
+        startDate: { $lte: new Date() },
+        endDate: { $gte: new Date() }
+      });
+
+      if (budget) {
+        budget.allocatedAmount += finalApprovedAmount;
+        await budget.save();
+      }
+    }
+
+    await request.save();
+
+    const populatedRequest = await BudgetEnhancementRequest.findById(request._id)
+      .populate('branchId', 'branchName branchCode')
+      .populate('requestedBy', 'firstName lastName email')
+      .populate('reviewedBy', 'firstName lastName email');
+
+    res.json({
+      message: `Budget enhancement request ${status} successfully`,
+      request: populatedRequest
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
 };

@@ -7,11 +7,14 @@ const {
   deleteCatalogEntry,
   toggleActivation
 } = require('../controllers/pricingController');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, restrictBranchAdminAccess } = require('../middleware/auth');
 
 const router = express.Router();
 
 router.use(authenticate);
+
+// Restrict all pricing routes from branch admins
+router.use(restrictBranchAdminAccess);
 
 router.post('/', createCatalogEntry);
 router.get('/', getCatalogEntries);

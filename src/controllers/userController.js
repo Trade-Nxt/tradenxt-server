@@ -86,7 +86,7 @@ const createUser = async (req, res) => {
       lastName,
       phone: contactNo,
       role: 'central_admin',
-      userType: 'main_admin',
+      userType: 'central_admin',
       canApproveOrders: false,
       canCreateBranches: false,
       isActive: true

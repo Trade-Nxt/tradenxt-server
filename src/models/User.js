@@ -34,11 +34,11 @@ const userSchema = new mongoose.Schema({
     enum: Object.values(USER_ROLES),
     required: true
   },
-  // Multi-branch support fields
+  // User type for role differentiation
   userType: {
     type: String,
-    enum: ['main_admin', 'branch_user'],
-    default: 'main_admin'
+    enum: ['central_admin', 'branch_admin'],
+    default: 'central_admin'
   },
   customerId: {
     type: mongoose.Schema.Types.ObjectId,

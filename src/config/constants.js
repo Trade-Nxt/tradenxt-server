@@ -1,6 +1,5 @@
 const USER_ROLES = {
-  SUPER_ADMIN: 'super_admin',
-  OPS_ADMIN: 'ops_admin',
+  SUPER_ADMIN: 'super_admin',     // Dashboard access only
   CENTRAL_ADMIN: 'central_admin', // Full access for customer company, approve orders, all access
   BRANCH_ADMIN: 'branch_admin'    // View and buy products, see invoices and status
 };

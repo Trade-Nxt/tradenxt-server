@@ -15,7 +15,8 @@ const login = async (req, res) => {
           email: 'admin@tradenxt.com',
           firstName: 'TradeNXT',
           lastName: 'Admin',
-          role: 'admin',
+          role: 'super_admin',
+          displayRole: 'Super Admin',
           userType: 'main_admin'
         },
         accessToken,
@@ -54,6 +55,16 @@ const login = async (req, res) => {
 
     const { accessToken, refreshToken } = generateTokens(user._id);
 
+    // Determine display role based on user role and type
+    let displayRole = user.role;
+    if (user.role === 'central_admin') {
+      displayRole = 'Central Admin';
+    } else if (user.role === 'branch_admin') {
+      displayRole = 'Branch Admin';
+    } else if (user.role === 'super_admin') {
+      displayRole = 'Super Admin';
+    }
+
     res.json({
       message: 'Login successful',
       user: {
@@ -62,6 +73,9 @@ const login = async (req, res) => {
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
+        displayRole: displayRole,
+        userType: user.userType,
+        branchId: user.branchId,
         customerId: user.customerId?._id
       },
       accessToken,
@@ -105,6 +119,16 @@ const logout = async (req, res) => {
 };
 
 const getMe = async (req, res) => {
+  // Determine display role based on user role and type
+  let displayRole = req.user.role;
+  if (req.user.role === 'central_admin') {
+    displayRole = 'Central Admin';
+  } else if (req.user.role === 'branch_admin') {
+    displayRole = 'Branch Admin';
+  } else if (req.user.role === 'super_admin') {
+    displayRole = 'Super Admin';
+  }
+
   res.json({
     user: {
       id: req.user._id,
@@ -112,6 +136,9 @@ const getMe = async (req, res) => {
       firstName: req.user.firstName,
       lastName: req.user.lastName,
       role: req.user.role,
+      displayRole: displayRole,
+      userType: req.user.userType,
+      branchId: req.user.branchId,
       customerId: req.user.customerId?._id,
       locationAccess: req.user.locationAccess
     }
