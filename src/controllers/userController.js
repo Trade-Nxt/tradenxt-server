@@ -47,7 +47,23 @@ const getUser = async (req, res) => {
 
 const createUser = async (req, res) => {
   try {
-    const { firstName, lastName, email, contactNo, departmentName, designation, branchName, branchLocation } = req.body;
+    const { 
+      firstName, 
+      lastName, 
+      email, 
+      contactNo, 
+      password,
+      role,
+      userType,
+      customerId,
+      branchId,
+      canApproveOrders,
+      canCreateBranches,
+      departmentName, 
+      designation, 
+      branchName, 
+      branchLocation 
+    } = req.body;
 
     if (!firstName || !lastName) {
       return res.status(400).json({ 
@@ -75,20 +91,26 @@ const createUser = async (req, res) => {
       });
     }
 
-    // Generate temporary password
-    const tempPassword = Math.random().toString(36).slice(-8);
+    // Use provided password or generate temporary password
+    const userPassword = password || Math.random().toString(36).slice(-8);
+
+    // Determine role and userType
+    const userRole = role || 'central_admin';
+    const userUserType = userType || (userRole === 'branch_admin' ? 'branch_admin' : 'central_admin');
 
     // Create user
     const user = new User({
       email,
-      password: tempPassword,
+      password: userPassword,
       firstName,
       lastName,
       phone: contactNo,
-      role: 'central_admin',
-      userType: 'central_admin',
-      canApproveOrders: false,
-      canCreateBranches: false,
+      role: userRole,
+      userType: userUserType,
+      customerId: customerId || null,
+      branchId: branchId || null,
+      canApproveOrders: canApproveOrders || false,
+      canCreateBranches: canCreateBranches || false,
       isActive: true
     });
 
@@ -102,6 +124,9 @@ const createUser = async (req, res) => {
         email: user.email,
         phone: user.phone,
         role: user.role,
+        userType: user.userType,
+        customerId: user.customerId,
+        branchId: user.branchId,
         isActive: user.isActive,
         createdAt: user.createdAt
       }
