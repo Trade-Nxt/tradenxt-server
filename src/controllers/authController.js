@@ -17,7 +17,7 @@ const login = async (req, res) => {
           lastName: 'Admin',
           role: 'super_admin',
           displayRole: 'Super Admin',
-          userType: 'main_admin'
+          userType: 'super_admin'
         },
         accessToken,
         refreshToken
