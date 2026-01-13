@@ -205,17 +205,6 @@ const updateBranchBudget = async (req, res) => {
   }
 };
 
-module.exports = {
-  allocateBranchBudget,
-  getMainBudget,
-  getBranchBudget,
-  getBudgetOverview,
-  updateBranchBudget,
-  createBudgetEnhancementRequest,
-  getBudgetEnhancementRequests,
-  reviewBudgetEnhancementRequest
-};
-
 // Create budget enhancement request (Branch Admin only)
 const createBudgetEnhancementRequest = async (req, res) => {
   try {
@@ -375,4 +364,15 @@ const reviewBudgetEnhancementRequest = async (req, res) => {
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
+};
+
+module.exports = {
+  allocateBranchBudget,
+  getMainBudget,
+  getBranchBudget,
+  getBudgetOverview,
+  updateBranchBudget,
+  createBudgetEnhancementRequest,
+  getBudgetEnhancementRequests,
+  reviewBudgetEnhancementRequest
 };

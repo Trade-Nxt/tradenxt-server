@@ -3,7 +3,7 @@ const Customer = require('../models/Customer');
 const { APPROVAL_STATUS, ORDER_STATUS } = require('../config/constants');
 
 class ApprovalService {
-  static async determineApprovals(order) {
+  static async determineApprovals(order, placedByUser = null) {
     try {
       const customer = await Customer.findById(order.customerId);
       if (!customer) {
@@ -12,65 +12,83 @@ class ApprovalService {
 
       const approvals = [];
 
-      // Check if approval is required for this customer
-      if (!customer.settings.approvalRequired) {
-        return approvals;
+      // Get the user who placed the order if not provided
+      if (!placedByUser && order.placedBy) {
+        placedByUser = await User.findById(order.placedBy);
       }
 
-      // Level 1: Budget-based approval
-      if (order.totals.grandTotal > (customer.settings.autoApprovalLimit || 0)) {
-        const approver = await User.findOne({
-          customerId: order.customerId,
-          role: { $in: ['central_admin', 'branch_admin'] },
-          'approvalLimits.maxOrderValue': { $gte: order.totals.grandTotal },
-          isActive: true
-        }).sort({ 'approvalLimits.maxOrderValue': 1 });
-
-        if (approver) {
-          approvals.push({
-            level: 1,
-            approverId: approver._id,
-            status: APPROVAL_STATUS.PENDING,
-            isRequired: true
-          });
-        }
-      }
-
-      // Level 2: High-value approval (above customer max order value)
-      if (customer.settings.maxOrderValue && 
-          order.totals.grandTotal > customer.settings.maxOrderValue) {
+      // Determine approval flow based on who placed the order
+      if (placedByUser) {
+        const placerRole = placedByUser.userType || placedByUser.role;
         
-        const seniorApprover = await User.findOne({
-          customerId: order.customerId,
-          role: 'central_admin',
-          isActive: true
-        });
+        if (placerRole === 'branch_admin') {
+          // Branch Admin orders: 2-level approval (Central Admin -> Super Admin)
+          
+          // Level 1: Central Admin approval
+          const centralAdmin = await User.findOne({
+            customerId: order.customerId,
+            $or: [
+              { role: 'central_admin' },
+              { userType: 'central_admin' }
+            ],
+            isActive: true
+          });
 
-        if (seniorApprover && !approvals.find(a => a.approverId.toString() === seniorApprover._id.toString())) {
+          if (centralAdmin) {
+            approvals.push({
+              level: 1,
+              approverId: centralAdmin._id,
+              approverRole: 'central_admin',
+              status: APPROVAL_STATUS.PENDING,
+              isRequired: true
+            });
+          }
+
+          // Level 2: Super Admin approval
           approvals.push({
             level: 2,
-            approverId: seniorApprover._id,
+            approverId: null, // Will be assigned to any super admin
+            approverRole: 'super_admin',
+            status: APPROVAL_STATUS.PENDING,
+            isRequired: true
+          });
+
+        } else if (placerRole === 'central_admin') {
+          // Central Admin orders: 1-level approval (Super Admin only)
+          
+          // Level 1: Super Admin approval
+          approvals.push({
+            level: 1,
+            approverId: null, // Will be assigned to any super admin
+            approverRole: 'super_admin',
             status: APPROVAL_STATUS.PENDING,
             isRequired: true
           });
         }
-      }
+      } else {
+        // Fallback to old logic if placer info not available
+        // Check if approval is required for this customer
+        if (!customer.settings || !customer.settings.approvalRequired) {
+          return approvals;
+        }
 
-      // Level 3: Budget exceeded approval
-      if (!order.budgetCheck.isWithinBudget) {
-        const budgetApprover = await User.findOne({
-          customerId: order.customerId,
-          role: 'central_admin',
-          isActive: true
-        });
+        // Level 1: Budget-based approval
+        if (order.totals.grandTotal > (customer.settings.autoApprovalLimit || 0)) {
+          const approver = await User.findOne({
+            customerId: order.customerId,
+            role: { $in: ['central_admin', 'branch_admin'] },
+            'approvalLimits.maxOrderValue': { $gte: order.totals.grandTotal },
+            isActive: true
+          }).sort({ 'approvalLimits.maxOrderValue': 1 });
 
-        if (budgetApprover && !approvals.find(a => a.approverId.toString() === budgetApprover._id.toString())) {
-          approvals.push({
-            level: 3,
-            approverId: budgetApprover._id,
-            status: APPROVAL_STATUS.PENDING,
-            isRequired: true
-          });
+          if (approver) {
+            approvals.push({
+              level: 1,
+              approverId: approver._id,
+              status: APPROVAL_STATUS.PENDING,
+              isRequired: true
+            });
+          }
         }
       }
 
@@ -83,44 +101,118 @@ class ApprovalService {
 
   static async processApproval(order, approverId, action, comments = '') {
     try {
-      const approval = order.approvals.find(
-        a => a.approverId.toString() === approverId.toString() && 
-        a.status === APPROVAL_STATUS.PENDING
-      );
-
-      if (!approval) {
-        throw new Error('No pending approval found for this user');
+      // First check if order is in a state that can be approved/rejected
+      if (order.status !== ORDER_STATUS.PENDING_APPROVAL && order.approvalStatus !== 'pending') {
+        throw new Error(`Order is not pending approval. Current status: ${order.status}`);
       }
 
-      // Update approval status
-      approval.status = action;
-      approval.comments = comments;
-      approval.timestamp = new Date();
+      // Get the approver user to check their role
+      // Handle hardcoded admin user
+      let approver;
+      let approverRole;
+      
+      if (approverId === 'admin') {
+        // Hardcoded super admin
+        approverRole = 'super_admin';
+        approver = {
+          _id: 'admin',
+          role: 'super_admin',
+          userType: 'super_admin'
+        };
+      } else {
+        approver = await User.findById(approverId);
+        if (!approver) {
+          throw new Error('Approver not found');
+        }
+        approverRole = approver.userType || approver.role;
+      }
+
+      // Find if there's a specific approval for this user or role
+      let approvalIndex = order.approvals.findIndex(
+        a => {
+          // Match by approverId if set
+          if (a.approverId) {
+            return a.approverId.toString() === approverId.toString() && 
+                   a.status === APPROVAL_STATUS.PENDING;
+          }
+          // Match by approverRole if approverId is null (for super_admin)
+          return a.approverRole === approverRole && 
+                 a.status === APPROVAL_STATUS.PENDING;
+        }
+      );
+
+      // If no specific approval found, check if user has permission to approve
+      if (approvalIndex === -1) {
+        // For super admin, they can approve any pending approval
+        if (approverRole === 'super_admin') {
+          // Find any pending approval
+          approvalIndex = order.approvals.findIndex(
+            a => a.status === APPROVAL_STATUS.PENDING
+          );
+          
+          if (approvalIndex === -1) {
+            // Create a new approval entry for super admin
+            const newApproval = {
+              level: 1,
+              approverId: approverId,
+              approverRole: 'super_admin',
+              status: action,
+              comments: comments,
+              timestamp: new Date(),
+              isRequired: true
+            };
+            order.approvals.push(newApproval);
+            approvalIndex = order.approvals.length - 1;
+          }
+        } else {
+          throw new Error('No pending approval found for this user');
+        }
+      }
+
+      // Update the approval
+      if (approvalIndex !== -1) {
+        order.approvals[approvalIndex].status = action;
+        order.approvals[approvalIndex].approverId = approverId;
+        order.approvals[approvalIndex].comments = comments;
+        order.approvals[approvalIndex].timestamp = new Date();
+      }
 
       // Add timeline entry
       order.timeline.push({
         status: `approval_${action}`,
         timestamp: new Date(),
         updatedBy: approverId,
-        comments: `Order ${action} by approver: ${comments}`,
-        metadata: { level: approval.level }
+        comments: `Order ${action} by ${approverRole}: ${comments}`,
+        metadata: { 
+          level: order.approvals[approvalIndex].level,
+          approverRole: approverRole
+        }
       });
 
-      // Check if all required approvals are complete
-      const pendingApprovals = order.approvals.filter(
-        a => a.isRequired && a.status === APPROVAL_STATUS.PENDING
-      );
-
-      const rejectedApprovals = order.approvals.filter(
-        a => a.status === APPROVAL_STATUS.REJECTED
-      );
-
-      if (rejectedApprovals.length > 0) {
-        // If any approval is rejected, reject the entire order
+      // Update order status based on action
+      if (action === APPROVAL_STATUS.REJECTED) {
         order.status = ORDER_STATUS.REJECTED;
-      } else if (pendingApprovals.length === 0) {
-        // All approvals complete, approve the order
-        order.status = ORDER_STATUS.APPROVED;
+        order.approvalStatus = 'rejected';
+        order.rejectionReason = comments;
+        order.approvedBy = approverId;
+        order.approvedAt = new Date();
+      } else if (action === APPROVAL_STATUS.APPROVED) {
+        // Check if all required approvals are complete
+        const pendingApprovals = order.approvals.filter(
+          a => a.isRequired && a.status === APPROVAL_STATUS.PENDING
+        );
+
+        if (pendingApprovals.length === 0) {
+          // All approvals complete - mark as approved
+          order.status = ORDER_STATUS.APPROVED;
+          order.approvalStatus = 'approved';
+          order.approvedBy = approverId;
+          order.approvedAt = new Date();
+        } else {
+          // Still have pending approvals - keep as pending_approval
+          order.status = ORDER_STATUS.PENDING_APPROVAL;
+          order.approvalStatus = 'pending';
+        }
       }
 
       await order.save();
@@ -129,7 +221,8 @@ class ApprovalService {
         success: true,
         message: `Order ${action} successfully`,
         orderStatus: order.status,
-        pendingApprovals: pendingApprovals.length
+        approvalStatus: order.approvalStatus,
+        pendingApprovals: order.approvals.filter(a => a.status === APPROVAL_STATUS.PENDING).length
       };
 
     } catch (error) {

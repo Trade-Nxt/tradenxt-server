@@ -102,6 +102,6 @@ userSchema.methods.isLocked = function() {
 userSchema.index({ customerId: 1 });
 userSchema.index({ branchId: 1 });
 userSchema.index({ userType: 1 });
-userSchema.index({ email: 1 });
+// Email index is already defined as unique in schema, no need to add here
 
 module.exports = mongoose.model('User', userSchema);

@@ -105,14 +105,35 @@ exports.getInvoiceById = async (req, res) => {
     const invoice = await Invoice.findById(req.params.id)
       .populate('customerId')
       .populate('branchId')
-      .populate('orderId')
-      .populate('generatedBy', 'firstName lastName email');
+      .populate('orderId');
 
     if (!invoice) {
       return res.status(404).json({ error: 'Invoice not found' });
     }
 
-    res.json({ invoice });
+    // Manually populate generatedBy, handling hardcoded admin
+    const populatedInvoice = invoice.toObject();
+    
+    if (populatedInvoice.generatedBy && populatedInvoice.generatedBy !== 'admin') {
+      try {
+        const User = require('../models/User');
+        const user = await User.findById(populatedInvoice.generatedBy).select('firstName lastName email');
+        if (user) {
+          populatedInvoice.generatedBy = user;
+        }
+      } catch (err) {
+        // Keep original generatedBy if population fails
+      }
+    } else if (populatedInvoice.generatedBy === 'admin') {
+      populatedInvoice.generatedBy = {
+        _id: 'admin',
+        firstName: 'TradeNXT',
+        lastName: 'Admin',
+        email: 'admin@tradenxt.com'
+      };
+    }
+
+    res.json({ invoice: populatedInvoice });
   } catch (error) {
     console.error('Get invoice error:', error);
     res.status(500).json({ error: 'Failed to fetch invoice' });
@@ -125,8 +146,7 @@ exports.getInvoiceByOrderId = async (req, res) => {
     const invoice = await Invoice.findOne({ orderId: req.params.orderId })
       .populate('customerId')
       .populate('branchId')
-      .populate('orderId')
-      .populate('generatedBy', 'firstName lastName email');
+      .populate('orderId');
 
     if (!invoice) {
       return res.json({ 
@@ -135,7 +155,29 @@ exports.getInvoiceByOrderId = async (req, res) => {
       });
     }
 
-    res.json({ invoice });
+    // Manually populate generatedBy, handling hardcoded admin
+    const populatedInvoice = invoice.toObject();
+    
+    if (populatedInvoice.generatedBy && populatedInvoice.generatedBy !== 'admin') {
+      try {
+        const User = require('../models/User');
+        const user = await User.findById(populatedInvoice.generatedBy).select('firstName lastName email');
+        if (user) {
+          populatedInvoice.generatedBy = user;
+        }
+      } catch (err) {
+        // Keep original generatedBy if population fails
+      }
+    } else if (populatedInvoice.generatedBy === 'admin') {
+      populatedInvoice.generatedBy = {
+        _id: 'admin',
+        firstName: 'TradeNXT',
+        lastName: 'Admin',
+        email: 'admin@tradenxt.com'
+      };
+    }
+
+    res.json({ invoice: populatedInvoice });
   } catch (error) {
     console.error('Get invoice by order error:', error);
     res.status(500).json({ error: 'Failed to fetch invoice' });

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate, checkBranchAccess, authorize } = require('../middleware/auth');
+const { authenticate, checkBranchAccess, authorize, filterBranchData, preventCrossBranchAccess } = require('../middleware/auth');
 const { USER_ROLES } = require('../config/constants');
 const {
   allocateBranchBudget,
@@ -15,6 +15,12 @@ const {
 
 // All routes require authentication
 router.use(authenticate);
+
+// Apply branch data filtering for branch admins
+router.use(filterBranchData);
+
+// Prevent cross-branch access
+router.use(preventCrossBranchAccess);
 
 // Central admin routes
 router.post('/budgets/allocate-branch', 

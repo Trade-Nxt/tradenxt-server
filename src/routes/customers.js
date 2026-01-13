@@ -15,7 +15,14 @@ const {
   completeOnboardingStep,
   uploadDocument
 } = require('../controllers/customerController');
-const { authenticate, authorize } = require('../middleware/auth');
+const {
+  createBranch,
+  getBranches,
+  getBranchById,
+  updateBranch,
+  deleteBranch
+} = require('../controllers/branchController');
+const { authenticate, authorize, canManageBranches } = require('../middleware/auth');
 const { upload } = require('../services/fileUpload');
 const { 
   validate, 
@@ -109,6 +116,28 @@ router.post('/:id/documents',
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   upload.single('document'),
   uploadDocument
+);
+
+// Branch Management
+router.get('/:id/branches', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  (req, res, next) => {
+    // Set customerId from URL params for getBranches controller
+    req.params.customerId = req.params.id;
+    next();
+  },
+  getBranches
+);
+
+router.post('/:id/branches', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  canManageBranches,
+  (req, res, next) => {
+    // Set customerId from URL params for createBranch controller
+    req.params.customerId = req.params.id;
+    next();
+  },
+  createBranch
 );
 
 module.exports = router;

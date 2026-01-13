@@ -14,7 +14,7 @@ const authenticate = async (req, res, next) => {
     // Handle hardcoded admin
     if (decoded.id === 'admin') {
       req.user = {
-        _id: '507f1f77bcf86cd799439011',
+        _id: 'admin',  // Keep as 'admin' for consistency
         email: 'admin@tradenxt.com',
         role: 'super_admin',
         userType: 'super_admin',
@@ -30,11 +30,15 @@ const authenticate = async (req, res, next) => {
       .populate('customerId')
       .populate('branchId');
     
-    if (!user || !user.isActive) {
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid token or user inactive.' });
+    }
+    
+    if (!user.isActive) {
       return res.status(401).json({ error: 'Invalid token or user inactive.' });
     }
 
-    if (user.isLocked()) {
+    if (user.isLocked && user.isLocked()) {
       return res.status(401).json({ error: 'Account temporarily locked.' });
     }
 
@@ -43,6 +47,7 @@ const authenticate = async (req, res, next) => {
     req.branchId = user.branchId?._id || null;
     next();
   } catch (error) {
+    console.error('Authentication error:', error.message);
     res.status(401).json({ error: 'Invalid token.' });
   }
 };
@@ -103,13 +108,112 @@ const canManageBranches = (req, res, next) => {
 const checkBranchAccess = (req, res, next) => {
   const branchId = req.params.branchId || req.body.branchId;
   
+  // Super admin has access to all branches
+  if (req.user.role === 'super_admin') {
+    return next();
+  }
+  
+  // Central admin has access to all branches under their customer
   if (req.user.userType === 'central_admin') {
     return next();
   }
   
+  // Branch admin can only access their own branch
   if (req.user.userType === 'branch_admin' && req.user.branchId) {
     if (branchId && branchId !== req.user.branchId.toString()) {
       return res.status(403).json({ error: 'Access denied to this branch.' });
+    }
+  }
+  
+  next();
+};
+
+// Middleware to filter data based on branch for branch admins
+const filterBranchData = (req, res, next) => {
+  // Store original json method
+  const originalJson = res.json;
+  
+  // Override json method to filter branch data for branch admins
+  res.json = function(data) {
+    // Only filter for branch admins
+    if (req.user.role === 'branch_admin' && req.user.userType === 'branch_admin' && req.user.branchId) {
+      const userBranchId = req.user.branchId.toString();
+      
+      // Filter orders to only show branch's orders
+      if (data.orders && Array.isArray(data.orders)) {
+        data.orders = data.orders.filter(order => {
+          const orderBranchId = order.branchId?.toString() || order.branchId;
+          return orderBranchId === userBranchId;
+        });
+      }
+      
+      // Filter customers/branches to only show user's branch
+      if (data.branches && Array.isArray(data.branches)) {
+        data.branches = data.branches.filter(branch => {
+          const branchId = branch._id?.toString() || branch._id;
+          return branchId === userBranchId;
+        });
+      }
+      
+      // Filter users to only show users from same branch
+      if (data.users && Array.isArray(data.users)) {
+        data.users = data.users.filter(user => {
+          const userBranch = user.branchId?.toString() || user.branchId;
+          return userBranch === userBranchId;
+        });
+      }
+      
+      // Filter budget enhancement requests to only show branch's requests
+      if (data.requests && Array.isArray(data.requests)) {
+        data.requests = data.requests.filter(request => {
+          const requestBranchId = request.branchId?.toString() || request.branchId;
+          return requestBranchId === userBranchId;
+        });
+      }
+    }
+    
+    // Call original json method
+    originalJson.call(this, data);
+  };
+  
+  next();
+};
+
+// Middleware to validate cross-branch access prevention
+const preventCrossBranchAccess = (req, res, next) => {
+  // Super admin can access everything
+  if (req.user.role === 'super_admin') {
+    return next();
+  }
+  
+  // Central admin can access all branches under their customer
+  if (req.user.userType === 'central_admin') {
+    return next();
+  }
+  
+  // For branch admins, validate that any branch-related request is for their branch
+  if (req.user.userType === 'branch_admin' && req.user.branchId) {
+    const userBranchId = req.user.branchId.toString();
+    
+    // Check URL params
+    if (req.params.branchId && req.params.branchId !== userBranchId) {
+      return res.status(403).json({ 
+        error: 'Access denied. You can only access data from your own branch.' 
+      });
+    }
+    
+    // Check query params
+    if (req.query.branchId && req.query.branchId !== userBranchId) {
+      return res.status(403).json({ 
+        error: 'Access denied. You can only access data from your own branch.' 
+      });
+    }
+    
+    // Check body params
+    if (req.body.branchId && req.body.branchId !== userBranchId) {
+      return res.status(403).json({ 
+        error: 'Access denied. You can only access data from your own branch.' 
+      });
     }
   }
   
@@ -122,12 +226,22 @@ const hidePricingForBranchAdmin = (req, res, next) => {
   
   // Override json method to filter pricing data for branch admins
   res.json = function(data) {
-    if (req.user.role === 'branch_admin' && req.user.userType === 'branch_admin') {
+    // Check if user is branch admin (either by role or userType)
+    const isBranchAdmin = req.user && (
+      req.user.role === 'branch_admin' || 
+      req.user.userType === 'branch_admin'
+    );
+    
+    if (isBranchAdmin) {
       // Filter pricing data from response
       if (data.products) {
         data.products = data.products.map(product => {
           const filteredProduct = { ...product.toObject ? product.toObject() : product };
           delete filteredProduct.pricing;
+          delete filteredProduct.price;
+          delete filteredProduct.basePrice;
+          delete filteredProduct.mrp;
+          delete filteredProduct.customPrice;
           return filteredProduct;
         });
       }
@@ -135,6 +249,10 @@ const hidePricingForBranchAdmin = (req, res, next) => {
       if (data.product) {
         const filteredProduct = { ...data.product.toObject ? data.product.toObject() : data.product };
         delete filteredProduct.pricing;
+        delete filteredProduct.price;
+        delete filteredProduct.basePrice;
+        delete filteredProduct.mrp;
+        delete filteredProduct.customPrice;
         data.product = filteredProduct;
       }
       
@@ -196,5 +314,7 @@ module.exports = {
   canManageBranches,
   checkBranchAccess,
   hidePricingForBranchAdmin,
-  restrictBranchAdminAccess
+  restrictBranchAdminAccess,
+  filterBranchData,
+  preventCrossBranchAccess
 };

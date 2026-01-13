@@ -220,7 +220,7 @@ customerSchema.pre('save', function(next) {
 // Indexes for efficient queries
 customerSchema.index({ parentCustomerId: 1 });
 customerSchema.index({ mainAdminId: 1 });
-customerSchema.index({ branchCode: 1 });
+// branchCode index is already created by sparse: true in schema definition
 customerSchema.index({ customerType: 1 });
 
 // Enable virtuals in JSON

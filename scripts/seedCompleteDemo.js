@@ -40,14 +40,8 @@ const seedAllData = async () => {
       isActive: true
     });
 
-    const opsAdmin = await User.create({
-      email: 'ops@tradenxt.com',
-      password: 'Ops123!',
-      firstName: 'Operations',
-      lastName: 'Admin',
-      role: 'ops_admin',
-      isActive: true
-    });
+    // Note: ops_admin role removed - only super_admin, central_admin, branch_admin are valid
+    console.log('  Super Admin created: admin@tradenxt.com');
 
     // 2. Create Categories
     console.log('📁 Creating categories...');
@@ -235,8 +229,11 @@ const seedAllData = async () => {
       password: 'Customer123!',
       firstName: 'Rajesh',
       lastName: 'Kumar',
-      role: 'customer_admin',
+      role: 'central_admin',  // Changed from customer_admin
+      userType: 'central_admin',
       customerId: customer._id,
+      canApproveOrders: true,
+      canCreateBranches: true,
       locationAccess: [{ 
         locationId: customer.locations[0]._id, 
         permissions: ['view', 'order', 'approve'] 
@@ -249,8 +246,10 @@ const seedAllData = async () => {
       password: 'Purchaser123!',
       firstName: 'Suresh',
       lastName: 'Gupta',
-      role: 'purchaser',
+      role: 'branch_admin',  // Changed from purchaser
+      userType: 'branch_admin',
       customerId: customer._id,
+      canApproveOrders: false,
       locationAccess: [{ 
         locationId: customer.locations[0]._id, 
         permissions: ['view', 'order'] 

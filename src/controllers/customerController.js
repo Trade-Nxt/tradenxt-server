@@ -165,25 +165,32 @@ const updateCustomer = async (req, res) => {
           }
           
           if (userData._id) {
-            // Update existing user
+            // Update existing user - use save() to trigger pre-save hooks
             console.log('Updating existing user:', userData._id);
-            await User.findByIdAndUpdate(
-              userData._id,
-              {
-                firstName: userData.firstName,
-                lastName: userData.lastName,
-                email: cleanEmail,
-                role: mappedRole,
-                locationAccess: userData.locationAccess
-              },
-              { new: true, runValidators: true }
-            );
+            const user = await User.findById(userData._id);
+            
+            if (user) {
+              // Update fields
+              user.firstName = userData.firstName;
+              user.lastName = userData.lastName;
+              user.email = cleanEmail;
+              user.role = mappedRole;
+              user.locationAccess = userData.locationAccess;
+              
+              // Only update password if explicitly provided and not empty
+              if (userData.password && userData.password.trim() !== '') {
+                user.password = userData.password;
+              }
+              
+              // Save will trigger pre-save hook for password hashing
+              await user.save();
+            }
           } else {
             // Create new user
             console.log('Creating new user:', cleanEmail);
             const user = new User({
               email: cleanEmail,
-              password: userData.password,
+              password: userData.password || Math.random().toString(36).slice(-8), // Generate temp password if not provided
               firstName: userData.firstName,
               lastName: userData.lastName,
               role: mappedRole,

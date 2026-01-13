@@ -8,6 +8,7 @@ const rateLimit = require('express-rate-limit');
 const connectDB = require('./config/database');
 const { errorHandler, notFound, logger } = require('./middleware/errorHandler');
 const { seedDefaultAdmin } = require('./utils/seedData');
+const { autoSeedDatabase } = require('./utils/autoSeed');
 
 // Route imports
 const authRoutes = require('./routes/auth');
@@ -28,9 +29,12 @@ const invoiceRoutes = require('./routes/invoiceRoutes');
 const app = express();
 
 // Connect to database and seed default data
-connectDB().then(() => {
+connectDB().then(async () => {
   // Seed default admin user after database connection
   seedDefaultAdmin();
+  
+  // Auto-seed database if empty
+  await autoSeedDatabase();
 });
 
 // Security middleware

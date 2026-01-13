@@ -72,7 +72,7 @@ const invoiceSchema = new mongoose.Schema({
     default: ''
   },
   generatedBy: {
-    type: mongoose.Schema.Types.ObjectId,
+    type: mongoose.Schema.Types.Mixed,  // Allow both ObjectId and string (for hardcoded admin)
     ref: 'User',
     required: true
   },
@@ -98,7 +98,7 @@ invoiceSchema.pre('save', async function(next) {
 
 invoiceSchema.index({ customerId: 1, status: 1 });
 invoiceSchema.index({ orderId: 1 });
-invoiceSchema.index({ invoiceNumber: 1 });
+// invoiceNumber index is already created by unique: true in schema definition
 invoiceSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model('Invoice', invoiceSchema);

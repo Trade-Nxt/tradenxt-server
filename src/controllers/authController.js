@@ -5,7 +5,12 @@ const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Hardcoded admin login
+    // Validate input
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    // Hardcoded super admin login for dashboard access only
     if (email === 'admin@tradenxt.com' && password === 'tradenxt123') {
       const { accessToken, refreshToken } = generateTokens('admin');
       return res.json({
@@ -24,7 +29,13 @@ const login = async (req, res) => {
       });
     }
 
-    const user = await User.findOne({ email }).populate('customerId');
+    let user;
+    try {
+      user = await User.findOne({ email }).populate('customerId');
+    } catch (dbError) {
+      console.error('Database error during login:', dbError);
+      return res.status(500).json({ error: 'Database connection error. Please try again.' });
+    }
     
     if (!user || !user.isActive) {
       return res.status(401).json({ error: 'Invalid credentials' });
@@ -76,13 +87,16 @@ const login = async (req, res) => {
         displayRole: displayRole,
         userType: user.userType,
         branchId: user.branchId,
-        customerId: user.customerId?._id
+        customerId: user.customerId?._id || user.customerId,
+        canApproveOrders: user.canApproveOrders || false,
+        canCreateBranches: user.canCreateBranches || false
       },
       accessToken,
       refreshToken
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('Login error:', error);
+    res.status(500).json({ error: 'An error occurred during login. Please try again.' });
   }
 };
 

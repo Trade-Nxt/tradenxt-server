@@ -29,7 +29,11 @@ const createOrder = async (req, res) => {
     for (const item of items) {
       const product = await Product.findById(item.productId);
       if (!product) {
-        return res.status(400).json({ error: `Product ${item.productId} not found` });
+        return res.status(400).json({ 
+          error: `Product ${item.productId} not found`,
+          message: 'This product no longer exists. Please remove it from your cart and add fresh products.',
+          productId: item.productId
+        });
       }
 
       // Get customer-specific pricing
@@ -112,7 +116,7 @@ const createOrder = async (req, res) => {
     // Determine required approvals
     let requiredApprovals = [];
     try {
-      requiredApprovals = await ApprovalService.determineApprovals(order);
+      requiredApprovals = await ApprovalService.determineApprovals(order, req.user);
       order.approvals = requiredApprovals;
     } catch (err) {
       // Approval service failed, continue without approvals
@@ -217,15 +221,83 @@ const getOrder = async (req, res) => {
     const order = await Order.findById(req.params.id)
       .populate('customerId', 'companyName customerCode')
       .populate('placedBy', 'firstName lastName email')
-      .populate('items.productId', 'name sku images')
-      .populate('approvals.approverId', 'firstName lastName email role')
-      .populate('timeline.updatedBy', 'firstName lastName');
+      .populate('items.productId', 'name sku images');
 
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
 
-    res.json({ order });
+    // Manually populate approvals and timeline, handling hardcoded admin
+    const populatedOrder = order.toObject();
+    
+    // Populate approvals
+    for (let i = 0; i < populatedOrder.approvals.length; i++) {
+      const approval = populatedOrder.approvals[i];
+      if (approval.approverId && approval.approverId !== 'admin') {
+        try {
+          const User = require('../models/User');
+          const approver = await User.findById(approval.approverId).select('firstName lastName email role');
+          if (approver) {
+            populatedOrder.approvals[i].approverId = approver;
+          }
+        } catch (err) {
+          // Keep original approverId if population fails
+        }
+      } else if (approval.approverId === 'admin') {
+        populatedOrder.approvals[i].approverId = {
+          _id: 'admin',
+          firstName: 'TradeNXT',
+          lastName: 'Admin',
+          email: 'admin@tradenxt.com',
+          role: 'super_admin'
+        };
+      }
+    }
+
+    // Populate timeline
+    for (let i = 0; i < populatedOrder.timeline.length; i++) {
+      const entry = populatedOrder.timeline[i];
+      if (entry.updatedBy && entry.updatedBy !== 'admin') {
+        try {
+          const User = require('../models/User');
+          const user = await User.findById(entry.updatedBy).select('firstName lastName');
+          if (user) {
+            populatedOrder.timeline[i].updatedBy = user;
+          }
+        } catch (err) {
+          // Keep original updatedBy if population fails
+        }
+      } else if (entry.updatedBy === 'admin') {
+        populatedOrder.timeline[i].updatedBy = {
+          _id: 'admin',
+          firstName: 'TradeNXT',
+          lastName: 'Admin'
+        };
+      }
+    }
+
+    // Populate approvedBy
+    if (populatedOrder.approvedBy === 'admin') {
+      populatedOrder.approvedBy = {
+        _id: 'admin',
+        firstName: 'TradeNXT',
+        lastName: 'Admin',
+        email: 'admin@tradenxt.com',
+        role: 'super_admin'
+      };
+    } else if (populatedOrder.approvedBy) {
+      try {
+        const User = require('../models/User');
+        const approver = await User.findById(populatedOrder.approvedBy).select('firstName lastName email role');
+        if (approver) {
+          populatedOrder.approvedBy = approver;
+        }
+      } catch (err) {
+        // Keep original approvedBy if population fails
+      }
+    }
+
+    res.json({ order: populatedOrder });
 
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -503,6 +575,80 @@ const uploadDeliveryProof = async (req, res) => {
   }
 };
 
+// Validate cart items
+const validateCartItems = async (req, res) => {
+  try {
+    const { items } = req.body;
+
+    if (!items || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: 'Items array is required' });
+    }
+
+    const validationResults = [];
+    const CustomerProductCatalog = require('../models/CustomerProductCatalog');
+    const customerId = req.user.customerId;
+
+    for (const item of items) {
+      const product = await Product.findById(item.productId);
+      
+      if (!product) {
+        validationResults.push({
+          productId: item.productId,
+          valid: false,
+          error: 'Product not found',
+          message: 'This product no longer exists in the catalog'
+        });
+        continue;
+      }
+
+      // Check if product is in customer's catalog
+      const catalogEntry = await CustomerProductCatalog.findOne({
+        customerId: customerId,
+        productId: item.productId,
+        isActive: true
+      });
+
+      if (!catalogEntry && customerId) {
+        validationResults.push({
+          productId: item.productId,
+          valid: false,
+          error: 'Product not in your catalog',
+          message: 'This product is not available for your company'
+        });
+        continue;
+      }
+
+      // Product is valid
+      validationResults.push({
+        productId: item.productId,
+        valid: true,
+        product: {
+          _id: product._id,
+          name: product.name,
+          sku: product.sku,
+          price: catalogEntry?.customPrice || product.pricing.basePrice,
+          inStock: product.inventory?.stockStatus === 'in_stock'
+        }
+      });
+    }
+
+    const invalidItems = validationResults.filter(r => !r.valid);
+    const allValid = invalidItems.length === 0;
+
+    res.json({
+      valid: allValid,
+      items: validationResults,
+      invalidCount: invalidItems.length,
+      message: allValid 
+        ? 'All cart items are valid' 
+        : `${invalidItems.length} item(s) in your cart are no longer available`
+    });
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 module.exports = {
   createOrder,
   getOrders,
@@ -513,5 +659,6 @@ module.exports = {
   assignVendor,
   uploadOrderDocument,
   cancelOrder,
-  uploadDeliveryProof
+  uploadDeliveryProof,
+  validateCartItems
 };

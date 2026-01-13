@@ -23,9 +23,9 @@ router.post('/',
   createBranch
 );
 
-// Customer-specific branch routes
-router.post('/customers/:customerId/branches', canManageBranches, createBranch);
-router.get('/customers/:customerId/branches', getBranches);
+// Customer-specific branch routes (handled by customers router)
+// router.post('/customers/:customerId/branches', canManageBranches, createBranch);
+// router.get('/customers/:customerId/branches', getBranches);
 
 // Branch CRUD with consistent :id parameter
 router.get('/:id', getBranchById);

@@ -27,7 +27,7 @@ const orderSchema = new mongoose.Schema({
     default: 'not_required'
   },
   approvedBy: {
-    type: mongoose.Schema.Types.ObjectId,
+    type: mongoose.Schema.Types.Mixed,  // Allow both ObjectId and string (for hardcoded admin)
     ref: 'User',
     default: null
   },
@@ -182,10 +182,11 @@ const orderSchema = new mongoose.Schema({
       required: true
     },
     approverId: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.Mixed,  // Allow both ObjectId and string (for hardcoded admin)
       ref: 'User',
-      required: true
+      required: false  // Not required - will be assigned when order reaches approval stage
     },
+    approverRole: String,  // Store the role for reference
     status: {
       type: String,
       enum: Object.values(APPROVAL_STATUS),
@@ -231,7 +232,7 @@ const orderSchema = new mongoose.Schema({
       default: Date.now
     },
     updatedBy: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.Mixed,  // Allow both ObjectId and string (for hardcoded admin)
       ref: 'User'
     },
     comments: String,

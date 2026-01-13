@@ -9,9 +9,10 @@ const {
   assignVendor,
   uploadOrderDocument,
   cancelOrder,
-  uploadDeliveryProof
+  uploadDeliveryProof,
+  validateCartItems
 } = require('../controllers/orderController');
-const { authenticate, authorize, hidePricingForBranchAdmin } = require('../middleware/auth');
+const { authenticate, authorize, hidePricingForBranchAdmin, filterBranchData, preventCrossBranchAccess } = require('../middleware/auth');
 const { upload } = require('../services/fileUpload');
 const { 
   validate, 
@@ -30,6 +31,18 @@ router.use(authenticate);
 
 // Apply pricing filter middleware to all order routes
 router.use(hidePricingForBranchAdmin);
+
+// Apply branch data filtering for branch admins
+router.use(filterBranchData);
+
+// Prevent cross-branch access
+router.use(preventCrossBranchAccess);
+
+// Cart validation endpoint (before order creation)
+router.post('/validate-cart', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
+  validateCartItems
+);
 
 // Order creation and management
 router.post('/', 
@@ -72,13 +85,13 @@ router.get('/:id', getOrder);
 
 // Order approval workflow
 router.post('/:id/approve', 
-  authorize([USER_ROLES.CENTRAL_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   validate(orderApprovalSchema),
   approveOrder
 );
 
 router.post('/:id/reject', 
-  authorize([USER_ROLES.CENTRAL_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   validate(orderApprovalSchema),
   rejectOrder
 );

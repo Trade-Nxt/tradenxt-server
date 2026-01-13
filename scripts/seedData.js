@@ -1,358 +1,582 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
-const User = require('../src/models/User');
-const Customer = require('../src/models/Customer');
 const Category = require('../src/models/Category');
 const Product = require('../src/models/Product');
-const PriceList = require('../src/models/PriceList');
-const Catalog = require('../src/models/Catalog');
-const Order = require('../src/models/Order');
+const Customer = require('../src/models/Customer');
+const User = require('../src/models/User');
+const CustomerProductCatalog = require('../src/models/CustomerProductCatalog');
 
+// Connect to MongoDB
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/tradenxt_dev');
-    console.log('MongoDB Connected for seeding...');
+    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/tradenxt');
+    console.log('✅ MongoDB connected');
   } catch (error) {
-    console.error('Database connection failed:', error.message);
+    console.error('❌ MongoDB connection error:', error);
     process.exit(1);
   }
 };
 
-const seedData = async () => {
+// Category data
+const categories = [
+  // Electronics
+  { categoryId: 'EL-0001', level1MainCategory: 'Electronics', level2SubCategory: 'Cables & Connectors', level3ProductType: 'HDMI Cables', hsnCode: '85444900' },
+  { categoryId: 'EL-0002', level1MainCategory: 'Electronics', level2SubCategory: 'Cables & Connectors', level3ProductType: 'USB Cables', hsnCode: '85444900' },
+  { categoryId: 'EL-0003', level1MainCategory: 'Electronics', level2SubCategory: 'Sensors', level3ProductType: 'Temperature Sensors', hsnCode: '90258000' },
+  { categoryId: 'EL-0004', level1MainCategory: 'Electronics', level2SubCategory: 'Sensors', level3ProductType: 'Pressure Sensors', hsnCode: '90262000' },
+  { categoryId: 'EL-0005', level1MainCategory: 'Electronics', level2SubCategory: 'Controllers', level3ProductType: 'PLCs', hsnCode: '85371010' },
+  
+  // Industrial Equipment
+  { categoryId: 'IE-0001', level1MainCategory: 'Industrial Equipment', level2SubCategory: 'Motors', level3ProductType: 'AC Motors', hsnCode: '85015100' },
+  { categoryId: 'IE-0002', level1MainCategory: 'Industrial Equipment', level2SubCategory: 'Motors', level3ProductType: 'DC Motors', hsnCode: '85015200' },
+  { categoryId: 'IE-0003', level1MainCategory: 'Industrial Equipment', level2SubCategory: 'Pumps', level3ProductType: 'Centrifugal Pumps', hsnCode: '84137010' },
+  { categoryId: 'IE-0004', level1MainCategory: 'Industrial Equipment', level2SubCategory: 'Pumps', level3ProductType: 'Submersible Pumps', hsnCode: '84137090' },
+  { categoryId: 'IE-0005', level1MainCategory: 'Industrial Equipment', level2SubCategory: 'Valves', level3ProductType: 'Ball Valves', hsnCode: '84818010' },
+  
+  // Safety Equipment
+  { categoryId: 'SE-0001', level1MainCategory: 'Safety Equipment', level2SubCategory: 'PPE', level3ProductType: 'Safety Helmets', hsnCode: '65061010' },
+  { categoryId: 'SE-0002', level1MainCategory: 'Safety Equipment', level2SubCategory: 'PPE', level3ProductType: 'Safety Gloves', hsnCode: '39262090' },
+  { categoryId: 'SE-0003', level1MainCategory: 'Safety Equipment', level2SubCategory: 'PPE', level3ProductType: 'Safety Shoes', hsnCode: '64031200' },
+  { categoryId: 'SE-0004', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Fire Safety', level3ProductType: 'Fire Extinguishers', hsnCode: '84241000' },
+  { categoryId: 'SE-0005', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Fire Safety', level3ProductType: 'Smoke Detectors', hsnCode: '85318090' },
+  
+  // Tools & Hardware
+  { categoryId: 'TH-0001', level1MainCategory: 'Tools & Hardware', level2SubCategory: 'Hand Tools', level3ProductType: 'Wrenches', hsnCode: '82041100' },
+  { categoryId: 'TH-0002', level1MainCategory: 'Tools & Hardware', level2SubCategory: 'Hand Tools', level3ProductType: 'Screwdrivers', hsnCode: '82054000' },
+  { categoryId: 'TH-0003', level1MainCategory: 'Tools & Hardware', level2SubCategory: 'Power Tools', level3ProductType: 'Drills', hsnCode: '84672100' },
+  { categoryId: 'TH-0004', level1MainCategory: 'Tools & Hardware', level2SubCategory: 'Power Tools', level3ProductType: 'Grinders', hsnCode: '84672900' },
+  { categoryId: 'TH-0005', level1MainCategory: 'Tools & Hardware', level2SubCategory: 'Fasteners', level3ProductType: 'Bolts & Nuts', hsnCode: '73181500' },
+];
+
+// Product data generator
+const generateProducts = (categories) => {
+  const products = [];
+  
+  // Product image mapping for realistic demo images
+  const productImages = {
+    'HDMI Cables': [
+      'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1587825140708-dfaf72ae4b04?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=400&h=400&fit=crop'
+    ],
+    'USB Cables': [
+      'https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1625842268584-8f3296236761?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=400&fit=crop'
+    ],
+    'Temperature Sensors': [
+      'https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=400&fit=crop'
+    ],
+    'Pressure Sensors': [
+      'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=400&fit=crop'
+    ],
+    'PLCs': [
+      'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=400&fit=crop'
+    ],
+    'AC Motors': [
+      'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=400&h=400&fit=crop'
+    ],
+    'DC Motors': [
+      'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=400&h=400&fit=crop'
+    ],
+    'Centrifugal Pumps': [
+      'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=400&h=400&fit=crop'
+    ],
+    'Submersible Pumps': [
+      'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=400&h=400&fit=crop'
+    ],
+    'Ball Valves': [
+      'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=400&h=400&fit=crop'
+    ],
+    'Safety Helmets': [
+      'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400&h=400&fit=crop'
+    ],
+    'Safety Gloves': [
+      'https://images.unsplash.com/photo-1584464491033-06628f3a6b7b?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400&h=400&fit=crop'
+    ],
+    'Safety Shoes': [
+      'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400&h=400&fit=crop'
+    ],
+    'Fire Extinguishers': [
+      'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1584464491033-06628f3a6b7b?w=400&h=400&fit=crop'
+    ],
+    'Smoke Detectors': [
+      'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=400&fit=crop'
+    ],
+    'Wrenches': [
+      'https://images.unsplash.com/photo-1530124566582-a618bc2615dc?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1572981779307-38b8cabb2407?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1609205807107-e8ec2120f9de?w=400&h=400&fit=crop'
+    ],
+    'Screwdrivers': [
+      'https://images.unsplash.com/photo-1572981779307-38b8cabb2407?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1530124566582-a618bc2615dc?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1609205807107-e8ec2120f9de?w=400&h=400&fit=crop'
+    ],
+    'Drills': [
+      'https://images.unsplash.com/photo-1609205807107-e8ec2120f9de?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1572981779307-38b8cabb2407?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1530124566582-a618bc2615dc?w=400&h=400&fit=crop'
+    ],
+    'Grinders': [
+      'https://images.unsplash.com/photo-1609205807107-e8ec2120f9de?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1572981779307-38b8cabb2407?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1530124566582-a618bc2615dc?w=400&h=400&fit=crop'
+    ],
+    'Bolts & Nuts': [
+      'https://images.unsplash.com/photo-1530124566582-a618bc2615dc?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1572981779307-38b8cabb2407?w=400&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1609205807107-e8ec2120f9de?w=400&h=400&fit=crop'
+    ]
+  };
+
+  const productNames = {
+    'HDMI Cables': ['HDMI Cable 2m', 'HDMI Cable 5m', 'HDMI Cable 10m', 'HDMI Cable 4K', 'HDMI Cable Premium'],
+    'USB Cables': ['USB Type-C Cable', 'USB 3.0 Cable', 'USB Micro Cable', 'USB Mini Cable', 'USB Extension Cable'],
+    'Temperature Sensors': ['Temperature Sensor DS18B20', 'Temperature Sensor PT100', 'Temperature Sensor K-Type', 'Temperature Sensor Digital', 'Temperature Sensor Wireless'],
+    'Pressure Sensors': ['Pressure Sensor 0-10 Bar', 'Pressure Sensor 0-100 Bar', 'Pressure Sensor Digital', 'Pressure Sensor Analog', 'Pressure Sensor High Precision'],
+    'PLCs': ['PLC Siemens S7-1200', 'PLC Allen Bradley', 'PLC Schneider M221', 'PLC Mitsubishi FX5U', 'PLC Delta DVP'],
+    'AC Motors': ['1HP Industrial Motor', '2HP Industrial Motor', '3HP Industrial Motor', '5HP Industrial Motor', '10HP Industrial Motor'],
+    'DC Motors': ['12V DC Motor', '24V DC Motor', '48V DC Motor', 'DC Motor with Encoder', 'DC Motor High Torque'],
+    'Centrifugal Pumps': ['Centrifugal Pump 1HP', 'Centrifugal Pump 2HP', 'Centrifugal Pump 3HP', 'Centrifugal Pump 5HP', 'Centrifugal Pump Stainless Steel'],
+    'Submersible Pumps': ['Submersible Pump 1HP', 'Submersible Pump 2HP', 'Submersible Pump 3HP', 'Submersible Pump 5HP', 'Submersible Pump Borewell'],
+    'Ball Valves': ['Ball Valve 1/2 inch', 'Ball Valve 1 inch', 'Ball Valve 2 inch', 'Ball Valve Stainless Steel', 'Ball Valve Brass'],
+    'Safety Helmets': ['Safety Helmet White', 'Safety Helmet Yellow', 'Safety Helmet Red', 'Safety Helmet with Visor', 'Safety Helmet Ventilated'],
+    'Safety Gloves': ['Safety Gloves Leather', 'Safety Gloves Nitrile', 'Safety Gloves Cut Resistant', 'Safety Gloves Heat Resistant', 'Safety Gloves Chemical Resistant'],
+    'Safety Shoes': ['Safety Shoes Steel Toe', 'Safety Shoes Leather', 'Safety Shoes Waterproof', 'Safety Shoes High Ankle', 'Safety Shoes Composite Toe'],
+    'Fire Extinguishers': ['Fire Extinguisher 2kg', 'Fire Extinguisher 4kg', 'Fire Extinguisher 6kg', 'Fire Extinguisher CO2', 'Fire Extinguisher Foam'],
+    'Smoke Detectors': ['Smoke Detector Wired', 'Smoke Detector Wireless', 'Smoke Detector Battery', 'Smoke Detector Photoelectric', 'Smoke Detector Ionization'],
+    'Wrenches': ['Wrench Set 12pc', 'Adjustable Wrench 10 inch', 'Torque Wrench', 'Pipe Wrench', 'Socket Wrench Set'],
+    'Screwdrivers': ['Screwdriver Set 6pc', 'Phillips Screwdriver', 'Flathead Screwdriver', 'Precision Screwdriver Set', 'Magnetic Screwdriver'],
+    'Drills': ['Cordless Drill 12V', 'Cordless Drill 18V', 'Impact Drill', 'Hammer Drill', 'Drill Bit Set'],
+    'Grinders': ['Angle Grinder 4 inch', 'Angle Grinder 5 inch', 'Bench Grinder', 'Die Grinder', 'Grinder with Accessories'],
+    'Bolts & Nuts': ['Hex Bolt M8', 'Hex Bolt M10', 'Hex Bolt M12', 'Nut Bolt Set', 'Stainless Steel Bolts']
+  };
+
+  const brands = ['Bosch', 'Siemens', 'ABB', 'Schneider', 'Honeywell', 'Mitsubishi', 'Allen Bradley', 'Delta', 'Omron', 'Phoenix Contact'];
+  
+  categories.forEach(category => {
+    const names = productNames[category.level3ProductType] || [`${category.level3ProductType} Item 1`, `${category.level3ProductType} Item 2`];
+    const categoryImages = productImages[category.level3ProductType] || [
+      'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400&h=400&fit=crop'
+    ];
+    
+    names.forEach((name, index) => {
+      const basePrice = Math.floor(Math.random() * 10000) + 100;
+      const imageIndex = index % categoryImages.length;
+      
+      products.push({
+        name,
+        description: `High quality ${name} for industrial and commercial use. Manufactured to international standards.`,
+        shortDescription: `Premium ${category.level3ProductType}`,
+        categoryId: null, // Will be set after category creation
+        categoryData: category,
+        brand: brands[Math.floor(Math.random() * brands.length)],
+        specifications: [
+          { name: 'Material', value: 'Industrial Grade', unit: '' },
+          { name: 'Warranty', value: '1', unit: 'Year' },
+          { name: 'Certification', value: 'ISO 9001', unit: '' }
+        ],
+        images: [{
+          url: categoryImages[imageIndex],
+          alt: name,
+          isPrimary: true
+        }],
+        pricing: {
+          basePrice,
+          mrp: Math.floor(basePrice * 1.2),
+          gstRate: 18,
+          hsnCode: category.hsnCode
+        },
+        inventory: {
+          unit: 'piece',
+          minOrderQty: 1,
+          maxOrderQty: 100,
+          stockStatus: 'in_stock'
+        },
+        tags: [category.level1MainCategory, category.level2SubCategory],
+        isActive: true
+      });
+    });
+  });
+
+  return products;
+};
+
+// Company data
+const companies = [
+  {
+    companyName: 'TechCorp Industries',
+    gstNumber: '29ABCDE1234F1Z5',
+    panNumber: 'ABCDE1234F',
+    contactDetails: {
+      primaryContact: 'Rajesh Kumar',
+      email: 'admin@techcorp.com',
+      phone: '+91-9876543210',
+      alternatePhone: '+91-9876543211'
+    },
+    addresses: {
+      billing: {
+        street: '123 Industrial Area',
+        city: 'Bangalore',
+        state: 'Karnataka',
+        pincode: '560001',
+        country: 'India'
+      }
+    },
+    branches: [
+      { name: 'TechCorp Mumbai', city: 'Mumbai', state: 'Maharashtra' },
+      { name: 'TechCorp Delhi', city: 'Delhi', state: 'Delhi' }
+    ]
+  },
+  {
+    companyName: 'Global Manufacturing Ltd',
+    gstNumber: '27FGHIJ5678K2L6',
+    panNumber: 'FGHIJ5678K',
+    contactDetails: {
+      primaryContact: 'Priya Sharma',
+      email: 'admin@globalmanuf.com',
+      phone: '+91-9876543220',
+      alternatePhone: '+91-9876543221'
+    },
+    addresses: {
+      billing: {
+        street: '456 Tech Park',
+        city: 'Pune',
+        state: 'Maharashtra',
+        pincode: '411001',
+        country: 'India'
+      }
+    },
+    branches: [
+      { name: 'Global Pune Branch 1', city: 'Pune', state: 'Maharashtra' },
+      { name: 'Global Pune Branch 2', city: 'Pune', state: 'Maharashtra' }
+    ]
+  },
+  {
+    companyName: 'Precision Engineering Co',
+    gstNumber: '33KLMNO9012P3Q7',
+    panNumber: 'KLMNO9012P',
+    contactDetails: {
+      primaryContact: 'Amit Patel',
+      email: 'admin@precision.com',
+      phone: '+91-9876543230',
+      alternatePhone: '+91-9876543231'
+    },
+    addresses: {
+      billing: {
+        street: '789 Engineering Complex',
+        city: 'Chennai',
+        state: 'Tamil Nadu',
+        pincode: '600001',
+        country: 'India'
+      }
+    },
+    branches: [
+      { name: 'Precision Chennai South', city: 'Chennai', state: 'Tamil Nadu' }
+    ]
+  },
+  {
+    companyName: 'Industrial Solutions Inc',
+    gstNumber: '24PQRST3456U4V8',
+    panNumber: 'PQRST3456U',
+    contactDetails: {
+      primaryContact: 'Sunita Reddy',
+      email: 'admin@indsolutions.com',
+      phone: '+91-9876543240',
+      alternatePhone: '+91-9876543241'
+    },
+    addresses: {
+      billing: {
+        street: '321 Business District',
+        city: 'Hyderabad',
+        state: 'Telangana',
+        pincode: '500001',
+        country: 'India'
+      }
+    },
+    branches: [
+      { name: 'Industrial Hyderabad East', city: 'Hyderabad', state: 'Telangana' },
+      { name: 'Industrial Hyderabad West', city: 'Hyderabad', state: 'Telangana' }
+    ]
+  },
+  {
+    companyName: 'Advanced Systems Pvt Ltd',
+    gstNumber: '09VWXYZ7890A5B9',
+    panNumber: 'VWXYZ7890A',
+    contactDetails: {
+      primaryContact: 'Vikram Singh',
+      email: 'admin@advancedsys.com',
+      phone: '+91-9876543250',
+      alternatePhone: '+91-9876543251'
+    },
+    addresses: {
+      billing: {
+        street: '654 IT Park',
+        city: 'Kolkata',
+        state: 'West Bengal',
+        pincode: '700001',
+        country: 'India'
+      }
+    },
+    branches: [
+      { name: 'Advanced Kolkata North', city: 'Kolkata', state: 'West Bengal' }
+    ]
+  }
+];
+
+// Clean database
+const cleanDatabase = async () => {
+  console.log('🧹 Cleaning database...');
+  
+  // Get all collections
+  const collections = await mongoose.connection.db.collections();
+  
+  // Drop all collections except system collections
+  for (const collection of collections) {
+    if (!collection.collectionName.startsWith('system.')) {
+      try {
+        await collection.drop();
+        console.log(`   ✓ Dropped collection: ${collection.collectionName}`);
+      } catch (error) {
+        // Ignore errors if collection doesn't exist
+        if (error.code !== 26) { // 26 = NamespaceNotFound
+          console.log(`   ⚠ Could not drop ${collection.collectionName}: ${error.message}`);
+        }
+      }
+    }
+  }
+  
+  console.log('✅ Database cleaned - all collections dropped');
+};
+
+// Seed categories
+const seedCategories = async () => {
+  console.log('📁 Seeding categories...');
+  const createdCategories = await Category.insertMany(categories);
+  console.log(`✅ Created ${createdCategories.length} categories`);
+  return createdCategories;
+};
+
+// Seed products
+const seedProducts = async (createdCategories) => {
+  console.log('📦 Seeding products...');
+  const productData = generateProducts(categories);
+  
+  // Map category IDs and generate SKUs manually
+  const productsWithCategoryIds = productData.map((product, index) => {
+    const category = createdCategories.find(c => 
+      c.categoryId === product.categoryData.categoryId
+    );
+    return {
+      ...product,
+      categoryId: category._id,
+      categoryData: undefined,
+      sku: `PRD${String(index + 1).padStart(4, '0')}` // Generate SKU manually
+    };
+  });
+
+  // Use individual saves to ensure pre-save hooks run, or create one by one
+  const createdProducts = [];
+  for (const productData of productsWithCategoryIds) {
+    try {
+      const product = await Product.create(productData);
+      createdProducts.push(product);
+    } catch (error) {
+      console.error(`Error creating product ${productData.name}:`, error.message);
+    }
+  }
+  
+  console.log(`✅ Created ${createdProducts.length} products`);
+  return createdProducts;
+};
+
+// Seed companies with branches and users
+const seedCompanies = async (createdProducts) => {
+  console.log('🏢 Seeding companies...');
+  const allCustomers = [];
+  const allUsers = [];
+
+  for (const companyData of companies) {
+    // Create main company
+    const company = await Customer.create({
+      companyName: companyData.companyName,
+      customerType: 'main_admin',
+      gstNumber: companyData.gstNumber,
+      panNumber: companyData.panNumber,
+      contactDetails: companyData.contactDetails,
+      addresses: companyData.addresses,
+      settings: {
+        accessModes: ['web', 'mobile'],
+        paymentTerms: 'net_30',
+        approvalRequired: true,
+        maxOrderValue: 1000000,
+        autoApprovalLimit: 50000
+      },
+      isActive: true
+    });
+    allCustomers.push(company);
+    console.log(`  ✅ Created company: ${company.companyName}`);
+
+    // Create 2 central admins for each company
+    for (let i = 1; i <= 2; i++) {
+      const centralAdmin = await User.create({
+        email: `central${i}@${companyData.contactDetails.email.split('@')[1]}`,
+        password: 'password123',
+        firstName: `Central${i}`,
+        lastName: companyData.contactDetails.primaryContact.split(' ')[1] || 'Admin',
+        phone: companyData.contactDetails.phone,
+        role: 'central_admin',
+        userType: 'central_admin',
+        customerId: company._id,
+        canApproveOrders: true,
+        canCreateBranches: true,
+        isActive: true
+      });
+      allUsers.push(centralAdmin);
+      console.log(`    ✅ Created central admin: ${centralAdmin.email}`);
+    }
+
+    // Create branches
+    for (const branchData of companyData.branches) {
+      const branch = await Customer.create({
+        companyName: branchData.name,
+        branchName: branchData.name,
+        customerType: 'branch',
+        parentCustomerId: company._id,
+        mainAdminId: company._id,
+        contactDetails: {
+          primaryContact: `${branchData.name} Manager`,
+          email: `${branchData.name.toLowerCase().replace(/\s+/g, '')}@${companyData.contactDetails.email.split('@')[1]}`,
+          phone: companyData.contactDetails.phone
+        },
+        addresses: {
+          billing: {
+            street: '100 Branch Street',
+            city: branchData.city,
+            state: branchData.state,
+            pincode: '000000',
+            country: 'India'
+          }
+        },
+        isActive: true
+      });
+      allCustomers.push(branch);
+      console.log(`    ✅ Created branch: ${branch.branchName}`);
+
+      // Create 2 branch admins for each branch
+      for (let i = 1; i <= 2; i++) {
+        const branchAdmin = await User.create({
+          email: `branch${i}.${branch.branchCode.toLowerCase()}@${companyData.contactDetails.email.split('@')[1]}`,
+          password: 'password123',
+          firstName: `Branch${i}`,
+          lastName: branchData.name.split(' ')[0],
+          phone: companyData.contactDetails.phone,
+          role: 'branch_admin',
+          userType: 'branch_admin',
+          customerId: company._id,
+          branchId: branch._id,
+          canApproveOrders: false,
+          canCreateBranches: false,
+          isActive: true
+        });
+        allUsers.push(branchAdmin);
+        console.log(`      ✅ Created branch admin: ${branchAdmin.email}`);
+      }
+    }
+
+    // Create customer product catalog entries (custom pricing)
+    const catalogEntries = createdProducts.slice(0, 50).map(product => ({
+      customerId: company._id,
+      productId: product._id,
+      customPrice: Math.floor(product.pricing.basePrice * (0.85 + Math.random() * 0.15)), // 85-100% of base price
+      isActive: true
+    }));
+    await CustomerProductCatalog.insertMany(catalogEntries);
+    console.log(`    ✅ Created ${catalogEntries.length} catalog entries for ${company.companyName}`);
+  }
+
+  console.log(`✅ Created ${allCustomers.length} customers (companies + branches)`);
+  console.log(`✅ Created ${allUsers.length} users`);
+  return { customers: allCustomers, users: allUsers };
+};
+
+// Main seed function
+const seedDatabase = async () => {
   try {
-    // Clear existing data
-    await Promise.all([
-      User.deleteMany({}),
-      Customer.deleteMany({}),
-      Category.deleteMany({}),
-      Product.deleteMany({}),
-      PriceList.deleteMany({}),
-      Catalog.deleteMany({}),
-      Order.deleteMany({})
-    ]);
-
-    console.log('Cleared existing data...');
-
-    // 1. Create Admin Users
-    const adminUser = await User.create({
-      email: 'admin@tradenxt.com',
-      password: 'Admin123!',
-      firstName: 'Super',
-      lastName: 'Admin',
-      role: 'super_admin'
+    console.log('🌱 Starting database seeding...\n');
+    
+    await connectDB();
+    await cleanDatabase();
+    
+    const createdCategories = await seedCategories();
+    const createdProducts = await seedProducts(createdCategories);
+    const { customers, users } = await seedCompanies(createdProducts);
+    
+    // Ensure all users are active (fix for any inactive users)
+    console.log('\n�  Ensuring all users are active...');
+    const activationResult = await User.updateMany(
+      { isActive: { $ne: true } },
+      { $set: { isActive: true } }
+    );
+    if (activationResult.modifiedCount > 0) {
+      console.log(`✅ Activated ${activationResult.modifiedCount} inactive users`);
+    } else {
+      console.log('✅ All users are already active');
+    }
+    
+    console.log('\n✅ Database seeding completed successfully!');
+    console.log('\n📊 Summary:');
+    console.log(`   - Categories: ${createdCategories.length}`);
+    console.log(`   - Products: ${createdProducts.length}`);
+    console.log(`   - Companies: ${companies.length}`);
+    console.log(`   - Total Customers (including branches): ${customers.length}`);
+    console.log(`   - Users: ${users.length} (all active)`);
+    console.log('\n🔑 Login Credentials:');
+    console.log('   Central Admin: central1@techcorp.com / password123');
+    console.log('   Central Admin: central2@techcorp.com / password123');
+    console.log('   Branch Admin: branch1.br[code]@techcorp.com / password123');
+    console.log('   (Replace [code] with actual branch code from database)');
+    console.log('\n   Repeat pattern for other companies:\n');
+    companies.forEach(company => {
+      const domain = company.contactDetails.email.split('@')[1];
+      console.log(`   ${company.companyName}:`);
+      console.log(`     - central1@${domain} / password123`);
+      console.log(`     - central2@${domain} / password123`);
     });
-
-    const opsAdmin = await User.create({
-      email: 'ops@tradenxt.com',
-      password: 'Ops123!',
-      firstName: 'Operations',
-      lastName: 'Admin',
-      role: 'ops_admin'
-    });
-
-    console.log('Created admin users...');
-
-    // 2. Create Categories
-    const categories = [];
     
-    // Create parent categories first
-    const electronics = await Category.create({ name: 'Electronics', description: 'Electronic components and devices' });
-    const industrial = await Category.create({ name: 'Industrial Equipment', description: 'Heavy machinery and industrial tools' });
-    const office = await Category.create({ name: 'Office Supplies', description: 'Stationery and office equipment' });
-    const safety = await Category.create({ name: 'Safety Equipment', description: 'Safety gear and protective equipment' });
-    
-    categories.push(electronics, industrial, office, safety);
-
-    // Create subcategories
-    const subCategories = [];
-    const cables = await Category.create({ name: 'Cables & Wires', parentId: electronics._id, description: 'Various cables and wiring' });
-    const sensors = await Category.create({ name: 'Sensors', parentId: electronics._id, description: 'Electronic sensors' });
-    const motors = await Category.create({ name: 'Motors', parentId: industrial._id, description: 'Industrial motors' });
-    const pumps = await Category.create({ name: 'Pumps', parentId: industrial._id, description: 'Industrial pumps' });
-    
-    subCategories.push(cables, sensors, motors, pumps);
-
-    console.log('Created categories...');
-
-    // 3. Create Products
-    const products = await Product.create([
-      {
-        name: 'HDMI Cable 2m',
-        description: 'High-speed HDMI cable for audio/video transmission',
-        categoryId: subCategories[0]._id,
-        brand: 'TechCorp',
-        specifications: [
-          { name: 'Length', value: '2', unit: 'meters' },
-          { name: 'Version', value: '2.1', unit: '' }
-        ],
-        pricing: { basePrice: 250, mrp: 300, gstRate: 18, hsnCode: '8544' },
-        inventory: { unit: 'piece', minOrderQty: 1, stockStatus: 'in_stock' },
-        tags: ['hdmi', 'cable', 'electronics']
-      },
-      {
-        name: 'Temperature Sensor DS18B20',
-        description: 'Digital temperature sensor with high accuracy',
-        categoryId: subCategories[1]._id,
-        brand: 'SensorTech',
-        specifications: [
-          { name: 'Range', value: '-55 to +125', unit: '°C' },
-          { name: 'Accuracy', value: '±0.5', unit: '°C' }
-        ],
-        pricing: { basePrice: 150, mrp: 200, gstRate: 18, hsnCode: '9025' },
-        inventory: { unit: 'piece', minOrderQty: 5, stockStatus: 'in_stock' },
-        tags: ['sensor', 'temperature', 'digital']
-      },
-      {
-        name: '1HP Industrial Motor',
-        description: '3-phase industrial motor for heavy-duty applications',
-        categoryId: subCategories[2]._id,
-        brand: 'MotorMax',
-        specifications: [
-          { name: 'Power', value: '1', unit: 'HP' },
-          { name: 'RPM', value: '1440', unit: 'rpm' }
-        ],
-        pricing: { basePrice: 8500, mrp: 10000, gstRate: 18, hsnCode: '8501' },
-        inventory: { unit: 'piece', minOrderQty: 1, stockStatus: 'in_stock' },
-        tags: ['motor', 'industrial', '1hp']
-      },
-      {
-        name: 'Centrifugal Pump 2HP',
-        description: 'High-efficiency centrifugal pump for industrial use',
-        categoryId: subCategories[3]._id,
-        brand: 'PumpPro',
-        specifications: [
-          { name: 'Power', value: '2', unit: 'HP' },
-          { name: 'Flow Rate', value: '100', unit: 'LPM' }
-        ],
-        pricing: { basePrice: 15000, mrp: 18000, gstRate: 18, hsnCode: '8413' },
-        inventory: { unit: 'piece', minOrderQty: 1, stockStatus: 'low_stock' },
-        tags: ['pump', 'centrifugal', '2hp']
-      },
-      {
-        name: 'A4 Copy Paper',
-        description: 'Premium quality A4 size copy paper',
-        categoryId: categories[2]._id,
-        brand: 'PaperPlus',
-        specifications: [
-          { name: 'Size', value: 'A4', unit: '' },
-          { name: 'GSM', value: '70', unit: 'gsm' }
-        ],
-        pricing: { basePrice: 300, mrp: 350, gstRate: 12, hsnCode: '4802' },
-        inventory: { unit: 'box', minOrderQty: 10, stockStatus: 'in_stock' },
-        tags: ['paper', 'a4', 'office']
-      }
-    ]);
-
-    console.log('Created products...');
-
-    // 4. Create Customers
-    const customers = await Customer.create([
-      {
-        companyName: 'ABC Manufacturing Ltd',
-        gstNumber: '29ABCDE1234F1Z5',
-        panNumber: 'ABCDE1234F',
-        contactDetails: {
-          primaryContact: 'Rajesh Kumar',
-          email: 'rajesh@abcmfg.com',
-          phone: '9876543210'
-        },
-        addresses: {
-          billing: {
-            street: '123 Industrial Area',
-            city: 'Mumbai',
-            state: 'Maharashtra',
-            pincode: '400001'
-          }
-        },
-        locations: [{
-          name: 'Main Plant',
-          type: 'plant',
-          address: {
-            street: '123 Industrial Area',
-            city: 'Mumbai',
-            state: 'Maharashtra',
-            pincode: '400001'
-          },
-          monthlyBudget: 500000
-        }],
-        settings: {
-          accessModes: ['web', 'mobile'],
-          approvalRequired: true,
-          autoApprovalLimit: 50000,
-          maxOrderValue: 1000000
-        }
-      },
-      {
-        companyName: 'XYZ Electronics Pvt Ltd',
-        gstNumber: '27XYZAB5678G2H3',
-        panNumber: 'XYZAB5678G',
-        contactDetails: {
-          primaryContact: 'Priya Sharma',
-          email: 'priya@xyzelec.com',
-          phone: '9876543211'
-        },
-        addresses: {
-          billing: {
-            street: '456 Tech Park',
-            city: 'Bangalore',
-            state: 'Karnataka',
-            pincode: '560001'
-          }
-        },
-        locations: [{
-          name: 'R&D Center',
-          type: 'office',
-          address: {
-            street: '456 Tech Park',
-            city: 'Bangalore',
-            state: 'Karnataka',
-            pincode: '560001'
-          },
-          monthlyBudget: 300000
-        }],
-        settings: {
-          accessModes: ['web'],
-          approvalRequired: true,
-          autoApprovalLimit: 25000,
-          maxOrderValue: 500000
-        }
-      }
-    ]);
-
-    console.log('Created customers...');
-
-    // 5. Create Customer Users
-    const customerUsers = await User.create([
-      {
-        email: 'rajesh@abcmfg.com',
-        password: 'Customer123!',
-        firstName: 'Rajesh',
-        lastName: 'Kumar',
-        role: 'customer_admin',
-        customerId: customers[0]._id,
-        locationAccess: [{ locationId: customers[0].locations[0]._id, permissions: ['view', 'order', 'approve'] }],
-        approvalLimits: { maxOrderValue: 100000, requiresSecondaryApproval: false }
-      },
-      {
-        email: 'purchaser@abcmfg.com',
-        password: 'Purchaser123!',
-        firstName: 'Suresh',
-        lastName: 'Gupta',
-        role: 'purchaser',
-        customerId: customers[0]._id,
-        locationAccess: [{ locationId: customers[0].locations[0]._id, permissions: ['view', 'order'] }]
-      },
-      {
-        email: 'priya@xyzelec.com',
-        password: 'Customer123!',
-        firstName: 'Priya',
-        lastName: 'Sharma',
-        role: 'customer_admin',
-        customerId: customers[1]._id,
-        locationAccess: [{ locationId: customers[1].locations[0]._id, permissions: ['view', 'order', 'approve'] }],
-        approvalLimits: { maxOrderValue: 75000, requiresSecondaryApproval: false }
-      }
-    ]);
-
-    console.log('Created customer users...');
-
-    // 6. Create Price Lists
-    const priceLists = await PriceList.create([
-      {
-        name: 'ABC Manufacturing Price List',
-        customerId: customers[0]._id,
-        type: 'customer_specific',
-        priority: 1,
-        prices: [
-          { productId: products[0]._id, customPrice: 220, minQty: 1 },
-          { productId: products[1]._id, customPrice: 130, minQty: 5 },
-          { productId: products[2]._id, customPrice: 8000, minQty: 1 }
-        ],
-        volumeSlabs: [
-          { minValue: 50000, maxValue: 100000, discountPercent: 2 },
-          { minValue: 100000, discountPercent: 5 }
-        ],
-        createdBy: adminUser._id
-      },
-      {
-        name: 'XYZ Electronics Price List',
-        customerId: customers[1]._id,
-        type: 'customer_specific',
-        priority: 1,
-        prices: [
-          { productId: products[0]._id, customPrice: 230, minQty: 1 },
-          { productId: products[1]._id, customPrice: 140, minQty: 3 }
-        ],
-        categoryPricing: [
-          { categoryId: categories[0]._id, discountPercent: 8, minQty: 1 }
-        ],
-        createdBy: adminUser._id
-      }
-    ]);
-
-    console.log('Created price lists...');
-
-    // 7. Create Catalogs
-    const catalogs = await Catalog.create([
-      {
-        name: 'ABC Manufacturing Catalog',
-        customerId: customers[0]._id,
-        type: 'custom',
-        products: [
-          { productId: products[0]._id, isVisible: true, displayOrder: 1 },
-          { productId: products[1]._id, isVisible: true, displayOrder: 2 },
-          { productId: products[2]._id, isVisible: true, displayOrder: 3 },
-          { productId: products[3]._id, isVisible: true, displayOrder: 4 }
-        ],
-        categories: [
-          { categoryId: categories[0]._id, isEnabled: true, displayOrder: 1 },
-          { categoryId: categories[1]._id, isEnabled: true, displayOrder: 2 }
-        ],
-        settings: { showPrices: true, allowOrdering: true, showStock: true },
-        createdBy: adminUser._id
-      },
-      {
-        name: 'XYZ Electronics Catalog',
-        customerId: customers[1]._id,
-        type: 'custom',
-        products: [
-          { productId: products[0]._id, isVisible: true, displayOrder: 1 },
-          { productId: products[1]._id, isVisible: true, displayOrder: 2 },
-          { productId: products[4]._id, isVisible: true, displayOrder: 3 }
-        ],
-        categories: [
-          { categoryId: categories[0]._id, isEnabled: true, displayOrder: 1 },
-          { categoryId: categories[2]._id, isEnabled: true, displayOrder: 2 }
-        ],
-        settings: { showPrices: true, allowOrdering: true, showStock: true },
-        createdBy: adminUser._id
-      }
-    ]);
-
-    // Update customers with catalog references
-    await Customer.findByIdAndUpdate(customers[0]._id, { catalogId: catalogs[0]._id, priceListIds: [priceLists[0]._id] });
-    await Customer.findByIdAndUpdate(customers[1]._id, { catalogId: catalogs[1]._id, priceListIds: [priceLists[1]._id] });
-
-    console.log('Created catalogs...');
-
-    console.log('\n🎉 Demo data seeded successfully!');
-    console.log('\nLogin Credentials:');
-    console.log('Admin: admin@tradenxt.com / Admin123!');
-    console.log('Ops Admin: ops@tradenxt.com / Ops123!');
-    console.log('Customer 1: rajesh@abcmfg.com / Customer123!');
-    console.log('Customer 2: priya@xyzelec.com / Customer123!');
-    console.log('Purchaser: purchaser@abcmfg.com / Purchaser123!');
-
+    process.exit(0);
   } catch (error) {
-    console.error('Error seeding data:', error);
-  } finally {
-    mongoose.connection.close();
+    console.error('❌ Error seeding database:', error);
+    process.exit(1);
   }
 };
 
-// Run the seeding
-connectDB().then(() => {
-  seedData();
-});
-
-module.exports = { seedData };
+// Run seed
+seedDatabase();
