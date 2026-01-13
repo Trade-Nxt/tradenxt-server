@@ -59,6 +59,7 @@ router.get('/pending-approval',
   async (req, res) => {
     try {
       const customerId = req.user.customerId;
+      const userId = req.user._id;
       const userRole = req.user.role;
       const Order = require('../models/Order');
       
@@ -74,7 +75,29 @@ router.get('/pending-approval',
         .populate('placedBy', 'firstName lastName')
         .sort({ createdAt: -1 });
       
-      res.json({ orders });
+      // Filter orders to only show those where current user has a pending approval
+      const filteredOrders = orders.filter(order => {
+        // For super admin, show orders with pending super_admin approval
+        if (userRole === 'super_admin') {
+          return order.approvals.some(approval => 
+            approval.approverRole === 'super_admin' && 
+            approval.status === 'pending'
+          );
+        }
+        
+        // For central admin, show orders with pending approval for this specific user
+        if (userRole === 'central_admin') {
+          return order.approvals.some(approval => 
+            approval.approverId && 
+            approval.approverId.toString() === userId.toString() && 
+            approval.status === 'pending'
+          );
+        }
+        
+        return false;
+      });
+      
+      res.json({ orders: filteredOrders });
     } catch (error) {
       res.status(500).json({ error: error.message });
     }
