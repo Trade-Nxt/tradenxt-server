@@ -48,7 +48,8 @@ router.get('/budgets/branch',
     if (!req.user.branchId) {
       return res.status(400).json({ error: 'Branch ID not found for user' });
     }
-    req.params.branchId = req.user.branchId.toString();
+    // Handle both populated and non-populated branchId
+    req.params.branchId = req.user.branchId._id ? req.user.branchId._id.toString() : req.user.branchId.toString();
     next();
   },
   getBranchBudget
