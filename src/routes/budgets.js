@@ -40,6 +40,20 @@ router.put('/budgets/branch/:branchId',
   updateBranchBudget
 );
 
+// Branch budget without branchId - gets from authenticated user
+router.get('/budgets/branch', 
+  authorize([USER_ROLES.BRANCH_ADMIN]), 
+  async (req, res, next) => {
+    // Extract branchId from authenticated user and add to params
+    if (!req.user.branchId) {
+      return res.status(400).json({ error: 'Branch ID not found for user' });
+    }
+    req.params.branchId = req.user.branchId.toString();
+    next();
+  },
+  getBranchBudget
+);
+
 // Branch budget (accessible by both central admin and branch users)
 router.get('/budgets/branch/:branchId', checkBranchAccess, getBranchBudget);
 
