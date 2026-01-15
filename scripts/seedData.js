@@ -251,8 +251,8 @@ const companies = [
       }
     },
     branches: [
-      { name: 'TechCorp Mumbai', city: 'Mumbai', state: 'Maharashtra' },
-      { name: 'TechCorp Delhi', city: 'Delhi', state: 'Delhi' }
+      { name: 'TechCorp Mumbai', city: 'Mumbai', state: 'Maharashtra', code: 'BR001' },
+      { name: 'TechCorp Delhi', city: 'Delhi', state: 'Delhi', code: 'BR002' }
     ]
   },
   {
@@ -275,8 +275,8 @@ const companies = [
       }
     },
     branches: [
-      { name: 'Global Pune Branch 1', city: 'Pune', state: 'Maharashtra' },
-      { name: 'Global Pune Branch 2', city: 'Pune', state: 'Maharashtra' }
+      { name: 'Global Pune Branch 1', city: 'Pune', state: 'Maharashtra', code: 'BR003' },
+      { name: 'Global Pune Branch 2', city: 'Pune', state: 'Maharashtra', code: 'BR004' }
     ]
   },
   {
@@ -299,7 +299,7 @@ const companies = [
       }
     },
     branches: [
-      { name: 'Precision Chennai South', city: 'Chennai', state: 'Tamil Nadu' }
+      { name: 'Precision Chennai South', city: 'Chennai', state: 'Tamil Nadu', code: 'BR005' }
     ]
   },
   {
@@ -322,8 +322,8 @@ const companies = [
       }
     },
     branches: [
-      { name: 'Industrial Hyderabad East', city: 'Hyderabad', state: 'Telangana' },
-      { name: 'Industrial Hyderabad West', city: 'Hyderabad', state: 'Telangana' }
+      { name: 'Industrial Hyderabad East', city: 'Hyderabad', state: 'Telangana', code: 'BR006' },
+      { name: 'Industrial Hyderabad West', city: 'Hyderabad', state: 'Telangana', code: 'BR007' }
     ]
   },
   {
@@ -346,7 +346,7 @@ const companies = [
       }
     },
     branches: [
-      { name: 'Advanced Kolkata North', city: 'Kolkata', state: 'West Bengal' }
+      { name: 'Advanced Kolkata North', city: 'Kolkata', state: 'West Bengal', code: 'BR008' }
     ]
   }
 ];
@@ -468,6 +468,7 @@ const seedCompanies = async (createdProducts) => {
       const branch = await Customer.create({
         companyName: branchData.name,
         branchName: branchData.name,
+        branchCode: branchData.code, // Use static branch code
         customerType: 'branch',
         parentCustomerId: company._id,
         mainAdminId: company._id,
@@ -488,7 +489,7 @@ const seedCompanies = async (createdProducts) => {
         isActive: true
       });
       allCustomers.push(branch);
-      console.log(`    ✅ Created branch: ${branch.branchName}`);
+      console.log(`    ✅ Created branch: ${branch.branchName} (${branch.branchCode})`);
 
       // Create 2 branch admins for each branch
       for (let i = 1; i <= 2; i++) {
