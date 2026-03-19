@@ -7,7 +7,8 @@ const connectDB = async () => {
     console.log(`MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
     console.error('Database connection failed:', error.message);
-    process.exit(1);
+    console.log('Server will continue running with limited functionality (hardcoded admin login only)');
+    // Don't exit - allow server to run for hardcoded admin login
   }
 };
 

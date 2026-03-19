@@ -12,6 +12,12 @@ const autoSeedDatabase = async () => {
       return;
     }
 
+    // Ensure DB connection is ready
+    if (!mongoose.connection || mongoose.connection.readyState !== 1) {
+      console.log('⚠️  Database not connected. Skipping auto-seed.');
+      return;
+    }
+
     console.log('🔄 Auto-seed enabled. Clearing database and reseeding with fresh data...');
     logger.info('Auto-seed initiated - clearing all collections');
 

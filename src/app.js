@@ -30,8 +30,13 @@ const app = express();
 
 // Connect to database and seed default data
 connectDB().then(async () => {
+  const mongoose = require('mongoose');
+  if (mongoose.connection.readyState !== 1) {
+    console.log('⚠️  DB not connected. Skipping seed.');
+    return;
+  }
   // Seed default admin user after database connection
-  seedDefaultAdmin();
+  await seedDefaultAdmin();
   
   // Auto-seed database if empty
   await autoSeedDatabase();
