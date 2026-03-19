@@ -210,7 +210,7 @@ const deleteBranch = async (req, res) => {
 const createBranchUser = async (req, res) => {
   try {
     const { id } = req.params;
-    const { firstName, lastName, contactNo, departmentName, designation, branchName, branchLocation } = req.body;
+    const { firstName, lastName, email, password, contactNo, role, departmentName, designation, branchName, branchLocation } = req.body;
 
     if (!firstName || !lastName) {
       return res.status(400).json({ 
@@ -224,15 +224,16 @@ const createBranchUser = async (req, res) => {
       });
     }
 
-    // Generate email from name if not provided
-    let email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@branch.com`;
+    // Use provided email or generate from name
+    let userEmail = email;
+    if (!userEmail) {
+      userEmail = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@branch.com`;
+    }
 
     // Check if email already exists
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: userEmail });
     if (existingUser) {
-      // If email exists, add a number to make it unique
-      const timestamp = Date.now().toString().slice(-4);
-      email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}.${timestamp}@branch.com`;
+      return res.status(400).json({ error: 'Email already exists. Please use a different email.' });
     }
 
     // Verify branch exists
@@ -245,17 +246,20 @@ const createBranchUser = async (req, res) => {
       return res.status(404).json({ error: 'Branch not found' });
     }
 
-    // Generate temporary password
-    const tempPassword = Math.random().toString(36).slice(-8);
+    // Use provided password or generate temporary one
+    const userPassword = password || Math.random().toString(36).slice(-8);
+
+    // Map role - only branch_admin exists for branch-level users
+    const userRole = 'branch_admin';
 
     // Create user
     const user = new User({
-      email,
-      password: tempPassword,
+      email: userEmail,
+      password: userPassword,
       firstName,
       lastName,
       phone: contactNo,
-      role: 'branch_admin',
+      role: userRole,
       userType: 'branch_admin',
       customerId: branch.mainAdminId,
       branchId: branch._id,

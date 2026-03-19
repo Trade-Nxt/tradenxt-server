@@ -85,7 +85,7 @@ const createOrder = async (req, res) => {
 
     // All orders require approval by default
     const requiresApproval = true;
-    const branchId = req.user.branchId || null;
+    const branchId = req.user.branchId?._id || req.user.branchId || null;
 
     // Create order object
     const orderData = {
@@ -171,9 +171,18 @@ const getOrders = async (req, res) => {
     if (req.user.role === 'central_admin' || req.user.role === 'branch_admin') {
       query.customerId = req.user.customerId;
       
-      // Location-based filtering for branch admin
-      if (req.user.role === 'branch_admin' && req.user.locationAccess?.length > 0) {
-        query.locationId = { $in: req.user.locationAccess.map(l => l.locationId) };
+      // Branch admin: show orders matching their branchId OR locationAccess
+      if (req.user.role === 'branch_admin') {
+        const orConditions = [];
+        if (req.user.branchId) {
+          orConditions.push({ branchId: req.user.branchId._id || req.user.branchId });
+        }
+        if (req.user.locationAccess?.length > 0) {
+          orConditions.push({ locationId: { $in: req.user.locationAccess.map(l => l.locationId) } });
+        }
+        if (orConditions.length > 0) {
+          query.$or = orConditions;
+        }
       }
     }
 

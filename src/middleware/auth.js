@@ -120,7 +120,8 @@ const checkBranchAccess = (req, res, next) => {
   
   // Branch admin can only access their own branch
   if (req.user.userType === 'branch_admin' && req.user.branchId) {
-    if (branchId && branchId !== req.user.branchId.toString()) {
+    const userBranchId = (req.user.branchId._id || req.user.branchId).toString();
+    if (branchId && branchId !== userBranchId) {
       return res.status(403).json({ error: 'Access denied to this branch.' });
     }
   }
@@ -137,12 +138,12 @@ const filterBranchData = (req, res, next) => {
   res.json = function(data) {
     // Only filter for branch admins
     if (req.user.role === 'branch_admin' && req.user.userType === 'branch_admin' && req.user.branchId) {
-      const userBranchId = req.user.branchId.toString();
+      const userBranchId = (req.user.branchId._id || req.user.branchId).toString();
       
       // Filter orders to only show branch's orders
       if (data.orders && Array.isArray(data.orders)) {
         data.orders = data.orders.filter(order => {
-          const orderBranchId = order.branchId?.toString() || order.branchId;
+          const orderBranchId = (order.branchId?._id || order.branchId)?.toString();
           return orderBranchId === userBranchId;
         });
       }
@@ -193,7 +194,7 @@ const preventCrossBranchAccess = (req, res, next) => {
   
   // For branch admins, validate that any branch-related request is for their branch
   if (req.user.userType === 'branch_admin' && req.user.branchId) {
-    const userBranchId = req.user.branchId.toString();
+    const userBranchId = (req.user.branchId._id || req.user.branchId).toString();
     
     // Check URL params
     if (req.params.branchId && req.params.branchId !== userBranchId) {

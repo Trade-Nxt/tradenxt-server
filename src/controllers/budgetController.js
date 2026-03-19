@@ -123,7 +123,17 @@ const getBranchBudget = async (req, res) => {
       .populate('allocatedBy', 'firstName lastName');
 
     if (!budget) {
-      return res.status(404).json({ error: 'No active budget found for this branch' });
+      // Check if any budget exists at all (possibly expired)
+      const anyBudget = await Budget.findOne({ branchId, isActive: true })
+        .sort({ endDate: -1 })
+        .populate('branchId', 'branchName branchCode')
+        .populate('allocatedBy', 'firstName lastName');
+
+      if (anyBudget) {
+        return res.json({ budget: anyBudget, expired: true });
+      }
+
+      return res.json({ budget: null, message: 'No budget allocated for this branch' });
     }
 
     res.json({ budget });
