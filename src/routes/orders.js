@@ -142,9 +142,29 @@ router.post('/:id/documents',
 
 // Delivery proof upload
 router.post('/:id/delivery-proof', 
-  authorize([USER_ROLES.CENTRAL_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   upload.single('image'),
   uploadDeliveryProof
+);
+
+// Delivery proof retrieval
+router.get('/:id/delivery-proof',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
+  async (req, res) => {
+    try {
+      const Order = require('../models/Order');
+      const order = await Order.findById(req.params.id).select('deliveryProof status orderNumber');
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+      if (!order.deliveryProof?.imageUrl) {
+        return res.status(404).json({ error: 'No delivery proof uploaded for this order' });
+      }
+      res.json({ deliveryProof: order.deliveryProof });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  }
 );
 
 // Order cancellation

@@ -394,12 +394,8 @@ const updateOrderStatus = async (req, res) => {
     }
 
     order.status = status;
-    order.timeline.push({
-      status,
-      timestamp: new Date(),
-      updatedBy: req.user._id,
-      comments: comments || `Status updated to ${status}`
-    });
+    order._updatedBy = req.user._id;
+    order._statusComment = comments || `Status updated to ${status}`;
 
     await order.save();
 
@@ -518,12 +514,8 @@ const cancelOrder = async (req, res) => {
     }
 
     order.status = ORDER_STATUS.CANCELLED;
-    order.timeline.push({
-      status: ORDER_STATUS.CANCELLED,
-      timestamp: new Date(),
-      updatedBy: req.user._id,
-      comments: reason || 'Order cancelled'
-    });
+    order._updatedBy = req.user._id;
+    order._statusComment = reason || 'Order cancelled';
 
     await order.save();
 
@@ -572,7 +564,7 @@ const uploadDeliveryProof = async (req, res) => {
       comments: 'Delivery proof uploaded'
     });
 
-    await order.save();
+    await order.save({ validateModifiedOnly: true });
 
     res.json({
       message: 'Delivery proof uploaded successfully',

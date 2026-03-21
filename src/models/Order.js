@@ -147,7 +147,7 @@ const orderSchema = new mongoose.Schema({
   deliveryProof: {
     imageUrl: String,
     uploadedBy: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: mongoose.Schema.Types.Mixed,
       ref: 'User'
     },
     uploadedAt: Date
@@ -259,8 +259,8 @@ orderSchema.pre('save', function(next) {
     this.timeline.push({
       status: this.status,
       timestamp: new Date(),
-      updatedBy: this.placedBy, // Will be overridden in controller
-      comments: `Status changed to ${this.status}`
+      updatedBy: this._updatedBy || this.placedBy,
+      comments: this._statusComment || `Status changed to ${this.status}`
     });
   }
   next();
