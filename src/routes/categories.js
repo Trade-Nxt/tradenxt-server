@@ -12,8 +12,12 @@ const {
   getLevel2Categories,
   getLevel3Categories,
   getCategoryByHSN,
-  getCategoryHierarchy
+  getCategoryHierarchy,
+  excelCategoryUpload,
+  downloadCategoryTemplate
 } = require('../controllers/categoryController');
+const multer = require('multer');
+const excelUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 router.use(authenticate);
 
@@ -22,6 +26,18 @@ router.get('/level1', getLevel1Categories);
 router.get('/level2/:level1', getLevel2Categories);
 router.get('/level3/:level1/:level2', getLevel3Categories);
 router.get('/hsn/:hsnCode', getCategoryByHSN);
+
+// Excel bulk upload & template — BEFORE /:id routes
+router.post('/excel-upload',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  excelUpload.single('file'),
+  excelCategoryUpload
+);
+
+router.get('/excel-template',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  downloadCategoryTemplate
+);
 
 router.post('/', 
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),

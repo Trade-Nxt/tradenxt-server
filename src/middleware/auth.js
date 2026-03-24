@@ -54,7 +54,7 @@ const authenticate = async (req, res, next) => {
 
 const authorize = (roles) => {
   return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
+    if (!roles.includes(req.user.role) && !roles.includes(req.user.userType)) {
       return res.status(403).json({ error: 'Access denied. Insufficient permissions.' });
     }
     next();

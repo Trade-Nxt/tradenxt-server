@@ -1,5 +1,6 @@
 const Category = require('../models/Category');
 const Product = require('../models/Product');
+const XLSX = require('xlsx');
 
 const createCategory = async (req, res) => {
   try {
@@ -173,6 +174,113 @@ const getCategoryHierarchy = async (req, res) => {
   }
 };
 
+const CATEGORY_TEMPLATE_COLUMNS = ['Category_ID', 'Level_1_Main_Category', 'Level_2_Sub_Category', 'Level_3_Product_Type', 'HSN_Code'];
+
+// Normalize categoryId: XX-001 → XX-0001, XX-0001 stays as-is
+const normalizeCategoryId = (id) => {
+  const match = String(id).trim().toUpperCase().match(/^([A-Z]{2})-(\d+)$/);
+  if (!match) return null;
+  return `${match[1]}-${match[2].padStart(4, '0')}`;
+};
+
+const excelCategoryUpload = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded. Please upload an .xlsx file.' });
+    }
+
+    const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+    if (rows.length === 0) {
+      return res.status(400).json({ error: 'Excel file is empty.' });
+    }
+
+    // Detect column names dynamically to handle both file formats
+    const cols = Object.keys(rows[0]);
+    const colMap = {
+      categoryId: cols.find(c => /category.?id/i.test(c)),
+      level1: cols.find(c => /level.?1/i.test(c)),
+      level2: cols.find(c => /level.?2/i.test(c)),
+      level3: cols.find(c => /level.?3/i.test(c)),
+      hsnCode: cols.find(c => /hsn/i.test(c))
+    };
+
+    const missingCols = Object.entries(colMap).filter(([, v]) => !v).map(([k]) => k);
+    if (missingCols.length > 0) {
+      return res.status(400).json({ error: `Could not detect required columns: ${missingCols.join(', ')}. Expected columns containing: Category_ID, Level_1, Level_2, Level_3, HSN_Code` });
+    }
+
+    // Pre-load existing categoryIds for duplicate check
+    const existing = new Set((await Category.find().select('categoryId').lean()).map(c => c.categoryId));
+
+    const results = { success: [], errors: [], skipped: [] };
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const rowNum = i + 2;
+
+      const rawId = row[colMap.categoryId];
+      const level1 = String(row[colMap.level1] || '').trim();
+      const level2 = String(row[colMap.level2] || '').trim();
+      const level3 = String(row[colMap.level3] || '').trim();
+      const rawHsn = String(row[colMap.hsnCode] || '').trim();
+
+      if (!rawId || !level1 || !level2 || !level3 || !rawHsn) {
+        results.errors.push({ row: rowNum, error: 'Missing required fields (Category ID, Level 1, Level 2, Level 3, HSN Code)', data: row });
+        continue;
+      }
+
+      const categoryId = normalizeCategoryId(rawId);
+      if (!categoryId) {
+        results.errors.push({ row: rowNum, error: `Invalid Category ID format "${rawId}". Expected format: XX-0001 or XX-001`, data: row });
+        continue;
+      }
+
+      // Skip duplicates
+      if (existing.has(categoryId)) {
+        results.skipped.push({ row: rowNum, categoryId, reason: 'Already exists' });
+        continue;
+      }
+
+      // Pad HSN code to 8 digits
+      const hsnCode = rawHsn.replace(/\D/g, '').padStart(8, '0');
+      if (!/^\d{8}$/.test(hsnCode)) {
+        results.errors.push({ row: rowNum, error: `Invalid HSN Code "${rawHsn}"`, data: row });
+        continue;
+      }
+
+      try {
+        const category = new Category({ categoryId, level1MainCategory: level1, level2SubCategory: level2, level3ProductType: level3, hsnCode });
+        await category.save();
+        existing.add(categoryId);
+        results.success.push({ row: rowNum, categoryId, path: `${level1} > ${level2} > ${level3}` });
+      } catch (err) {
+        results.errors.push({ row: rowNum, error: err.message, data: row });
+      }
+    }
+
+    res.json({
+      message: `Category upload completed. ${results.success.length} added, ${results.skipped.length} skipped (duplicates), ${results.errors.length} failed.`,
+      totalRows: rows.length,
+      results
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const downloadCategoryTemplate = (req, res) => {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([CATEGORY_TEMPLATE_COLUMNS]);
+  XLSX.utils.book_append_sheet(wb, ws, 'Categories');
+  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  res.setHeader('Content-Disposition', 'attachment; filename=category_upload_template.xlsx');
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.send(buf);
+};
+
 module.exports = {
   createCategory,
   getCategories,
@@ -183,5 +291,7 @@ module.exports = {
   getLevel2Categories,
   getLevel3Categories,
   getCategoryByHSN,
-  getCategoryHierarchy
+  getCategoryHierarchy,
+  excelCategoryUpload,
+  downloadCategoryTemplate
 };

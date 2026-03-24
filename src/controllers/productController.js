@@ -1,11 +1,30 @@
 const Product = require('../models/Product');
 const Category = require('../models/Category');
+const CustomerProductCatalog = require('../models/CustomerProductCatalog');
+const Customer = require('../models/Customer');
 const { uploadToAzure } = require('../services/azureStorage');
+const XLSX = require('xlsx');
+
+// Auto-assign a product to all active customer catalogs
+const assignToAllCustomers = async (productId, basePrice) => {
+  const customers = await Customer.find({ isActive: true }).select('_id').lean();
+  const ops = customers.map(c => ({
+    updateOne: {
+      filter: { customerId: c._id, productId },
+      update: { $setOnInsert: { customerId: c._id, productId, customPrice: basePrice, isActive: true } },
+      upsert: true
+    }
+  }));
+  if (ops.length) await CustomerProductCatalog.bulkWrite(ops);
+};
 
 const createProduct = async (req, res) => {
   try {
     const product = new Product(req.body);
     await product.save();
+
+    // Auto-assign to all customer catalogs so it shows on the web app
+    await assignToAllCustomers(product._id, product.pricing?.basePrice || 0);
 
     const populatedProduct = await Product.findById(product._id)
       .populate('categoryId', 'name code path');
@@ -103,6 +122,9 @@ const updateProduct = async (req, res) => {
     if (!product) {
       return res.status(404).json({ error: 'Product not found' });
     }
+
+    // Ensure product is in all customer catalogs
+    await assignToAllCustomers(product._id, product.pricing?.basePrice || 0);
 
     res.json({
       message: 'Product updated successfully',
@@ -261,6 +283,111 @@ const bulkUpload = async (req, res) => {
   }
 };
 
+const REQUIRED_COLUMNS = ['Name', 'Category ID', 'Base Price', 'GST Rate', 'HSN Code', 'Unit'];
+const VALID_UNITS = ['piece', 'kg', 'meter', 'liter', 'box', 'set'];
+const TEMPLATE_COLUMNS = ['SKU', 'Name', 'Description', 'Category ID', 'Brand', 'Base Price', 'MRP', 'GST Rate', 'HSN Code', 'Unit'];
+
+const excelBulkUpload = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded. Please upload an .xlsx file.' });
+    }
+
+    const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+    if (rows.length === 0) {
+      return res.status(400).json({ error: 'Excel file is empty.' });
+    }
+
+    // Pre-load all categories into a lookup map (categoryId string -> MongoDB _id)
+    const allCategories = await Category.find({ isActive: true }).lean();
+    const categoryMap = {};
+    allCategories.forEach(cat => {
+      categoryMap[cat.categoryId] = cat._id;
+    });
+
+    const customerId = req.user.customerId?._id || req.user.customerId || null;
+    const results = { success: [], errors: [] };
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const rowNum = i + 2;
+
+      const missing = REQUIRED_COLUMNS.filter(col => !row[col] && row[col] !== 0);
+      if (missing.length > 0) {
+        results.errors.push({ row: rowNum, error: `Missing required fields: ${missing.join(', ')}`, data: row });
+        continue;
+      }
+
+      const unit = String(row['Unit']).toLowerCase().trim();
+      if (!VALID_UNITS.includes(unit)) {
+        results.errors.push({ row: rowNum, error: `Invalid unit "${row['Unit']}". Must be one of: ${VALID_UNITS.join(', ')}`, data: row });
+        continue;
+      }
+
+      // Resolve category: accept categoryId string (e.g. "IT-0001") or MongoDB ObjectId
+      const catInput = String(row['Category ID']).trim().toUpperCase();
+      const resolvedCategoryId = categoryMap[catInput] || null;
+      if (!resolvedCategoryId) {
+        results.errors.push({ row: rowNum, error: `Category "${row['Category ID']}" not found. Use a valid Category ID like IT-0001.`, data: row });
+        continue;
+      }
+
+      try {
+        const basePrice = Number(row['Base Price']);
+        const product = new Product({
+          sku: row['SKU'] || undefined,
+          name: String(row['Name']).trim(),
+          description: row['Description'] ? String(row['Description']).trim() : undefined,
+          categoryId: resolvedCategoryId,
+          brand: row['Brand'] ? String(row['Brand']).trim() : undefined,
+          pricing: {
+            basePrice,
+            mrp: row['MRP'] ? Number(row['MRP']) : undefined,
+            gstRate: Number(row['GST Rate']),
+            hsnCode: String(row['HSN Code']).trim()
+          },
+          inventory: { unit }
+        });
+        await product.save();
+
+        // Auto-assign to customer's catalog so it shows up on the products page
+        if (customerId) {
+          await CustomerProductCatalog.create({
+            customerId,
+            productId: product._id,
+            customPrice: basePrice
+          }).catch(() => {}); // ignore duplicate
+        }
+
+        results.success.push({ row: rowNum, sku: product.sku, name: product.name });
+      } catch (err) {
+        results.errors.push({ row: rowNum, error: err.message, data: row });
+      }
+    }
+
+    res.json({
+      message: `Bulk upload completed. ${results.success.length} succeeded, ${results.errors.length} failed.`,
+      totalRows: rows.length,
+      results
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+const downloadTemplate = (req, res) => {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_COLUMNS]);
+  XLSX.utils.book_append_sheet(wb, ws, 'Products');
+  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  res.setHeader('Content-Disposition', 'attachment; filename=product_upload_template.xlsx');
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.send(buf);
+};
+
 module.exports = {
   createProduct,
   getProducts,
@@ -270,5 +397,7 @@ module.exports = {
   uploadProductImages,
   deleteProductImage,
   searchProducts,
-  bulkUpload
+  bulkUpload,
+  excelBulkUpload,
+  downloadTemplate
 };
