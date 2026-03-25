@@ -22,32 +22,40 @@ class ApprovalService {
         const placerRole = placedByUser.userType || placedByUser.role;
         
         if (placerRole === 'branch_admin') {
-          // Branch Admin orders: 2-level approval (Central Admin -> Super Admin)
+          // Branch Admin orders: requires Central Admin approval first
           
-          // Level 1: Central Admin approval
-          const centralAdmin = await User.findOne({
-            customerId: order.customerId,
-            $or: [
-              { role: 'central_admin' },
-              { userType: 'central_admin' }
-            ],
-            isActive: true
-          });
+          // Resolve customerId — it may be a populated object or a raw ObjectId
+          const customerIdToSearch = order.customerId?._id || order.customerId 
+            || placedByUser.customerId?._id || placedByUser.customerId;
 
-          if (centralAdmin) {
-            approvals.push({
-              level: 1,
-              approverId: centralAdmin._id,
-              approverRole: 'central_admin',
-              status: APPROVAL_STATUS.PENDING,
-              isRequired: true
+          console.log('[ApprovalService] branch_admin order, searching central_admin for customerId:', customerIdToSearch);
+
+          let centralAdmin = null;
+          if (customerIdToSearch) {
+            centralAdmin = await User.findOne({
+              customerId: customerIdToSearch,
+              $or: [
+                { role: 'central_admin' },
+                { userType: 'central_admin' }
+              ],
+              isActive: true
             });
+            console.log('[ApprovalService] centralAdmin found:', centralAdmin ? centralAdmin.email : 'NONE');
           }
+
+          // Always push central_admin approval (null approverId = any central admin can approve)
+          approvals.push({
+            level: 1,
+            approverId: centralAdmin ? centralAdmin._id : null,
+            approverRole: 'central_admin',
+            status: APPROVAL_STATUS.PENDING,
+            isRequired: true
+          });
 
           // Level 2: Super Admin approval
           approvals.push({
             level: 2,
-            approverId: null, // Will be assigned to any super admin
+            approverId: null,
             approverRole: 'super_admin',
             status: APPROVAL_STATUS.PENDING,
             isRequired: true

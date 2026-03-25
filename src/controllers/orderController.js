@@ -338,14 +338,16 @@ const approveOrder = async (req, res) => {
 
 const rejectOrder = async (req, res) => {
   try {
-    const { comments } = req.body;
+    const { comments, rejectionReason } = req.body;
+    // Accept either 'comments' or 'rejectionReason' from the request body
+    const reason = comments || rejectionReason;
     const order = await Order.findById(req.params.id);
 
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
 
-    if (!comments) {
+    if (!reason) {
       return res.status(400).json({ error: 'Comments are required for rejection' });
     }
 
@@ -353,7 +355,7 @@ const rejectOrder = async (req, res) => {
       order,
       req.user._id,
       APPROVAL_STATUS.REJECTED,
-      comments
+      reason
     );
 
     res.json(result);

@@ -85,12 +85,16 @@ router.get('/pending-approval',
           );
         }
         
-        // For central admin, show orders with pending approval for this specific user
+        // For central admin: show orders where
+        // (a) approverId matches this user, OR
+        // (b) approverRole is 'central_admin' and approverId is null (assigned to any central admin)
         if (userRole === 'central_admin') {
           return order.approvals.some(approval => 
-            approval.approverId && 
-            approval.approverId.toString() === userId.toString() && 
-            approval.status === 'pending'
+            approval.status === 'pending' &&
+            (
+              (approval.approverId && approval.approverId.toString() === userId.toString()) ||
+              (approval.approverRole === 'central_admin' && !approval.approverId)
+            )
           );
         }
         

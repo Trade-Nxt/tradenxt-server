@@ -9,7 +9,7 @@ const authenticate = async (req, res, next) => {
       return res.status(401).json({ error: 'Access denied. No token provided.' });
     }
 
-    const decoded = jwt.verify(token, 'TradeNXTSecretKeyForJWTTokenGeneration!@#$%');
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'TradeNXTSecretKeyForJWTTokenGeneration!@#$%');
     
     // Handle hardcoded admin
     if (decoded.id === 'admin') {
@@ -136,44 +136,42 @@ const filterBranchData = (req, res, next) => {
   
   // Override json method to filter branch data for branch admins
   res.json = function(data) {
-    // Only filter for branch admins
+    // Only filter for branch admins — central/super admins see everything
     if (req.user.role === 'branch_admin' && req.user.userType === 'branch_admin' && req.user.branchId) {
-      const userBranchId = (req.user.branchId._id || req.user.branchId).toString();
-      
-      // Filter orders to only show branch's orders
-      if (data.orders && Array.isArray(data.orders)) {
-        data.orders = data.orders.filter(order => {
-          const orderBranchId = (order.branchId?._id || order.branchId)?.toString();
-          return orderBranchId === userBranchId;
-        });
-      }
-      
-      // Filter customers/branches to only show user's branch
-      if (data.branches && Array.isArray(data.branches)) {
-        data.branches = data.branches.filter(branch => {
-          const branchId = branch._id?.toString() || branch._id;
-          return branchId === userBranchId;
-        });
-      }
-      
-      // Filter users to only show users from same branch
-      if (data.users && Array.isArray(data.users)) {
-        data.users = data.users.filter(user => {
-          const userBranch = user.branchId?.toString() || user.branchId;
-          return userBranch === userBranchId;
-        });
-      }
-      
-      // Filter budget enhancement requests to only show branch's requests
-      if (data.requests && Array.isArray(data.requests)) {
-        data.requests = data.requests.filter(request => {
-          const requestBranchId = request.branchId?.toString() || request.branchId;
-          return requestBranchId === userBranchId;
-        });
+      // Never filter the pending-approval endpoint
+      if (!req.path.includes('pending-approval')) {
+        const userBranchId = (req.user.branchId._id || req.user.branchId).toString();
+        
+        if (data.orders && Array.isArray(data.orders)) {
+          data.orders = data.orders.filter(order => {
+            const orderBranchId = (order.branchId?._id || order.branchId)?.toString();
+            return orderBranchId === userBranchId;
+          });
+        }
+        
+        if (data.branches && Array.isArray(data.branches)) {
+          data.branches = data.branches.filter(branch => {
+            const branchId = branch._id?.toString() || branch._id;
+            return branchId === userBranchId;
+          });
+        }
+        
+        if (data.users && Array.isArray(data.users)) {
+          data.users = data.users.filter(user => {
+            const userBranch = user.branchId?.toString() || user.branchId;
+            return userBranch === userBranchId;
+          });
+        }
+        
+        if (data.requests && Array.isArray(data.requests)) {
+          data.requests = data.requests.filter(request => {
+            const requestBranchId = request.branchId?.toString() || request.branchId;
+            return requestBranchId === userBranchId;
+          });
+        }
       }
     }
     
-    // Call original json method
     originalJson.call(this, data);
   };
   
