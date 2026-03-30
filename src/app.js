@@ -33,8 +33,10 @@ connectDB().then(async () => {
   // Seed default admin user after database connection
   seedDefaultAdmin();
   
-  // Auto-seed database if empty
-  await autoSeedDatabase();
+  // Auto-seed database if empty (run in background, don't block server)
+  autoSeedDatabase().catch(err => {
+    console.error('Auto-seed error:', err.message);
+  });
 });
 
 // Security middleware

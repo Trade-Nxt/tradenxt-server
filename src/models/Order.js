@@ -6,6 +6,28 @@ const orderSchema = new mongoose.Schema({
     type: String,
     unique: true
   },
+  orderType: {
+    type: String,
+    enum: ['catalogue', 'adhoc'],
+    default: 'catalogue'
+  },
+  adhocDetails: {
+    itemName:           { type: String },
+    itemDescription:    { type: String },
+    quantity:           { type: Number },
+    unit:               { type: String },
+    estimatedPrice:     { type: Number, default: null },
+    targetPrice:        { type: Number, default: null },
+    quotedPrice:        { type: Number, default: null },
+    justification:      { type: String },
+    urgency:            { type: String, enum: ['normal', 'urgent'], default: 'normal' },
+    referenceImageUrl:  { type: String, default: null }
+  },
+  tempItemId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Item',
+    default: null
+  },
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Customer',
@@ -240,6 +262,17 @@ const orderSchema = new mongoose.Schema({
   }]
 }, {
   timestamps: true
+});
+
+// Validate adhocDetails is complete when orderType is adhoc
+orderSchema.pre('validate', function(next) {
+  if (this.orderType === 'adhoc') {
+    const d = this.adhocDetails;
+    if (!d || !d.itemName || !d.itemDescription || !d.quantity || !d.unit || !d.justification || !d.urgency) {
+      return next(new Error('adhocDetails is required and must be complete for adhoc orders'));
+    }
+  }
+  next();
 });
 
 // Auto-generate order number

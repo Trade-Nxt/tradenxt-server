@@ -9,6 +9,170 @@ const { ORDER_STATUS, APPROVAL_STATUS } = require('../config/constants');
 
 const createOrder = async (req, res) => {
   try {
+    const { orderType } = req.body;
+
+    // ── AD-HOC ORDER BRANCH ──────────────────────────────────────────────
+    if (orderType === 'adhoc') {
+      const placerRole = req.user.role || req.user.userType;
+
+      // super_admin cannot place ad-hoc orders
+      if (placerRole === 'super_admin') {
+        return res.status(403).json({ error: 'Super admins cannot place ad-hoc orders' });
+      }
+
+    // adhocDetails may arrive as a JSON string when sent via FormData
+      const { adhocDetails: rawAdhoc } = req.body;
+      const adhocDetails = typeof rawAdhoc === 'string' ? JSON.parse(rawAdhoc) : rawAdhoc;
+
+      // Explicit field-level validation (belt-and-suspenders beyond Zod)
+      const { itemName, itemDescription, quantity, unit, estimatedPrice, justification, urgency } = adhocDetails || {};
+      if (!itemName || !String(itemName).trim()) {
+        return res.status(400).json({ error: 'adhocDetails.itemName is required' });
+      }
+      if (!itemDescription || !String(itemDescription).trim()) {
+        return res.status(400).json({ error: 'adhocDetails.itemDescription is required' });
+      }
+      if (!quantity || Number(quantity) <= 0) {
+        return res.status(400).json({ error: 'adhocDetails.quantity must be greater than 0' });
+      }
+      if (!unit || !String(unit).trim()) {
+        return res.status(400).json({ error: 'adhocDetails.unit is required' });
+      }
+      // estimatedPrice only required for central_admin (as target price)
+      if (placerRole === 'central_admin') {
+        if (!estimatedPrice || Number(estimatedPrice) <= 0) {
+          return res.status(400).json({ error: 'adhocDetails.estimatedPrice (target price) is required for central admin requests' });
+        }
+      }
+      if (!justification || String(justification).trim().length < 20) {
+        return res.status(400).json({ error: 'adhocDetails.justification must be at least 20 characters' });
+      }
+      if (!urgency || !['normal', 'urgent'].includes(urgency)) {
+        return res.status(400).json({ error: 'adhocDetails.urgency must be normal or urgent' });
+      }
+
+      // For branch_admin: no price known yet — grandTotal = 0
+      // For central_admin: use their target price as initial grandTotal
+      const targetPrice  = placerRole === 'central_admin' ? Number(estimatedPrice) : null;
+      const totalAmount  = targetPrice ? targetPrice * Number(quantity) : 0;
+      const customerId   = req.user.customerId?._id || req.user.customerId || null;
+      const branchId     = req.user.branchId?._id   || req.user.branchId   || null;
+
+      // Build approval chain based on placer role
+      let approvals;
+      if (placerRole === 'branch_admin') {
+        approvals = [
+          { level: 1, approverRole: 'central_admin', approverId: null, status: APPROVAL_STATUS.PENDING,  isRequired: true },
+          { level: 2, approverRole: 'super_admin',   approverId: null, status: APPROVAL_STATUS.PENDING,  isRequired: true }
+        ];
+      } else {
+        // central_admin — Level 1 auto-approved
+        approvals = [
+          {
+            level: 1,
+            approverRole: 'central_admin',
+            approverId:   req.user._id,
+            status:       APPROVAL_STATUS.APPROVED,
+            comments:     'Auto-approved — requested by Central Admin',
+            timestamp:    new Date(),
+            isRequired:   true
+          },
+          { level: 2, approverRole: 'super_admin', approverId: null, status: APPROVAL_STATUS.PENDING, isRequired: true }
+        ];
+      }
+
+      const order = new Order({
+        orderType:      'adhoc',
+        customerId,
+        branchId,
+        placedBy:       req.user._id,
+        requiresApproval: true,
+        approvalStatus: 'pending',
+        status:         ORDER_STATUS.PENDING_APPROVAL,
+        adhocDetails: {
+          itemName:        String(itemName).trim(),
+          itemDescription: String(itemDescription).trim(),
+          quantity:        Number(quantity),
+          unit:            String(unit).trim(),
+          estimatedPrice:  targetPrice,
+          targetPrice:     targetPrice,
+          quotedPrice:     null,
+          justification:   String(justification).trim(),
+          urgency
+        },
+        items: [],   // empty for adhoc
+        totals: {
+          subtotal:      totalAmount,
+          totalDiscount: 0,
+          taxableAmount: totalAmount,
+          gstTotal:      0,
+          grandTotal:    totalAmount
+        },
+        approvals
+      });
+
+      order.timeline.push({
+        status:    ORDER_STATUS.PENDING_APPROVAL,
+        timestamp: new Date(),
+        updatedBy: req.user._id,
+        comments:  'Ad-hoc request created'
+      });
+
+      await order.save();
+
+      // Upload reference image if provided
+      if (req.file) {
+        try {
+          const uploadResult = await uploadToS3(req.file, 'adhoc-references');
+          order.adhocDetails.referenceImageUrl = uploadResult.url;
+          await order.save({ validateModifiedOnly: true });
+        } catch (imgErr) {
+          console.error('Adhoc reference image upload failed:', imgErr.message);
+          // Non-fatal — order is already saved, image is just missing
+        }
+      }
+
+      // ── Catalogue absorption check (background, never throws) ──────────
+      try {
+        const Notification = require('../models/Notification');
+        // Item model may not exist yet — guard with a try/catch inside
+        let Item;
+        try { Item = require('../models/Item'); } catch (_) { Item = null; }
+
+        if (Item) {
+          const existingTempItem = await Item.findOne({
+            isTemporary: true,
+            name: { $regex: new RegExp(`^${adhocDetails.itemName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+          });
+
+          if (existingTempItem) {
+            existingTempItem.requestCount = (existingTempItem.requestCount || 0) + 1;
+            await existingTempItem.save();
+
+            if (existingTempItem.requestCount >= 3) {
+              await Notification.create({
+                recipientRole: 'super_admin',
+                type:          'catalogue_suggestion',
+                message:       `"${existingTempItem.name}" has been requested ${existingTempItem.requestCount} times. Consider adding it to the catalogue.`,
+                itemId:        existingTempItem._id
+              });
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Catalogue absorption check failed:', err.message);
+      }
+
+      const populatedOrder = await Order.findById(order._id)
+        .populate('placedBy', 'firstName lastName email');
+
+      return res.status(201).json({
+        message: 'Ad-hoc request created successfully',
+        order:   populatedOrder
+      });
+    }
+
+    // ── CATALOGUE ORDER BRANCH (existing logic, unchanged) ───────────────
     const { items, locationId, deliveryAddress, purchaseOrderNumber, expectedDeliveryDate } = req.body;
 
     // For admin users, customerId can be provided in request body (optional)
@@ -315,11 +479,28 @@ const getOrder = async (req, res) => {
 
 const approveOrder = async (req, res) => {
   try {
-    const { comments } = req.body;
+    const { comments, targetPrice } = req.body;
     const order = await Order.findById(req.params.id);
 
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
+    }
+
+    // For adhoc orders being approved by central_admin, targetPrice is required
+    const approverRole = req.user.userType || req.user.role;
+    if (order.orderType === 'adhoc' && approverRole === 'central_admin') {
+      if (!targetPrice || Number(targetPrice) <= 0) {
+        return res.status(400).json({
+          error: 'Target price is required when approving an ad-hoc request'
+        });
+      }
+      // Store target price and update totals so super_admin sees it as reference
+      order.adhocDetails.targetPrice  = Number(targetPrice);
+      order.adhocDetails.estimatedPrice = Number(targetPrice);
+      const qty = order.adhocDetails.quantity;
+      order.totals.subtotal      = Number(targetPrice) * qty;
+      order.totals.taxableAmount = Number(targetPrice) * qty;
+      order.totals.grandTotal    = Number(targetPrice) * qty;
     }
 
     const result = await ApprovalService.processApproval(
@@ -349,6 +530,13 @@ const rejectOrder = async (req, res) => {
 
     if (!reason) {
       return res.status(400).json({ error: 'Comments are required for rejection' });
+    }
+
+    // Ad-hoc orders require an explicit rejection reason
+    if (order.orderType === 'adhoc' && (!reason || !reason.trim())) {
+      return res.status(400).json({
+        error: 'Rejection reason is required for ad-hoc requests'
+      });
     }
 
     const result = await ApprovalService.processApproval(
@@ -652,6 +840,86 @@ const validateCartItems = async (req, res) => {
   }
 };
 
+// Upload reference image for an ad-hoc order (post-creation)
+const uploadAdhocImage = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No image file provided' });
+    }
+
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    if (order.orderType !== 'adhoc') {
+      return res.status(400).json({ error: 'Reference image upload is only for ad-hoc orders' });
+    }
+
+    const uploadResult = await uploadToS3(req.file, 'adhoc-references');
+    order.adhocDetails.referenceImageUrl = uploadResult.url;
+
+    order.timeline.push({
+      status:    order.status,
+      timestamp: new Date(),
+      updatedBy: req.user._id,
+      comments:  'Reference image uploaded'
+    });
+
+    await order.save({ validateModifiedOnly: true });
+
+    res.json({
+      message:           'Reference image uploaded successfully',
+      referenceImageUrl: order.adhocDetails.referenceImageUrl
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+// Set final quoted price — super_admin only
+const quotePrice = async (req, res) => {
+  try {
+    const { quotedPrice } = req.body;
+
+    if (!quotedPrice || Number(quotedPrice) <= 0) {
+      return res.status(400).json({ error: 'quotedPrice must be a number greater than 0' });
+    }
+
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    if (order.orderType !== 'adhoc') {
+      return res.status(400).json({ error: 'Price quoting is only applicable to ad-hoc orders' });
+    }
+
+    const qty = order.adhocDetails.quantity;
+    order.adhocDetails.quotedPrice  = Number(quotedPrice);
+    order.totals.subtotal           = Number(quotedPrice) * qty;
+    order.totals.taxableAmount      = Number(quotedPrice) * qty;
+    order.totals.grandTotal         = Number(quotedPrice) * qty;
+
+    order.timeline.push({
+      status:    order.status,
+      timestamp: new Date(),
+      updatedBy: req.user._id,
+      comments:  `Final price quoted: ₹${Number(quotedPrice).toLocaleString()} per unit by super admin`
+    });
+
+    await order.save({ validateModifiedOnly: true });
+
+    const populatedOrder = await Order.findById(order._id)
+      .populate('placedBy', 'firstName lastName email');
+
+    res.json({
+      message: 'Price quoted successfully',
+      order:   populatedOrder
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
 module.exports = {
   createOrder,
   getOrders,
@@ -663,5 +931,7 @@ module.exports = {
   uploadOrderDocument,
   cancelOrder,
   uploadDeliveryProof,
-  validateCartItems
+  validateCartItems,
+  quotePrice,
+  uploadAdhocImage
 };

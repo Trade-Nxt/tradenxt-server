@@ -43,10 +43,11 @@ class ApprovalService {
             console.log('[ApprovalService] centralAdmin found:', centralAdmin ? centralAdmin.email : 'NONE');
           }
 
-          // Always push central_admin approval (null approverId = any central admin can approve)
+          // Always push central_admin approval with null approverId
+          // so ANY central admin for this customer can approve it
           approvals.push({
             level: 1,
-            approverId: centralAdmin ? centralAdmin._id : null,
+            approverId: null,
             approverRole: 'central_admin',
             status: APPROVAL_STATUS.PENDING,
             isRequired: true
@@ -136,18 +137,17 @@ class ApprovalService {
       }
 
       // Find if there's a specific approval for this user or role
-      let approvalIndex = order.approvals.findIndex(
-        a => {
-          // Match by approverId if set
-          if (a.approverId) {
-            return a.approverId.toString() === approverId.toString() && 
-                   a.status === APPROVAL_STATUS.PENDING;
-          }
-          // Match by approverRole if approverId is null (for super_admin)
-          return a.approverRole === approverRole && 
-                 a.status === APPROVAL_STATUS.PENDING;
+      let approvalIndex = order.approvals.findIndex(a => {
+        if (a.status !== APPROVAL_STATUS.PENDING) return false;
+
+        // Match by explicit approverId
+        if (a.approverId) {
+          return a.approverId.toString() === approverId.toString();
         }
-      );
+
+        // Match by role when approverId is null (open assignment)
+        return a.approverRole === approverRole;
+      });
 
       // If no specific approval found, check if user has permission to approve
       if (approvalIndex === -1) {
