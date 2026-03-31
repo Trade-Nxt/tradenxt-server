@@ -60,6 +60,10 @@ const conditionalUpload = (req, res, next) => {
 const validateOrderCreate = (req, res, next) => {
   const orderType = req.body?.orderType;
   try {
+    // When sent via multipart/form-data, adhocDetails arrives as a JSON string
+    if (orderType === 'adhoc' && typeof req.body.adhocDetails === 'string') {
+      req.body.adhocDetails = JSON.parse(req.body.adhocDetails);
+    }
     if (orderType === 'adhoc') {
       adhocOrderSchema.parse(req.body);
     } else {
@@ -67,6 +71,9 @@ const validateOrderCreate = (req, res, next) => {
     }
     next();
   } catch (error) {
+    if (error instanceof SyntaxError) {
+      return res.status(400).json({ error: 'Invalid adhocDetails JSON' });
+    }
     const errors = error.errors.map(err => ({
       field: err.path.join('.'),
       message: err.message
