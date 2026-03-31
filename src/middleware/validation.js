@@ -199,7 +199,41 @@ const bulkPricingUploadSchema = z.object({
   })).min(1, 'At least one price entry required')
 });
 
-const orderCreateSchema = z.object({
+const orderCreateSchema = z.discriminatedUnion('orderType', [
+  // Catalogue order — orderType is 'catalogue' or omitted
+  z.object({
+    orderType: z.literal('catalogue'),
+    items: z.array(z.object({
+      productId: z.string().regex(/^[0-9a-fA-F]{24}$/),
+      quantity: z.number().min(1)
+    })).min(1, 'At least one item required'),
+    locationId: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
+    deliveryAddress: z.object({
+      street: z.string().min(1),
+      city: z.string().min(1),
+      state: z.string().min(1),
+      pincode: z.string().regex(/^[0-9]{6}$/)
+    }).optional(),
+    purchaseOrderNumber: z.string().optional(),
+    expectedDeliveryDate: z.string().datetime().optional()
+  }),
+  // Ad-hoc order
+  z.object({
+    orderType: z.literal('adhoc'),
+    adhocDetails: z.object({
+      itemName:        z.string().min(1, 'Item name is required'),
+      itemDescription: z.string().min(1, 'Description is required'),
+      quantity:        z.number().positive('Quantity must be greater than 0'),
+      unit:            z.string().min(1, 'Unit is required'),
+      estimatedPrice:  z.number().positive('Estimated price must be greater than 0').optional().nullable(),
+      justification:   z.string().min(20, 'Justification must be at least 20 characters'),
+      urgency:         z.enum(['normal', 'urgent'], { errorMap: () => ({ message: 'Urgency must be normal or urgent' }) })
+    })
+  })
+]);
+
+// Separate schema for catalogue orders that don't send orderType at all
+const catalogueOrderSchema = z.object({
   items: z.array(z.object({
     productId: z.string().regex(/^[0-9a-fA-F]{24}$/),
     quantity: z.number().min(1)
@@ -215,8 +249,22 @@ const orderCreateSchema = z.object({
   expectedDeliveryDate: z.string().datetime().optional()
 });
 
+const adhocOrderSchema = z.object({
+  orderType: z.literal('adhoc'),
+  adhocDetails: z.object({
+    itemName:        z.string().min(1, 'Item name is required'),
+    itemDescription: z.string().min(1, 'Description is required'),
+    quantity:        z.number().positive('Quantity must be greater than 0'),
+    unit:            z.string().min(1, 'Unit is required'),
+    estimatedPrice:  z.number().positive('Estimated price must be greater than 0').optional().nullable(),
+    justification:   z.string().min(20, 'Justification must be at least 20 characters'),
+    urgency:         z.enum(['normal', 'urgent'], { errorMap: () => ({ message: 'Urgency must be normal or urgent' }) })
+  })
+});
+
 const orderApprovalSchema = z.object({
-  comments: z.string().optional()
+  comments:    z.string().optional(),
+  targetPrice: z.number().positive('Target price must be greater than 0').optional()
 });
 
 const orderStatusUpdateSchema = z.object({
@@ -251,6 +299,8 @@ module.exports = {
   calculatePricingSchema,
   bulkPricingUploadSchema,
   orderCreateSchema,
+  catalogueOrderSchema,
+  adhocOrderSchema,
   orderApprovalSchema,
   orderStatusUpdateSchema,
   vendorAssignmentSchema,

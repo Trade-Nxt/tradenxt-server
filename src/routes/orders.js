@@ -10,17 +10,20 @@ const {
   uploadOrderDocument,
   cancelOrder,
   uploadDeliveryProof,
-  validateCartItems
+  validateCartItems,
+  quotePrice,
+  uploadAdhocImage
 } = require('../controllers/orderController');
 const { authenticate, authorize, hidePricingForBranchAdmin, filterBranchData, preventCrossBranchAccess } = require('../middleware/auth');
 const { upload } = require('../services/fileUpload');
 const { 
   validate, 
-  orderCreateSchema,
   orderApprovalSchema,
   orderStatusUpdateSchema,
   vendorAssignmentSchema,
-  orderCancelSchema
+  orderCancelSchema,
+  catalogueOrderSchema,
+  adhocOrderSchema
 } = require('../middleware/validation');
 const { USER_ROLES } = require('../config/constants');
 
@@ -44,67 +47,110 @@ router.post('/validate-cart',
   validateCartItems
 );
 
-// Order creation and management
+// Order creation — supports optional multipart/form-data for adhoc reference image
+// Uses multer conditionally: only processes multipart requests, passes through JSON
+const conditionalUpload = (req, res, next) => {
+  if (req.is('multipart/form-data')) {
+    return upload.single('referenceImage')(req, res, next);
+  }
+  next();
+};
+
+// Validate order body using the correct schema based on orderType
+const validateOrderCreate = (req, res, next) => {
+  const orderType = req.body?.orderType;
+  try {
+    if (orderType === 'adhoc') {
+      adhocOrderSchema.parse(req.body);
+    } else {
+      catalogueOrderSchema.parse(req.body);
+    }
+    next();
+  } catch (error) {
+    const errors = error.errors.map(err => ({
+      field: err.path.join('.'),
+      message: err.message
+    }));
+    return res.status(400).json({ error: 'Validation failed', details: errors });
+  }
+};
+
 router.post('/', 
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
-  validate(orderCreateSchema),
+  conditionalUpload,
+  validateOrderCreate,
   createOrder
+);
+
+// Upload reference image for an existing ad-hoc order
+router.post('/:id/adhoc-image',
+  authorize([USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
+  upload.single('referenceImage'),
+  uploadAdhocImage
 );
 
 router.get('/', getOrders);
 
 // Pending approval orders (must be before /:id route)
-router.get('/pending-approval', 
+router.get('/pending-approval',
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   async (req, res) => {
     try {
-      const customerId = req.user.customerId;
-      const userId = req.user._id;
-      const userRole = req.user.role;
       const Order = require('../models/Order');
-      
-      let query = { status: 'pending_approval' };
-      
-      // Only filter by customerId for non-admin users
-      if (customerId && userRole !== 'super_admin') {
-        query.customerId = customerId;
+      const userRole = req.user.role || req.user.userType;
+      const userId   = req.user._id;
+
+      // Base query — all orders sitting in pending_approval state
+      const query = {
+        status: 'pending_approval',
+        requiresApproval: true,
+        approvalStatus: 'pending'
+      };
+
+      // Central admins only see orders for their own customer
+      if (userRole === 'central_admin' && req.user.customerId) {
+        const cid = req.user.customerId._id || req.user.customerId;
+        query.customerId = cid;
       }
-      
+
       const orders = await Order.find(query)
         .populate('customerId', 'companyName')
-        .populate('placedBy', 'firstName lastName')
+        .populate('branchId',   'branchName branchCode')
+        .populate('placedBy',   'firstName lastName email')
         .sort({ createdAt: -1 });
-      
-      // Filter orders to only show those where current user has a pending approval
+
+      // Role-aware filter on the approvals sub-array
       const filteredOrders = orders.filter(order => {
-        // For super admin, only show orders where central_admin approval is done
-        // and super_admin approval is still pending
-        if (userRole === 'super_admin') {
-          const centralAdminDone = !order.approvals.some(approval =>
-            approval.approverRole === 'central_admin' && approval.status === 'pending'
-          );
-          const superAdminPending = order.approvals.some(approval =>
-            approval.approverRole === 'super_admin' && approval.status === 'pending'
-          );
-          return centralAdminDone && superAdminPending;
+        if (!order.approvals || order.approvals.length === 0) {
+          // No approvals array — show to any central/super admin
+          return true;
         }
-        
-        // For central admin: show orders where
-        // (a) approverId matches this user, OR
-        // (b) approverRole is 'central_admin' and approverId is null (assigned to any central admin)
-        if (userRole === 'central_admin') {
-          return order.approvals.some(approval => 
-            approval.status === 'pending' &&
-            (
-              (approval.approverId && approval.approverId.toString() === userId.toString()) ||
-              (approval.approverRole === 'central_admin' && !approval.approverId)
-            )
-          );
-        }
-        
-        return false;
+
+        return order.approvals.some(approval => {
+          if (approval.status !== 'pending') return false;
+
+          if (userRole === 'super_admin') {
+            // Super admin sees everything pending
+            return true;
+          }
+
+          if (userRole === 'central_admin') {
+            // Show if:
+            // (a) explicitly assigned to this user, OR
+            // (b) assigned to any central_admin (approverId is null)
+            return (
+              approval.approverRole === 'central_admin' &&
+              (
+                !approval.approverId ||
+                approval.approverId.toString() === userId.toString()
+              )
+            );
+          }
+
+          return false;
+        });
       });
-      
+
       res.json({ orders: filteredOrders });
     } catch (error) {
       res.status(500).json({ error: error.message });
@@ -125,6 +171,12 @@ router.post('/:id/reject',
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   validate(orderApprovalSchema),
   rejectOrder
+);
+
+// Quote final price for ad-hoc orders — super_admin only
+router.patch('/:id/quote-price',
+  authorize([USER_ROLES.SUPER_ADMIN]),
+  quotePrice
 );
 
 // Order status management

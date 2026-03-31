@@ -232,6 +232,23 @@ const hidePricingForBranchAdmin = (req, res, next) => {
     );
     
     if (isBranchAdmin) {
+      // Helper to strip adhoc price fields from a single order object
+      const stripAdhocPrices = (order) => {
+        if (order && order.adhocDetails) {
+          const stripped = { ...order.toObject ? order.toObject() : order };
+          stripped.adhocDetails = { ...stripped.adhocDetails };
+          delete stripped.adhocDetails.estimatedPrice;
+          delete stripped.adhocDetails.targetPrice;
+          delete stripped.adhocDetails.quotedPrice;
+          // Also zero out totals for adhoc orders so no price leaks
+          if (stripped.orderType === 'adhoc') {
+            delete stripped.totals;
+          }
+          return stripped;
+        }
+        return order;
+      };
+
       // Filter pricing data from response
       if (data.products) {
         data.products = data.products.map(product => {
@@ -264,10 +281,10 @@ const hidePricingForBranchAdmin = (req, res, next) => {
           delete filteredItem.gstAmount;
           return filteredItem;
         });
-        
-        if (data.order.totals) {
+        if (data.order.totals && data.order.orderType !== 'adhoc') {
           delete data.order.totals;
         }
+        data.order = stripAdhocPrices(data.order);
       }
       
       if (data.orders) {
@@ -283,8 +300,10 @@ const hidePricingForBranchAdmin = (req, res, next) => {
               return filteredItem;
             });
           }
-          delete filteredOrder.totals;
-          return filteredOrder;
+          if (filteredOrder.orderType !== 'adhoc') {
+            delete filteredOrder.totals;
+          }
+          return stripAdhocPrices(filteredOrder);
         });
       }
     }

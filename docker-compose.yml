@@ -8,10 +8,12 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=5000
-      - MONGODB_URI=${MONGODB_URI}
-      - JWT_SECRET=${JWT_SECRET}
+      - MONGODB_URI=mongodb://mongodb:27017/tradenxt
+      - JWT_SECRET=${JWT_SECRET:-TradeNXTSecretKeyForJWTTokenGeneration!@#$%}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-TradeNXTRefreshTokenSecretKeyForRefreshTokens!@#$%}
       - JWT_EXPIRES_IN=7d
       - CORS_ORIGIN=http://localhost:3000
+      - DISABLE_AUTO_SEED=true
     depends_on:
       - mongodb
     restart: unless-stopped
@@ -25,10 +27,10 @@ services:
     image: mongo:7
     ports:
       - "27017:27017"
-    environment:
-      - MONGO_INITDB_ROOT_USERNAME=admin
-      - MONGO_INITDB_ROOT_PASSWORD=password123
-      - MONGO_INITDB_DATABASE=tradenxt_prod
+    # environment:
+    #   - MONGO_INITDB_ROOT_USERNAME=admin
+    #   - MONGO_INITDB_ROOT_PASSWORD=password123
+    #   - MONGO_INITDB_DATABASE=tradenxt_prod
     volumes:
       - mongodb_data:/data/db
     restart: unless-stopped
