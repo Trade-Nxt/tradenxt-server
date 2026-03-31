@@ -12,6 +12,15 @@ const getDashboard = async (req, res) => {
     const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
+    // Exclude orders still pending central admin approval (branch admin orders not yet approved by central admin)
+    const visibleOrderFilter = {
+      $or: [
+        { requiresApproval: false },
+        { approvalStatus: { $ne: 'pending' } },
+        { 'approvals': { $not: { $elemMatch: { approverRole: 'central_admin', status: 'pending' } } } }
+      ]
+    };
+
     // Get basic counts
     const [
       totalCustomers,
@@ -25,10 +34,10 @@ const getDashboard = async (req, res) => {
       Customer.countDocuments(),
       Customer.countDocuments({ isActive: true }),
       Product.countDocuments({ isActive: true }),
-      Order.countDocuments(),
-      Order.countDocuments({ status: ORDER_STATUS.PENDING_APPROVAL }),
-      Order.countDocuments({ createdAt: { $gte: startOfMonth } }),
-      Order.countDocuments({ createdAt: { $gte: startOfDay } })
+      Order.countDocuments(visibleOrderFilter),
+      Order.countDocuments({ status: ORDER_STATUS.PENDING_APPROVAL, ...visibleOrderFilter }),
+      Order.countDocuments({ createdAt: { $gte: startOfMonth }, ...visibleOrderFilter }),
+      Order.countDocuments({ createdAt: { $gte: startOfDay }, ...visibleOrderFilter })
     ]);
 
     // Get revenue data
@@ -36,7 +45,8 @@ const getDashboard = async (req, res) => {
       {
         $match: {
           status: { $nin: [ORDER_STATUS.CANCELLED, ORDER_STATUS.REJECTED, ORDER_STATUS.DRAFT] },
-          createdAt: { $gte: startOfMonth }
+          createdAt: { $gte: startOfMonth },
+          ...visibleOrderFilter
         }
       },
       {
@@ -100,8 +110,8 @@ const getDashboard = async (req, res) => {
       }
     ]);
 
-    // Get recent orders
-    const recentOrders = await Order.find()
+    // Get recent orders (exclude orders pending central admin approval)
+    const recentOrders = await Order.find(visibleOrderFilter)
       .populate('customerId', 'companyName customerCode')
       .populate('placedBy', 'firstName lastName')
       .select('orderNumber status totals.grandTotal createdAt')

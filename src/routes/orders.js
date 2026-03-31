@@ -77,12 +77,16 @@ router.get('/pending-approval',
       
       // Filter orders to only show those where current user has a pending approval
       const filteredOrders = orders.filter(order => {
-        // For super admin, show orders with pending super_admin approval
+        // For super admin, only show orders where central_admin approval is done
+        // and super_admin approval is still pending
         if (userRole === 'super_admin') {
-          return order.approvals.some(approval => 
-            approval.approverRole === 'super_admin' && 
-            approval.status === 'pending'
+          const centralAdminDone = !order.approvals.some(approval =>
+            approval.approverRole === 'central_admin' && approval.status === 'pending'
           );
+          const superAdminPending = order.approvals.some(approval =>
+            approval.approverRole === 'super_admin' && approval.status === 'pending'
+          );
+          return centralAdminDone && superAdminPending;
         }
         
         // For central admin: show orders where

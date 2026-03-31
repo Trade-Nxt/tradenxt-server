@@ -191,6 +191,19 @@ const getOrders = async (req, res) => {
       query.customerId = customerId;
     }
 
+    // Hide orders pending central admin approval from super admin and others
+    // Only central_admin (via pending approvals page) and the branch admin who placed it can see these
+    if (req.user.role === 'super_admin') {
+      query.$and = query.$and || [];
+      query.$and.push({
+        $or: [
+          { requiresApproval: false },
+          { approvalStatus: { $ne: 'pending' } },
+          { 'approvals': { $not: { $elemMatch: { approverRole: 'central_admin', status: 'pending' } } } }
+        ]
+      });
+    }
+
     if (status) query.status = status;
     if (locationId) query.locationId = locationId;
     
@@ -200,10 +213,13 @@ const getOrders = async (req, res) => {
       if (endDate) query.createdAt.$lte = new Date(endDate);
     }
 
+    // For central_admin, include approvals so frontend can show approve/reject buttons
+    const selectFields = req.user.role === 'central_admin' ? '-timeline' : '-timeline -approvals';
+
     const orders = await Order.find(query)
       .populate('customerId', 'companyName customerCode')
       .populate('placedBy', 'firstName lastName')
-      .select('-timeline -approvals') // Exclude large arrays for list view
+      .select(selectFields)
       .limit(limit * 1)
       .skip((page - 1) * limit)
       .sort({ createdAt: -1 });
@@ -234,6 +250,16 @@ const getOrder = async (req, res) => {
 
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
+    }
+
+    // Hide orders pending central admin approval from super admin
+    if (req.user.role === 'super_admin' && order.requiresApproval && order.approvalStatus === 'pending') {
+      const hasPendingCentralApproval = order.approvals.some(
+        a => a.approverRole === 'central_admin' && a.status === 'pending'
+      );
+      if (hasPendingCentralApproval) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
     }
 
     // Manually populate approvals and timeline, handling hardcoded admin
