@@ -125,6 +125,7 @@ const createOrder = async (req, res) => {
         try {
           const uploadResult = await uploadToS3(req.file, 'adhoc-references');
           order.adhocDetails.referenceImageUrl = uploadResult.url;
+          order.adhocDetails.referenceImageSize = uploadResult.size;
           await order.save({ validateModifiedOnly: true });
         } catch (imgErr) {
           console.error('Adhoc reference image upload failed:', imgErr.message);
@@ -698,7 +699,8 @@ const uploadOrderDocument = async (req, res) => {
       message: 'Document uploaded successfully',
       document: {
         fileName: uploadResult.fileName,
-        filePath: uploadResult.filePath
+        filePath: uploadResult.filePath,
+        fileSize: uploadResult.size
       }
     });
 
@@ -769,6 +771,7 @@ const uploadDeliveryProof = async (req, res) => {
     
     order.deliveryProof = {
       imageUrl: uploadResult.url,
+      fileSize: uploadResult.size,
       uploadedBy: req.user._id,
       uploadedAt: new Date()
     };
@@ -883,6 +886,7 @@ const uploadAdhocImage = async (req, res) => {
 
     const uploadResult = await uploadToS3(req.file, 'adhoc-references');
     order.adhocDetails.referenceImageUrl = uploadResult.url;
+    order.adhocDetails.referenceImageSize = uploadResult.size;
 
     order.timeline.push({
       status:    order.status,

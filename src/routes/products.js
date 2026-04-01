@@ -73,7 +73,7 @@ router.delete('/:id',
 // Image upload
 router.post('/:id/images', 
   authorize([USER_ROLES.SUPER_ADMIN]),
-  upload.array('images', 10),
+  upload.array('images', 5),
   uploadProductImages
 );
 

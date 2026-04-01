@@ -14,6 +14,8 @@ services:
       - JWT_EXPIRES_IN=7d
       - CORS_ORIGIN=http://localhost:3000
       - DISABLE_AUTO_SEED=true
+    volumes:
+      - uploads_data:/app/uploads
     depends_on:
       - mongodb
     restart: unless-stopped
@@ -37,3 +39,4 @@ services:
 
 volumes:
   mongodb_data:
+  uploads_data:

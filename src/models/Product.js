@@ -43,6 +43,7 @@ const productSchema = new mongoose.Schema({
   images: [{
     url: String,
     alt: String,
+    size: Number,
     isPrimary: {
       type: Boolean,
       default: false

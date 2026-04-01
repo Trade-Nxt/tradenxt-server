@@ -5,6 +5,23 @@ const Customer = require('../models/Customer');
 const { uploadToAzure } = require('../services/azureStorage');
 const XLSX = require('xlsx');
 
+const resolveImageUrl = (url) => {
+  if (!url) return url;
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  const serverBase = process.env.SERVER_BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
+  return `${serverBase}${url.startsWith('/') ? '' : '/'}${url}`;
+};
+
+const resolveProductImages = (product) => {
+  if (product?.images) {
+    product.images = product.images.map(img => ({
+      ...img,
+      url: resolveImageUrl(img.url)
+    }));
+  }
+  return product;
+};
+
 // Auto-assign a product to all active customer catalogs
 const assignToAllCustomers = async (productId, basePrice) => {
   const customers = await Customer.find({ isActive: true }).select('_id').lean();
@@ -31,7 +48,7 @@ const createProduct = async (req, res) => {
 
     res.status(201).json({
       message: 'Product created successfully',
-      product: populatedProduct
+      product: resolveProductImages(populatedProduct.toObject())
     });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -78,12 +95,13 @@ const getProducts = async (req, res) => {
       .select('-specifications') // Exclude detailed specs for list view
       .limit(limit * 1)
       .skip((page - 1) * limit)
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     const total = await Product.countDocuments(query);
 
     res.json({
-      products,
+      products: products.map(resolveProductImages),
       pagination: {
         page: parseInt(page),
         limit: parseInt(limit),
@@ -99,13 +117,14 @@ const getProducts = async (req, res) => {
 const getProduct = async (req, res) => {
   try {
     const product = await Product.findById(req.params.id)
-      .populate('categoryId', 'name code path');
+      .populate('categoryId', 'name code path')
+      .lean();
 
     if (!product) {
       return res.status(404).json({ error: 'Product not found' });
     }
 
-    res.json({ product });
+    res.json({ product: resolveProductImages(product) });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -117,7 +136,7 @@ const updateProduct = async (req, res) => {
       req.params.id,
       req.body,
       { new: true, runValidators: true }
-    ).populate('categoryId', 'name code path');
+    ).populate('categoryId', 'name code path').lean();
 
     if (!product) {
       return res.status(404).json({ error: 'Product not found' });
@@ -128,7 +147,7 @@ const updateProduct = async (req, res) => {
 
     res.json({
       message: 'Product updated successfully',
-      product
+      product: resolveProductImages(product)
     });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -158,8 +177,8 @@ const uploadProductImages = async (req, res) => {
       return res.status(400).json({ error: 'No images uploaded' });
     }
 
-    if (req.files.length > 10) {
-      return res.status(400).json({ error: 'Maximum 10 images allowed' });
+    if (req.files.length > 5) {
+      return res.status(400).json({ error: 'Maximum 5 images allowed' });
     }
 
     const product = await Product.findById(req.params.id);
@@ -172,6 +191,7 @@ const uploadProductImages = async (req, res) => {
       return {
         url: uploadResult.url,
         alt: `${product.name} - Image ${product.images.length + index + 1}`,
+        size: uploadResult.size,
         isPrimary: index === 0 && product.images.length === 0
       };
     });
@@ -179,9 +199,9 @@ const uploadProductImages = async (req, res) => {
     const newImages = await Promise.all(uploadPromises);
     product.images.push(...newImages);
     
-    // Limit to 10 images total
-    if (product.images.length > 10) {
-      product.images = product.images.slice(0, 10);
+    // Limit to 5 images total
+    if (product.images.length > 5) {
+      product.images = product.images.slice(0, 5);
     }
     
     await product.save();

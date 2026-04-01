@@ -2,6 +2,7 @@ const { BlobServiceClient } = require('@azure/storage-blob');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { compressImage } = require('./imageCompressor');
 
 // Check if Azure Storage is configured
 const useAzure = process.env.AZURE_STORAGE_ACCOUNT_NAME && process.env.AZURE_STORAGE_ACCOUNT_KEY;
@@ -36,6 +37,9 @@ const upload = multer({
 });
 
 const uploadToAzure = async (file, folder = 'documents') => {
+  // Compress image files before upload
+  file = await compressImage(file);
+
   // Use local storage if Azure not configured
   if (!useAzure) {
     const uploadDir = path.join(__dirname, '../../uploads', folder);
@@ -48,10 +52,13 @@ const uploadToAzure = async (file, folder = 'documents') => {
     
     fs.writeFileSync(filePath, file.buffer);
     
+    const serverBase = process.env.SERVER_BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
+    
     return {
       fileName: file.originalname,
       filePath: `uploads/${folder}/${fileName}`,
-      url: `/uploads/${folder}/${fileName}`
+      url: `${serverBase}/uploads/${folder}/${fileName}`,
+      size: file.buffer.length
     };
   }
 
@@ -71,7 +78,8 @@ const uploadToAzure = async (file, folder = 'documents') => {
     return {
       fileName: file.originalname,
       filePath: fileName,
-      url: blockBlobClient.url
+      url: blockBlobClient.url,
+      size: file.buffer.length
     };
   } catch (error) {
     throw new Error(`File upload failed: ${error.message}`);
@@ -80,8 +88,8 @@ const uploadToAzure = async (file, folder = 'documents') => {
 
 const getSignedUrl = (filePath, expiresIn = 3600) => {
   if (!useAzure) {
-    // Return local file path
-    return `/${filePath}`;
+    const serverBase = process.env.SERVER_BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
+    return `${serverBase}/${filePath}`;
   }
 
   try {

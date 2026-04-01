@@ -40,7 +40,15 @@ connectDB().then(async () => {
 });
 
 // Security middleware
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      'img-src': ["'self'", 'data:', 'blob:', 'http://localhost:*', 'https://*.blob.core.windows.net', 'https://images.unsplash.com'],
+    },
+  },
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
 app.use(cors({
   origin: '*',
   credentials: true,

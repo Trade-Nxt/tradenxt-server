@@ -21,7 +21,8 @@ const orderSchema = new mongoose.Schema({
     quotedPrice:        { type: Number, default: null },
     justification:      { type: String },
     urgency:            { type: String, enum: ['normal', 'urgent'], default: 'normal' },
-    referenceImageUrl:  { type: String, default: null }
+    referenceImageUrl:  { type: String, default: null },
+    referenceImageSize:  { type: Number, default: null }
   },
   tempItemId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -168,6 +169,7 @@ const orderSchema = new mongoose.Schema({
   },
   deliveryProof: {
     imageUrl: String,
+    fileSize: Number,
     uploadedBy: {
       type: mongoose.Schema.Types.Mixed,
       ref: 'User'

@@ -1,6 +1,18 @@
 const Product = require('../models/Product');
 const CustomerProductCatalog = require('../models/CustomerProductCatalog');
 
+const resolveImageUrl = (url) => {
+  if (!url) return url;
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  const serverBase = process.env.SERVER_BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
+  return `${serverBase}${url.startsWith('/') ? '' : '/'}${url}`;
+};
+
+const resolveImages = (images) => {
+  if (!images) return [];
+  return images.map(img => ({ ...img, url: resolveImageUrl(img.url) }));
+};
+
 const getCustomerCatalog = async (req, res) => {
   try {
     const customerId = req.user.customerId;
@@ -36,7 +48,7 @@ const getCustomerCatalog = async (req, res) => {
         description: product.description,
         brand: product.brand,
         category: product.categoryId,
-        images: product.images || [],
+        images: resolveImages(product.images),
         customPrice: product.pricing?.basePrice || 0,
         basePrice: product.pricing?.basePrice || 0,
         mrp: product.pricing?.mrp || 0,
@@ -88,7 +100,7 @@ const getCustomerCatalog = async (req, res) => {
           description: product.description,
           brand: product.brand,
           category: product.categoryId,
-          images: product.images || [],
+          images: resolveImages(product.images),
           customPrice: item.customPrice,
           basePrice: product.pricing?.basePrice || 0,
           mrp: product.pricing?.mrp || 0,
