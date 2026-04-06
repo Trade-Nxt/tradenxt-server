@@ -13,7 +13,7 @@ services:
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-TradeNXTRefreshTokenSecretKeyForRefreshTokens!@#$%}
       - JWT_EXPIRES_IN=7d
       - CORS_ORIGIN=http://localhost:3000
-      - DISABLE_AUTO_SEED=true
+      - DISABLE_AUTO_SEED=false
     volumes:
       - uploads_data:/app/uploads
     depends_on:

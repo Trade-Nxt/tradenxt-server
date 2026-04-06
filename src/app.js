@@ -25,6 +25,7 @@ const branchRoutes = require('./routes/branches');
 const orderApprovalRoutes = require('./routes/orderApprovals');
 const budgetRoutes = require('./routes/budgets');
 const invoiceRoutes = require('./routes/invoiceRoutes');
+const combinedUploadRoutes = require('./routes/combinedUpload');
 
 const app = express();
 
@@ -98,6 +99,7 @@ app.use('/api/v1/branches', branchRoutes);
 app.use('/api/v1', orderApprovalRoutes);
 app.use('/api/v1', budgetRoutes);
 app.use('/api/v1/invoices', invoiceRoutes);
+app.use('/api/v1/combined-upload', combinedUploadRoutes);
 
 // Error handling
 app.use(notFound);

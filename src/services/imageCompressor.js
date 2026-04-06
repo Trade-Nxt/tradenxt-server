@@ -1,8 +1,8 @@
 const sharp = require('sharp');
 const path = require('path');
 
-const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tiff'];
-const TARGET_SIZE = 10 * 1024; // 10KB
+const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png'];
+const DEFAULT_TARGET_SIZE = 10 * 1024; // 10KB
 
 const isImage = (filename) => {
   const ext = path.extname(filename).toLowerCase();
@@ -10,21 +10,23 @@ const isImage = (filename) => {
 };
 
 /**
- * Compress an image buffer to approximately 10KB.
+ * Compress an image buffer to the given target size.
  * Iteratively lowers JPEG quality until the target is reached.
  * Non-image files are returned unchanged.
+ * @param {Object} file - multer file object
+ * @param {number} [targetSize] - target size in bytes (default 10KB)
  */
-const compressImage = async (file) => {
+const compressImage = async (file, targetSize = DEFAULT_TARGET_SIZE) => {
   if (!isImage(file.originalname)) return file;
-  if (file.buffer.length <= TARGET_SIZE) return file;
+  if (file.buffer.length <= targetSize) return file;
 
   let quality = 80;
   let compressed = await sharp(file.buffer)
     .jpeg({ quality })
     .toBuffer();
 
-  // Iteratively reduce quality until we hit ~10KB or quality floor
-  while (compressed.length > TARGET_SIZE && quality > 5) {
+  // Iteratively reduce quality until we hit target or quality floor
+  while (compressed.length > targetSize && quality > 5) {
     quality -= 10;
     if (quality < 5) quality = 5;
     compressed = await sharp(file.buffer)
@@ -33,10 +35,10 @@ const compressImage = async (file) => {
   }
 
   // If still too large at minimum quality, resize down
-  if (compressed.length > TARGET_SIZE) {
+  if (compressed.length > targetSize) {
     const metadata = await sharp(file.buffer).metadata();
     let width = metadata.width || 800;
-    while (compressed.length > TARGET_SIZE && width > 100) {
+    while (compressed.length > targetSize && width > 100) {
       width = Math.floor(width * 0.7);
       compressed = await sharp(file.buffer)
         .resize({ width })

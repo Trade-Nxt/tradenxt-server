@@ -17,13 +17,13 @@ if (useAzure) {
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = ['.pdf', '.jpg', '.jpeg', '.png', '.doc', '.docx'];
+  const allowedTypes = ['.jpg', '.jpeg', '.png'];
   const fileExt = path.extname(file.originalname).toLowerCase();
   
   if (allowedTypes.includes(fileExt)) {
     cb(null, true);
   } else {
-    cb(new Error('Invalid file type. Only PDF, images, and documents allowed.'), false);
+    cb(new Error('Invalid file type. Only JPG, JPEG, and PNG images are allowed.'), false);
   }
 };
 
@@ -36,8 +36,8 @@ const upload = multer({
 });
 
 const uploadToAzure = async (file, folder = 'documents') => {
-  // Compress image files before upload
-  file = await compressImage(file);
+  // Compress image files before upload (1MB target for dashboard uploads)
+  file = await compressImage(file, 1024 * 1024);
 
   // Use local storage if Azure not configured
   if (!useAzure) {

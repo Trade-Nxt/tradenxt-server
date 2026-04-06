@@ -209,7 +209,7 @@ router.post('/:id/documents',
 
 // Delivery proof upload
 router.post('/:id/delivery-proof', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
   upload.single('image'),
   uploadDeliveryProof
 );
