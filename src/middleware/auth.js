@@ -237,10 +237,29 @@ const hidePricingForBranchAdmin = (req, res, next) => {
         if (order && order.adhocDetails) {
           const stripped = { ...order.toObject ? order.toObject() : order };
           stripped.adhocDetails = { ...stripped.adhocDetails };
+
+          // Build confirmedPriceSummary BEFORE stripping
+          if (stripped.adhocDetails.quoteApprovalStatus === 'approved') {
+            stripped.confirmedPriceSummary = {
+              itemName: stripped.adhocDetails.itemName,
+              hsnCode: stripped.adhocDetails.hsnCode,
+              hsnDescription: stripped.adhocDetails.hsnDescription,
+              quotedPricePerUnit: stripped.adhocDetails.quotedPrice,
+              gstPercentage: stripped.adhocDetails.gstPercentage,
+              gstAmount: stripped.adhocDetails.gstAmount,
+              grandTotalWithGst: stripped.adhocDetails.grandTotalWithGst,
+              quantity: stripped.adhocDetails.quantity
+            };
+          } else {
+            stripped.confirmedPriceSummary = null;
+          }
+
           delete stripped.adhocDetails.estimatedPrice;
           delete stripped.adhocDetails.targetPrice;
           delete stripped.adhocDetails.quotedPrice;
-          // Also zero out totals for adhoc orders so no price leaks
+          delete stripped.adhocDetails.gstPercentage;
+          delete stripped.adhocDetails.gstAmount;
+          delete stripped.adhocDetails.grandTotalWithGst;
           if (stripped.orderType === 'adhoc') {
             delete stripped.totals;
           }

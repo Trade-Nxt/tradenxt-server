@@ -22,12 +22,48 @@ const orderSchema = new mongoose.Schema({
     justification:      { type: String },
     urgency:            { type: String, enum: ['normal', 'urgent'], default: 'normal' },
     referenceImageUrl:  { type: String, default: null },
-    referenceImageSize:  { type: Number, default: null }
+    referenceImageSize:  { type: Number, default: null },
+    hsnCode:            { type: String, default: null },
+    hsnDescription:     { type: String, default: null },
+    gstPercentage:      { type: Number, default: null },
+    gstAmount:          { type: Number, default: null },
+    grandTotalWithGst:  { type: Number, default: null },
+    quoteApprovalStatus: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected'],
+      default: null
+    },
+    quoteRejectionReason: { type: String, default: null }
   },
   tempItemId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Item',
     default: null
+  },
+  // Address snapshots — copied from branch at order creation, never updated
+  billingAddress: {
+    addressLine1: { type: String, default: '' },
+    addressLine2: { type: String, default: '' },
+    city:         { type: String, default: '' },
+    state:        { type: String, default: '' },
+    pincode:      { type: String, default: '' },
+    country:      { type: String, default: 'India' }
+  },
+  shippingAddress: {
+    addressLine1: { type: String, default: '' },
+    addressLine2: { type: String, default: '' },
+    city:         { type: String, default: '' },
+    state:        { type: String, default: '' },
+    pincode:      { type: String, default: '' },
+    country:      { type: String, default: 'India' }
+  },
+  branchGstin: {
+    type: String,
+    default: ''
+  },
+  gstTradeName: {
+    type: String,
+    default: ''
   },
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -185,6 +221,15 @@ const orderSchema = new mongoose.Schema({
     type: String,
     enum: ['not_generated', 'generated', 'sent'],
     default: 'not_generated'
+  },
+  deliveryChallanId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'DeliveryChallan',
+    default: null
+  },
+  deliveryChallanNumber: {
+    type: String,
+    default: null
   },
   status: {
     type: String,

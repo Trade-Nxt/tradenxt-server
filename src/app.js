@@ -26,6 +26,10 @@ const orderApprovalRoutes = require('./routes/orderApprovals');
 const budgetRoutes = require('./routes/budgets');
 const invoiceRoutes = require('./routes/invoiceRoutes');
 const combinedUploadRoutes = require('./routes/combinedUpload');
+const hsnRoutes = require('./routes/hsn');
+const savedAddressRoutes = require('./routes/savedAddressRoutes');
+const deliveryChallanRoutes = require('./routes/deliveryChallanRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
 const app = express();
 
@@ -96,10 +100,21 @@ app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/reports', reportRoutes);
 app.use('/api/v1/branches', branchRoutes);
+app.use('/api/v1/branches/:branchId/saved-addresses', savedAddressRoutes);
 app.use('/api/v1', orderApprovalRoutes);
 app.use('/api/v1', budgetRoutes);
 app.use('/api/v1/invoices', invoiceRoutes);
 app.use('/api/v1/combined-upload', combinedUploadRoutes);
+app.use('/api/v1/hsn', hsnRoutes);
+app.use('/api/v1/challans', deliveryChallanRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
+
+// Order-scoped challan routes
+const { authenticate, authorize } = require('./middleware/auth');
+const { getChallanByOrder, generateChallanManually } = require('./controllers/deliveryChallanController');
+const { USER_ROLES } = require('./config/constants');
+app.get('/api/v1/orders/:orderId/challan', authenticate, getChallanByOrder);
+app.post('/api/v1/orders/:orderId/challan/generate', authenticate, authorize([USER_ROLES.SUPER_ADMIN]), generateChallanManually);
 
 // Error handling
 app.use(notFound);

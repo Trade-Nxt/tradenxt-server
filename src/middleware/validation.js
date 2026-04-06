@@ -1,5 +1,68 @@
 const { z } = require('zod');
 
+// ── Reusable sub-schemas ──
+const addressSchema = z.object({
+  addressLine1: z.string().min(1, 'Address line 1 is required'),
+  addressLine2: z.string().optional().default(''),
+  city:         z.string().min(1, 'City is required'),
+  state:        z.string().min(1, 'State is required'),
+  pincode:      z.string().regex(/^[1-9][0-9]{5}$/, 'Invalid 6-digit pincode'),
+  country:      z.string().default('India')
+});
+
+const gstinSchema = z.string()
+  .regex(
+    /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/,
+    'Invalid GSTIN — must be 15 characters in standard format'
+  );
+
+const shippingAddressOverrideSchema = z.object({
+  addressLine1: z.string().min(1),
+  addressLine2: z.string().optional().default(''),
+  city:         z.string().min(1),
+  state:        z.string().min(1),
+  pincode:      z.string().regex(/^[1-9][0-9]{5}$/),
+  country:      z.string().default('India'),
+  label:        z.string().optional()
+}).optional();
+
+const savedAddressSchema = z.object({
+  addressLine1: z.string().min(1, 'Address line 1 is required'),
+  addressLine2: z.string().optional().default(''),
+  city:         z.string().min(1, 'City is required'),
+  state:        z.string().min(1, 'State is required'),
+  pincode:      z.string().regex(/^[1-9][0-9]{5}$/, 'Invalid 6-digit pincode'),
+  country:      z.string().default('India'),
+  label:        z.string().optional()
+});
+
+const branchCreateSchema = z.object({
+  branchName:    z.string().min(1, 'Branch name is required'),
+  gstin:         gstinSchema,
+  gstTradeName:  z.string().optional(),
+  billToAddress: addressSchema,
+  shipToAddress: addressSchema,
+  contactDetails: z.object({
+    primaryContact: z.string().min(1),
+    email:          z.string().email(),
+    phone:          z.string().min(10)
+  }),
+  initialBudget: z.number().min(0).optional()
+});
+
+const branchUpdateSchema = z.object({
+  branchName:    z.string().min(1).optional(),
+  gstin:         gstinSchema.optional(),
+  gstTradeName:  z.string().optional(),
+  billToAddress: addressSchema.partial().optional(),
+  shipToAddress: addressSchema.partial().optional(),
+  contactDetails: z.object({
+    primaryContact: z.string().min(1).optional(),
+    email:          z.string().email().optional(),
+    phone:          z.string().min(10).optional()
+  }).optional()
+});
+
 const validate = (schema) => {
   return (req, res, next) => {
     try {
@@ -245,12 +308,14 @@ const catalogueOrderSchema = z.object({
     state: z.string().min(1),
     pincode: z.string().regex(/^[0-9]{6}$/)
   }).optional(),
+  shippingAddressOverride: shippingAddressOverrideSchema,
   purchaseOrderNumber: z.string().optional(),
   expectedDeliveryDate: z.string().datetime().optional()
 });
 
 const adhocOrderSchema = z.object({
   orderType: z.literal('adhoc'),
+  shippingAddressOverride: shippingAddressOverrideSchema,
   adhocDetails: z.object({
     itemName:        z.string().min(1, 'Item name is required'),
     itemDescription: z.string().min(1, 'Description is required'),
@@ -283,6 +348,19 @@ const orderCancelSchema = z.object({
   reason: z.string().min(1, 'Cancellation reason is required')
 });
 
+const quotePriceSchema = z.object({
+  quotedPrice: z.number().positive('Quoted price must be greater than 0'),
+  hsnCode: z.string().regex(/^\d{4}(\d{2}(\d{2})?)?$/, 'HSN code must be 4, 6, or 8 digits')
+});
+
+const approveQuoteSchema = z.object({
+  approved: z.boolean(),
+  rejectionReason: z.string().min(10, 'Rejection reason must be at least 10 characters').optional()
+}).refine(
+  data => data.approved === true || (data.rejectionReason && data.rejectionReason.trim().length >= 10),
+  { message: 'Rejection reason is required (min 10 chars) when rejecting a quote', path: ['rejectionReason'] }
+);
+
 module.exports = {
   validate,
   loginSchema,
@@ -304,5 +382,13 @@ module.exports = {
   orderApprovalSchema,
   orderStatusUpdateSchema,
   vendorAssignmentSchema,
-  orderCancelSchema
+  orderCancelSchema,
+  quotePriceSchema,
+  approveQuoteSchema,
+  addressSchema,
+  gstinSchema,
+  branchCreateSchema,
+  branchUpdateSchema,
+  shippingAddressOverrideSchema,
+  savedAddressSchema
 };

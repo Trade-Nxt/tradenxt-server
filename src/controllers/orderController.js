@@ -3,9 +3,82 @@ const Product = require('../models/Product');
 const PricingEngine = require('../services/pricingEngine');
 const BudgetService = require('../services/budgetService');
 const ApprovalService = require('../services/approvalService');
+const SavedAddress = require('../models/SavedAddress');
 const { uploadToS3 } = require('../services/fileUpload');
 const { sendEmail } = require('../services/emailService');
 const { ORDER_STATUS, APPROVAL_STATUS } = require('../config/constants');
+
+// Auto-save custom shipping address to SavedAddress collection (best-effort, non-fatal)
+const autoSaveShippingAddress = async (branchId, override, userId) => {
+  if (!branchId || !override?.addressLine1) return;
+  try {
+    const escaped = override.addressLine1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existing = await SavedAddress.findOne({
+      branchId,
+      addressLine1: { $regex: new RegExp(`^${escaped}$`, 'i') },
+      pincode: override.pincode,
+      isActive: true
+    });
+    if (existing) {
+      existing.usageCount += 1;
+      existing.lastUsedAt = new Date();
+      await existing.save();
+    } else {
+      await SavedAddress.create({
+        branchId,
+        addressLine1: override.addressLine1,
+        addressLine2: override.addressLine2 || '',
+        city:         override.city,
+        state:        override.state,
+        pincode:      override.pincode,
+        country:      override.country || 'India',
+        label:        override.label || `${override.city} Address`,
+        createdBy:    userId,
+        usageCount:   1,
+        lastUsedAt:   new Date()
+      });
+    }
+  } catch (err) {
+    console.error('Failed to save custom address — order still placed:', err.message);
+  }
+};
+
+// Snapshot branch billing/shipping addresses + GSTIN onto an order (non-fatal)
+const snapshotBranchAddresses = async (order, shippingOverride) => {
+  try {
+    if (!order.branchId) return;
+    const Customer = require('../models/Customer');
+    const branch = await Customer.findById(order.branchId)
+      .select('billToAddress shipToAddress gstin gstTradeName');
+    if (!branch) return;
+
+    order.billingAddress = {
+      addressLine1: branch.billToAddress?.addressLine1 || '',
+      addressLine2: branch.billToAddress?.addressLine2 || '',
+      city:         branch.billToAddress?.city         || '',
+      state:        branch.billToAddress?.state        || '',
+      pincode:      branch.billToAddress?.pincode      || '',
+      country:      branch.billToAddress?.country      || 'India'
+    };
+    order.branchGstin  = branch.gstin        || '';
+    order.gstTradeName = branch.gstTradeName || '';
+
+    if (shippingOverride) {
+      order.shippingAddress = shippingOverride;
+    } else {
+      order.shippingAddress = {
+        addressLine1: branch.shipToAddress?.addressLine1 || '',
+        addressLine2: branch.shipToAddress?.addressLine2 || '',
+        city:         branch.shipToAddress?.city         || '',
+        state:        branch.shipToAddress?.state        || '',
+        pincode:      branch.shipToAddress?.pincode      || '',
+        country:      branch.shipToAddress?.country      || 'India'
+      };
+    }
+  } catch (err) {
+    console.error('Address snapshot failed (non-fatal):', err.message);
+  }
+};
 
 const createOrder = async (req, res) => {
   try {
@@ -119,6 +192,15 @@ const createOrder = async (req, res) => {
       });
 
       await order.save();
+
+      // Snapshot branch addresses onto the order
+      await snapshotBranchAddresses(order, req.body.shippingAddressOverride);
+      await order.save({ validateModifiedOnly: true });
+
+      // Auto-save custom address if override was provided
+      if (req.body.shippingAddressOverride) {
+        await autoSaveShippingAddress(order.branchId, req.body.shippingAddressOverride, req.user._id);
+      }
 
       // Upload reference image if provided
       if (req.file) {
@@ -300,6 +382,15 @@ const createOrder = async (req, res) => {
     });
 
     await order.save();
+
+    // Snapshot branch addresses onto the order
+    await snapshotBranchAddresses(order, req.body.shippingAddressOverride);
+    await order.save({ validateModifiedOnly: true });
+
+    // Auto-save custom address if override was provided
+    if (req.body.shippingAddressOverride) {
+      await autoSaveShippingAddress(order.branchId, req.body.shippingAddressOverride, req.user._id);
+    }
 
     // Update budget usage only if locationId is provided
     if (locationId) {
@@ -596,6 +687,20 @@ const updateOrderStatus = async (req, res) => {
       });
     }
 
+    // Block processing for adhoc orders unless quote is approved
+    if (order.orderType === 'adhoc' && status === ORDER_STATUS.PROCESSING) {
+      if (order.adhocDetails?.quoteApprovalStatus !== 'approved') {
+        return res.status(400).json({
+          error: 'Cannot move to processing: quote must be approved by central admin first'
+        });
+      }
+    }
+
+    // Block direct transitions to/from quote statuses via this endpoint
+    if ([ORDER_STATUS.PENDING_QUOTE_APPROVAL, ORDER_STATUS.QUOTE_REJECTED].includes(status)) {
+      return res.status(400).json({ error: 'Quote statuses are managed via the quote endpoints, not status update' });
+    }
+
     // Validate status transition
     const validTransitions = {
       [ORDER_STATUS.APPROVED]: [ORDER_STATUS.PROCESSING],
@@ -616,9 +721,23 @@ const updateOrderStatus = async (req, res) => {
 
     await order.save();
 
+    // Auto-generate delivery challan when order is marked as shipped
+    if (status === 'shipped') {
+      try {
+        const { generateChallanForOrder } = require('../services/deliveryChallanService');
+        await generateChallanForOrder(order, req.user._id);
+      } catch (challanError) {
+        console.error('Delivery challan generation failed:', challanError.message);
+      }
+    }
+
+    // Re-fetch to get deliveryChallanNumber if just written
+    const updatedOrder = await Order.findById(order._id).select('status deliveryChallanNumber');
+
     res.json({
       message: 'Order status updated successfully',
-      order: { id: order._id, status: order.status }
+      order: { id: order._id, status: order.status },
+      deliveryChallanNumber: updatedOrder.deliveryChallanNumber || null
     });
 
   } catch (error) {
@@ -909,42 +1028,149 @@ const uploadAdhocImage = async (req, res) => {
 // Set final quoted price — super_admin only
 const quotePrice = async (req, res) => {
   try {
-    const { quotedPrice } = req.body;
+    const { quotedPrice, hsnCode } = req.body;
+    const HSN = require('../models/HSN');
 
     if (!quotedPrice || Number(quotedPrice) <= 0) {
       return res.status(400).json({ error: 'quotedPrice must be a number greater than 0' });
     }
+    if (!hsnCode || !/^\d{4}(\d{2}(\d{2})?)?$/.test(hsnCode)) {
+      return res.status(400).json({ error: 'hsnCode must be a valid 4, 6, or 8 digit HSN code' });
+    }
+
+    const hsn = await HSN.findOne({ hsnCode, isActive: true });
+    if (!hsn) {
+      return res.status(400).json({ success: false, message: 'Invalid HSN code. Please use a valid active HSN code.' });
+    }
 
     const order = await Order.findById(req.params.id);
-    if (!order) {
-      return res.status(404).json({ error: 'Order not found' });
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (order.orderType !== 'adhoc') return res.status(400).json({ error: 'Price quoting is only applicable to ad-hoc orders' });
+
+    if (order.status !== ORDER_STATUS.APPROVED && order.status !== ORDER_STATUS.QUOTE_REJECTED) {
+      return res.status(400).json({ error: `Cannot submit quote when order status is ${order.status}` });
     }
-    if (order.orderType !== 'adhoc') {
-      return res.status(400).json({ error: 'Price quoting is only applicable to ad-hoc orders' });
-    }
+
+    const isResubmission = order.status === ORDER_STATUS.QUOTE_REJECTED;
 
     const qty = order.adhocDetails.quantity;
-    order.adhocDetails.quotedPrice  = Number(quotedPrice);
-    order.totals.subtotal           = Number(quotedPrice) * qty;
-    order.totals.taxableAmount      = Number(quotedPrice) * qty;
-    order.totals.grandTotal         = Number(quotedPrice) * qty;
+    const grandTotal = Number(quotedPrice) * qty;
+    const gstAmount = grandTotal * (hsn.gstRate / 100);
+    const grandTotalWithGst = grandTotal + gstAmount;
+
+    order.adhocDetails.quotedPrice         = Number(quotedPrice);
+    order.adhocDetails.hsnCode             = hsn.hsnCode;
+    order.adhocDetails.hsnDescription      = hsn.description;
+    order.adhocDetails.gstPercentage       = hsn.gstRate;
+    order.adhocDetails.gstAmount           = gstAmount;
+    order.adhocDetails.grandTotalWithGst   = grandTotalWithGst;
+    order.adhocDetails.quoteApprovalStatus = 'pending';
+    if (isResubmission) order.adhocDetails.quoteRejectionReason = null;
+
+    order.totals.subtotal      = grandTotal;
+    order.totals.taxableAmount = grandTotal;
+    order.totals.gstTotal      = gstAmount;
+    order.totals.grandTotal    = grandTotal;
+
+    order.status = ORDER_STATUS.PENDING_QUOTE_APPROVAL;
 
     order.timeline.push({
-      status:    order.status,
+      status:    ORDER_STATUS.PENDING_QUOTE_APPROVAL,
       timestamp: new Date(),
       updatedBy: req.user._id,
-      comments:  `Final price quoted: ₹${Number(quotedPrice).toLocaleString()} per unit by super admin`
+      comments:  `Super admin submitted quote: \u20b9${Number(quotedPrice).toLocaleString()}/unit | HSN: ${hsn.hsnCode} | GST: ${hsn.gstRate}% | Grand Total with GST: \u20b9${grandTotalWithGst.toLocaleString()}`
     });
 
     await order.save({ validateModifiedOnly: true });
 
-    const populatedOrder = await Order.findById(order._id)
-      .populate('placedBy', 'firstName lastName email');
+    try {
+      const Notification = require('../models/Notification');
+      const notifType = isResubmission ? 'quote_resubmitted' : 'quote_submitted';
+      const notifMsg = isResubmission
+        ? `Super admin submitted a revised quote for adhoc order #${order.orderNumber}. Quoted: \u20b9${quotedPrice}/unit | HSN: ${hsn.hsnCode} (${hsn.description}) | GST: ${hsn.gstRate}% | Total: \u20b9${grandTotalWithGst.toLocaleString()}. Please review and approve.`
+        : `Super admin submitted a price quote for adhoc order #${order.orderNumber}. Quoted: \u20b9${quotedPrice}/unit | HSN: ${hsn.hsnCode} (${hsn.description}) | GST: ${hsn.gstRate}% | Total: \u20b9${grandTotalWithGst.toLocaleString()}. Please review and approve.`;
+      await Notification.create({ recipientRole: 'central_admin', type: notifType, message: notifMsg, itemId: order._id });
+    } catch (e) { console.error('Quote notification failed:', e.message); }
 
-    res.json({
-      message: 'Price quoted successfully',
-      order:   populatedOrder
-    });
+    const populatedOrder = await Order.findById(order._id).populate('placedBy', 'firstName lastName email');
+    res.json({ message: 'Price quoted successfully', order: populatedOrder });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+// Approve or reject a quote — central_admin only
+const approveQuote = async (req, res) => {
+  try {
+    const { approved, rejectionReason } = req.body;
+
+    if (typeof approved !== 'boolean') {
+      return res.status(400).json({ error: 'approved must be a boolean' });
+    }
+
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (order.orderType !== 'adhoc') return res.status(400).json({ error: 'Quote approval is only for ad-hoc orders' });
+    if (order.status !== ORDER_STATUS.PENDING_QUOTE_APPROVAL) {
+      return res.status(400).json({ message: 'This order is not pending quote approval' });
+    }
+
+    const Notification = require('../models/Notification');
+    const ad = order.adhocDetails;
+
+    if (approved) {
+      ad.quoteApprovalStatus = 'approved';
+      order.status = ORDER_STATUS.PROCESSING;
+
+      order.timeline.push({
+        status: ORDER_STATUS.PROCESSING,
+        timestamp: new Date(),
+        updatedBy: req.user._id,
+        comments: 'Central admin approved the quoted price. Order moved to processing.'
+      });
+
+      try {
+        await Notification.create({
+          recipientRole: 'branch_admin',
+          type: 'quote_approved',
+          message: `Your adhoc order #${order.orderNumber} for ${ad.itemName} has been confirmed. HSN: ${ad.hsnCode} (${ad.hsnDescription}) | Quoted Price: \u20b9${ad.quotedPrice}/unit | GST (${ad.gstPercentage}%): \u20b9${ad.gstAmount} | Grand Total: \u20b9${ad.grandTotalWithGst}`,
+          itemId: order._id
+        });
+        await Notification.create({
+          recipientRole: 'super_admin',
+          type: 'quote_approved',
+          message: `Central admin approved the quote for adhoc order #${order.orderNumber}.`,
+          itemId: order._id
+        });
+      } catch (e) { console.error('Notification error:', e.message); }
+    } else {
+      if (!rejectionReason || rejectionReason.trim().length < 10) {
+        return res.status(400).json({ error: 'Rejection reason is required (min 10 characters)' });
+      }
+      ad.quoteApprovalStatus = 'rejected';
+      ad.quoteRejectionReason = rejectionReason.trim();
+      order.status = ORDER_STATUS.QUOTE_REJECTED;
+
+      order.timeline.push({
+        status: ORDER_STATUS.QUOTE_REJECTED,
+        timestamp: new Date(),
+        updatedBy: req.user._id,
+        comments: `Central admin rejected the quote. Reason: ${rejectionReason.trim()}`
+      });
+
+      try {
+        await Notification.create({
+          recipientRole: 'super_admin',
+          type: 'quote_rejected',
+          message: `Central admin rejected the quote for adhoc order #${order.orderNumber}. Reason: ${rejectionReason.trim()}. Please revise and resubmit.`,
+          itemId: order._id
+        });
+      } catch (e) { console.error('Notification error:', e.message); }
+    }
+
+    await order.save({ validateModifiedOnly: true });
+    const populatedOrder = await Order.findById(order._id).populate('placedBy', 'firstName lastName email');
+    res.json({ message: approved ? 'Quote approved successfully' : 'Quote rejected', order: populatedOrder });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -963,5 +1189,6 @@ module.exports = {
   uploadDeliveryProof,
   validateCartItems,
   quotePrice,
-  uploadAdhocImage
+  uploadAdhocImage,
+  approveQuote
 };

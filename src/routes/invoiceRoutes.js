@@ -6,11 +6,17 @@ const { authenticate } = require('../middleware/auth');
 // Generate invoice from order
 router.post('/generate/:orderId', authenticate, invoiceController.generateInvoice);
 
+// Generate combined invoice from multiple challans (super_admin only)
+router.post('/generate-combined', authenticate, invoiceController.generateCombinedInvoice);
+
 // Get all invoices (admin)
 router.get('/', authenticate, invoiceController.getAllInvoices);
 
 // Get single invoice
 router.get('/:id', authenticate, invoiceController.getInvoiceById);
+
+// Get challans covered by a combined invoice
+router.get('/:id/challans', authenticate, invoiceController.getInvoiceChallans);
 
 // Get invoice by order ID
 router.get('/order/:orderId', authenticate, invoiceController.getInvoiceByOrderId);

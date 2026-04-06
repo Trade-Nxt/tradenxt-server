@@ -12,7 +12,8 @@ const {
   uploadDeliveryProof,
   validateCartItems,
   quotePrice,
-  uploadAdhocImage
+  uploadAdhocImage,
+  approveQuote
 } = require('../controllers/orderController');
 const { authenticate, authorize, hidePricingForBranchAdmin, filterBranchData, preventCrossBranchAccess } = require('../middleware/auth');
 const { upload } = require('../services/fileUpload');
@@ -23,7 +24,9 @@ const {
   vendorAssignmentSchema,
   orderCancelSchema,
   catalogueOrderSchema,
-  adhocOrderSchema
+  adhocOrderSchema,
+  quotePriceSchema,
+  approveQuoteSchema
 } = require('../middleware/validation');
 const { USER_ROLES } = require('../config/constants');
 
@@ -183,7 +186,15 @@ router.post('/:id/reject',
 // Quote final price for ad-hoc orders — super_admin only
 router.patch('/:id/quote-price',
   authorize([USER_ROLES.SUPER_ADMIN]),
+  validate(quotePriceSchema),
   quotePrice
+);
+
+// Approve or reject a quote — central_admin only
+router.post('/:id/approve-quote',
+  authorize([USER_ROLES.CENTRAL_ADMIN]),
+  validate(approveQuoteSchema),
+  approveQuote
 );
 
 // Order status management

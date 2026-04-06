@@ -1,5 +1,7 @@
 const Invoice = require('../models/Invoice');
 const Order = require('../models/Order');
+const DeliveryChallan = require('../models/DeliveryChallan');
+const { generateCombinedInvoice } = require('../services/invoiceService');
 
 // Generate invoice from approved order
 exports.generateInvoice = async (req, res) => {
@@ -12,8 +14,9 @@ exports.generateInvoice = async (req, res) => {
       return res.status(404).json({ error: 'Order not found' });
     }
 
-    if (order.status !== 'approved' && order.status !== 'pending_approval') {
-      return res.status(400).json({ error: 'Order must be approved before generating invoice' });
+    const invoiceableStatuses = ['approved', 'processing', 'placed', 'shipped', 'delivered'];
+    if (!invoiceableStatuses.includes(order.status)) {
+      return res.status(400).json({ error: 'Invoice can only be generated for approved, processing, shipped or delivered orders' });
     }
 
     // Check if invoice already exists
@@ -37,8 +40,52 @@ exports.generateInvoice = async (req, res) => {
       paymentTerms,
       notes,
       generatedBy: req.user._id,
-      status: 'sent'
+      status: 'sent',
+      deliveryChallanNumber: order.deliveryChallanNumber || null
     };
+
+    // Copy line items from order into invoice
+    if (order.orderType === 'adhoc' && order.adhocDetails?.quotedPrice) {
+      const ad = order.adhocDetails;
+      const lineTotal = ad.quotedPrice * ad.quantity;
+      invoiceData.items = [{
+        name:          ad.itemName,
+        sku:           ad.hsnCode || 'ADHOC',
+        quantity:      ad.quantity,
+        unitPrice:     ad.quotedPrice,
+        discountAmount: 0,
+        taxableAmount: lineTotal,
+        gstRate:       ad.gstPercentage || 0,
+        gstAmount:     ad.gstAmount || 0,
+        totalAmount:   ad.grandTotalWithGst || lineTotal
+      }];
+      invoiceData.totals = {
+        subtotal:       lineTotal,
+        totalDiscount:  0,
+        taxableAmount:  lineTotal,
+        gstTotal:       ad.gstAmount || 0,
+        grandTotal:     ad.grandTotalWithGst || lineTotal
+      };
+    } else if (order.items && order.items.length > 0) {
+      invoiceData.items = order.items.map(item => ({
+        name:          item.name || item.productId?.name || 'Item',
+        sku:           item.sku  || item.productId?.sku  || '',
+        quantity:      item.quantity,
+        unitPrice:     item.unitPrice,
+        discountAmount: item.discountAmount || 0,
+        taxableAmount: item.taxableAmount,
+        gstRate:       item.gstRate,
+        gstAmount:     item.gstAmount,
+        totalAmount:   item.totalAmount
+      }));
+      invoiceData.totals = {
+        subtotal:      order.totals.subtotal,
+        totalDiscount: order.totals.totalDiscount || 0,
+        taxableAmount: order.totals.taxableAmount,
+        gstTotal:      order.totals.gstTotal,
+        grandTotal:    order.totals.grandTotal
+      };
+    }
     
     // Add customerId only if it exists
     if (order.customerId) {
@@ -243,5 +290,57 @@ exports.updateInvoiceStatus = async (req, res) => {
   } catch (error) {
     console.error('Update invoice status error:', error);
     res.status(500).json({ error: 'Failed to update invoice status' });
+  }
+};
+
+// Generate combined invoice from multiple delivery challans — super_admin only
+exports.generateCombinedInvoice = async (req, res) => {
+  try {
+    const { challanIds, paymentTerms, notes, billingPeriod } = req.body;
+
+    if (!Array.isArray(challanIds) || challanIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'challanIds must be a non-empty array' });
+    }
+    if (challanIds.length > 50) {
+      return res.status(400).json({ success: false, message: 'Cannot combine more than 50 challans' });
+    }
+    const validTerms = ['Net 15', 'Net 30', 'Net 45', 'Net 60'];
+    if (!validTerms.includes(paymentTerms)) {
+      return res.status(400).json({ success: false, message: 'paymentTerms must be one of: Net 15, Net 30, Net 45, Net 60' });
+    }
+    if (billingPeriod?.startDate && billingPeriod?.endDate) {
+      if (new Date(billingPeriod.endDate) <= new Date(billingPeriod.startDate)) {
+        return res.status(400).json({ success: false, message: 'billingPeriod endDate must be after startDate' });
+      }
+    }
+
+    const invoice = await generateCombinedInvoice({
+      challanIds,
+      paymentTerms,
+      notes,
+      billingPeriod,
+      generatedBy: req.user._id
+    });
+
+    return res.status(201).json({ success: true, data: invoice });
+  } catch (err) {
+    console.error('Generate combined invoice error:', err);
+    return res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+// Get challans covered by a combined invoice
+exports.getInvoiceChallans = async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+
+    const challanIds = invoice.challans.map(c => c.challanId);
+    const challans = await DeliveryChallan.find({ _id: { $in: challanIds } })
+      .populate('orderId', 'orderNumber orderType status');
+
+    res.json({ success: true, data: challans });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 };

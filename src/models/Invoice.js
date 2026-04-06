@@ -9,7 +9,7 @@ const invoiceSchema = new mongoose.Schema({
   orderId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Order',
-    required: true
+    required: false
   },
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -48,7 +48,8 @@ const invoiceSchema = new mongoose.Schema({
     taxableAmount: Number,
     gstRate: Number,
     gstAmount: Number,
-    totalAmount: Number
+    totalAmount: Number,
+    challanNumber: { type: String, default: '' }
   }],
   totals: {
     subtotal: Number,
@@ -75,6 +76,41 @@ const invoiceSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.Mixed,  // Allow both ObjectId and string (for hardcoded admin)
     ref: 'User',
     required: true
+  },
+  deliveryChallanNumber: {
+    type: String,
+    default: null
+  },
+  invoiceType: {
+    type: String,
+    enum: ['single', 'combined'],
+    default: 'single'
+  },
+  challans: [{
+    challanId:     { type: mongoose.Schema.Types.ObjectId, ref: 'DeliveryChallan' },
+    challanNumber: { type: String },
+    challanDate:   { type: Date },
+    orderId:       { type: mongoose.Schema.Types.ObjectId, ref: 'Order' }
+  }],
+  branchId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer',
+    default: null
+  },
+  billingPeriod: {
+    startDate: { type: Date, default: null },
+    endDate:   { type: Date, default: null }
+  },
+  billingAddress: {
+    branchName:   { type: String, default: '' },
+    addressLine1: { type: String, default: '' },
+    addressLine2: { type: String, default: '' },
+    city:         { type: String, default: '' },
+    state:        { type: String, default: '' },
+    pincode:      { type: String, default: '' },
+    country:      { type: String, default: 'India' },
+    gstin:        { type: String, default: '' },
+    gstTradeName: { type: String, default: '' }
   },
   paidAt: {
     type: Date,

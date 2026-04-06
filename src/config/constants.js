@@ -13,7 +13,9 @@ const ORDER_STATUS = {
   PARTIALLY_SHIPPED: 'partially_shipped',
   SHIPPED: 'shipped',
   DELIVERED: 'delivered',
-  CANCELLED: 'cancelled'
+  CANCELLED: 'cancelled',
+  PENDING_QUOTE_APPROVAL: 'pending_quote_approval',
+  QUOTE_REJECTED: 'quote_rejected'
 };
 
 const VENDOR_STATUS = {

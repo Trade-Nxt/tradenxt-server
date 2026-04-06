@@ -7,13 +7,13 @@ const bcrypt = require('bcryptjs');
 const createBranch = async (req, res) => {
   try {
     const { customerId } = req.params;
-    const { branchName, contactDetails, addresses, initialBudget, mainCustomerId } = req.body;
+    const { branchName, contactDetails, addresses, initialBudget, mainCustomerId,
+            gstin, gstTradeName, billToAddress, shipToAddress } = req.body;
 
     // For admin users without customer ID, use first available customer or create demo data
     let targetCustomerId = customerId || mainCustomerId;
     
     if (!targetCustomerId) {
-      // For admin users, find first main customer or create response without customer requirement
       const firstCustomer = await Customer.findOne({ customerType: 'main_admin' });
       if (firstCustomer) {
         targetCustomerId = firstCustomer._id;
@@ -36,6 +36,14 @@ const createBranch = async (req, res) => {
       }
     }
 
+    // Check for duplicate GSTIN
+    if (gstin) {
+      const duplicate = await Customer.findOne({ gstin: gstin.toUpperCase() });
+      if (duplicate) {
+        return res.status(400).json({ error: 'A branch with this GSTIN already exists' });
+      }
+    }
+
     // Create branch
     const branch = new Customer({
       companyName: branchName,
@@ -45,6 +53,10 @@ const createBranch = async (req, res) => {
       mainAdminId: targetCustomerId,
       contactDetails,
       addresses,
+      gstin:         gstin ? gstin.toUpperCase() : undefined,
+      gstTradeName:  gstTradeName || '',
+      billToAddress: billToAddress || {},
+      shipToAddress: shipToAddress || {},
       isActive: true
     });
 
@@ -143,7 +155,7 @@ const getBranchById = async (req, res) => {
 const updateBranch = async (req, res) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
+    const updates = { ...req.body };
 
     // Prevent changing critical fields
     delete updates.customerType;
@@ -151,15 +163,42 @@ const updateBranch = async (req, res) => {
     delete updates.mainAdminId;
     delete updates.branchCode;
 
-    const branch = await Customer.findOneAndUpdate(
-      { _id: id, customerType: 'branch' },
-      updates,
-      { new: true, runValidators: true }
-    );
-
+    const branch = await Customer.findOne({ _id: id, customerType: 'branch' });
     if (!branch) {
       return res.status(404).json({ error: 'Branch not found' });
     }
+
+    // GSTIN duplicate check (exclude current branch)
+    if (updates.gstin) {
+      updates.gstin = updates.gstin.toUpperCase();
+      const duplicate = await Customer.findOne({
+        gstin: updates.gstin,
+        _id: { $ne: id }
+      });
+      if (duplicate) {
+        return res.status(400).json({ error: 'A branch with this GSTIN already exists' });
+      }
+    }
+
+    // Merge billToAddress field-by-field instead of replacing
+    if (updates.billToAddress) {
+      updates.billToAddress = {
+        ...(branch.billToAddress ? branch.billToAddress.toObject() : {}),
+        ...updates.billToAddress
+      };
+    }
+
+    // Merge shipToAddress field-by-field instead of replacing
+    if (updates.shipToAddress) {
+      updates.shipToAddress = {
+        ...(branch.shipToAddress ? branch.shipToAddress.toObject() : {}),
+        ...updates.shipToAddress
+      };
+    }
+
+    // Apply all updates
+    Object.assign(branch, updates);
+    await branch.save();
 
     res.json({ message: 'Branch updated successfully', branch });
   } catch (error) {

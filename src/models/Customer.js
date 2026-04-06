@@ -35,6 +35,40 @@ const customerSchema = new mongoose.Schema({
     type: String,
     trim: true
   },
+  // GST fields (branch-specific)
+  gstin: {
+    type: String,
+    trim: true,
+    uppercase: true,
+    sparse: true,
+    match: [/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/, 'Invalid GSTIN format']
+  },
+  gstStateCode: {
+    type: String,
+    trim: true
+  },
+  gstTradeName: {
+    type: String,
+    trim: true
+  },
+  // Bill To Address — for invoicing, legally fixed
+  billToAddress: {
+    addressLine1: { type: String, trim: true, default: '' },
+    addressLine2: { type: String, trim: true, default: '' },
+    city:         { type: String, trim: true, default: '' },
+    state:        { type: String, trim: true, default: '' },
+    pincode:      { type: String, default: '' },
+    country:      { type: String, default: 'India' }
+  },
+  // Ship To Address — default delivery address for orders
+  shipToAddress: {
+    addressLine1: { type: String, trim: true, default: '' },
+    addressLine2: { type: String, trim: true, default: '' },
+    city:         { type: String, trim: true, default: '' },
+    state:        { type: String, trim: true, default: '' },
+    pincode:      { type: String, default: '' },
+    country:      { type: String, default: 'India' }
+  },
   gstNumber: String,
   panNumber: String,
   contactDetails: {
@@ -177,6 +211,14 @@ customerSchema.virtual('branches', {
   ref: 'Customer',
   localField: '_id',
   foreignField: 'parentCustomerId'
+});
+
+// Auto-extract gstStateCode from GSTIN
+customerSchema.pre('save', function(next) {
+  if (this.isModified('gstin') && this.gstin) {
+    this.gstStateCode = this.gstin.substring(0, 2);
+  }
+  next();
 });
 
 // Auto-generate customer code
