@@ -46,6 +46,19 @@ const autoSaveShippingAddress = async (branchId, override, userId) => {
 // Snapshot branch billing/shipping addresses + GSTIN onto an order (non-fatal)
 const snapshotBranchAddresses = async (order, shippingOverride) => {
   try {
+    // Apply shipping override even if branchId is missing
+    if (shippingOverride) {
+      order.shippingAddress = {
+        addressLine1: shippingOverride.addressLine1 || '',
+        addressLine2: shippingOverride.addressLine2 || '',
+        city:         shippingOverride.city         || '',
+        state:        shippingOverride.state        || '',
+        pincode:      shippingOverride.pincode      || '',
+        country:      shippingOverride.country      || 'India'
+      };
+      order.markModified('shippingAddress');
+    }
+
     if (!order.branchId) return;
     const Customer = require('../models/Customer');
     const branch = await Customer.findById(order.branchId)
@@ -60,12 +73,12 @@ const snapshotBranchAddresses = async (order, shippingOverride) => {
       pincode:      branch.billToAddress?.pincode      || '',
       country:      branch.billToAddress?.country      || 'India'
     };
+    order.markModified('billingAddress');
     order.branchGstin  = branch.gstin        || '';
     order.gstTradeName = branch.gstTradeName || '';
 
-    if (shippingOverride) {
-      order.shippingAddress = shippingOverride;
-    } else {
+    // Only set from branch if no override was provided
+    if (!shippingOverride) {
       order.shippingAddress = {
         addressLine1: branch.shipToAddress?.addressLine1 || '',
         addressLine2: branch.shipToAddress?.addressLine2 || '',
@@ -74,6 +87,7 @@ const snapshotBranchAddresses = async (order, shippingOverride) => {
         pincode:      branch.shipToAddress?.pincode      || '',
         country:      branch.shipToAddress?.country      || 'India'
       };
+      order.markModified('shippingAddress');
     }
   } catch (err) {
     console.error('Address snapshot failed (non-fatal):', err.message);

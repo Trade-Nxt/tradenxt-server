@@ -11,24 +11,29 @@ async function generateChallanForOrder(order, generatedByUserId) {
     return existing;
   }
 
-  // 2. Fetch branch for name
-  const branch = await Customer.findById(order.branchId).select('name gstTradeName companyName');
+  // 2. Fetch branch for name and address fallback
+  const branch = await Customer.findById(order.branchId).select('name gstTradeName companyName shipToAddress gstin');
 
-  // 3. Build deliverTo from order snapshot
+  // 3. Build deliverTo from order snapshot, falling back to branch address if order snapshot is empty
+  const shipAddr = order.shippingAddress;
+  const hasOrderAddr = shipAddr?.addressLine1 || shipAddr?.city || shipAddr?.state || shipAddr?.pincode;
+  const fallback = branch?.shipToAddress;
+
   const deliverTo = {
     branchName:   branch?.gstTradeName || branch?.name || branch?.companyName || 'N/A',
-    addressLine1: order.shippingAddress?.addressLine1 || '',
-    addressLine2: order.shippingAddress?.addressLine2 || '',
-    city:         order.shippingAddress?.city         || '',
-    state:        order.shippingAddress?.state        || '',
-    pincode:      order.shippingAddress?.pincode      || '',
-    country:      order.shippingAddress?.country      || 'India',
-    gstin:        order.branchGstin  || '',
-    gstTradeName: order.gstTradeName || ''
+    addressLine1: (hasOrderAddr ? shipAddr.addressLine1 : fallback?.addressLine1) || '',
+    addressLine2: (hasOrderAddr ? shipAddr.addressLine2 : fallback?.addressLine2) || '',
+    city:         (hasOrderAddr ? shipAddr.city         : fallback?.city)         || '',
+    state:        (hasOrderAddr ? shipAddr.state        : fallback?.state)        || '',
+    pincode:      (hasOrderAddr ? shipAddr.pincode      : fallback?.pincode)      || '',
+    country:      (hasOrderAddr ? shipAddr.country      : fallback?.country)      || 'India',
+    gstin:        order.branchGstin  || branch?.gstin || '',
+    gstTradeName: order.gstTradeName || branch?.gstTradeName || ''
   };
 
   // 4. Build placeOfSupply
-  const placeOfSupply = formatPlaceOfSupply(order.branchGstin, order.shippingAddress?.state);
+  const resolvedState = (hasOrderAddr ? shipAddr?.state : fallback?.state) || '';
+  const placeOfSupply = formatPlaceOfSupply(order.branchGstin || branch?.gstin, resolvedState);
 
   // 5. Build items array
   let items = [];
