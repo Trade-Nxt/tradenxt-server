@@ -34,6 +34,12 @@ const userSchema = new mongoose.Schema({
     enum: Object.values(USER_ROLES),
     required: true
   },
+  // Vendor reference for vendor users
+  vendorId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Vendor',
+    default: null
+  },
   // User type for role differentiation
   userType: {
     type: String,

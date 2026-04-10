@@ -30,6 +30,8 @@ const hsnRoutes = require('./routes/hsn');
 const savedAddressRoutes = require('./routes/savedAddressRoutes');
 const deliveryChallanRoutes = require('./routes/deliveryChallanRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const vendorRoutes = require('./routes/vendors');
+const routingRoutes = require('./routes/routing');
 
 const app = express();
 
@@ -39,9 +41,10 @@ connectDB().then(async () => {
   seedDefaultAdmin();
   
   // Auto-seed database if empty (run in background, don't block server)
-  autoSeedDatabase().catch(err => {
-    console.error('Auto-seed error:', err.message);
-  });
+  // DISABLED: Will enable later
+  // autoSeedDatabase().catch(err => {
+  //   console.error('Auto-seed error:', err.message);
+  // });
 });
 
 // Security middleware
@@ -108,6 +111,8 @@ app.use('/api/v1/combined-upload', combinedUploadRoutes);
 app.use('/api/v1/hsn', hsnRoutes);
 app.use('/api/v1/challans', deliveryChallanRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/vendors', vendorRoutes);
+app.use('/api/v1/routing', routingRoutes);
 
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');
