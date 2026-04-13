@@ -552,14 +552,27 @@ const seedDatabase = async () => {
       console.log('✅ All users are already active');
     }
     
+    // Create default vendor user
+    const vendorUser = await User.create({
+      email: 'vendor@tradenxt.com',
+      password: 'vendor123',
+      firstName: 'TradeNXT',
+      lastName: 'Vendor',
+      role: 'vendor',
+      userType: 'vendor',
+      isActive: true
+    });
+    console.log('✅ Created vendor user: vendor@tradenxt.com / vendor123');
+
     console.log('\n✅ Database seeding completed successfully!');
     console.log('\n📊 Summary:');
     console.log(`   - Categories: ${createdCategories.length}`);
     console.log(`   - Products: ${createdProducts.length}`);
     console.log(`   - Companies: ${companies.length}`);
     console.log(`   - Total Customers (including branches): ${customers.length}`);
-    console.log(`   - Users: ${users.length} (all active)`);
+    console.log(`   - Users: ${users.length + 1} (all active)`);
     console.log('\n🔑 Login Credentials:');
+    console.log('   Vendor Portal: vendor@tradenxt.com / vendor123');
     console.log('   Central Admin: central1@techcorp.com / password123');
     console.log('   Central Admin: central2@techcorp.com / password123');
     console.log('   Branch Admin: branch1.br[code]@techcorp.com / password123');

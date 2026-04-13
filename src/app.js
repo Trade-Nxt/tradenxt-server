@@ -30,6 +30,7 @@ const hsnRoutes = require('./routes/hsn');
 const savedAddressRoutes = require('./routes/savedAddressRoutes');
 const deliveryChallanRoutes = require('./routes/deliveryChallanRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const vendorRoutes = require('./routes/vendor');
 
 const app = express();
 
@@ -108,6 +109,7 @@ app.use('/api/v1/combined-upload', combinedUploadRoutes);
 app.use('/api/v1/hsn', hsnRoutes);
 app.use('/api/v1/challans', deliveryChallanRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/vendor', vendorRoutes);
 
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');

@@ -37,7 +37,7 @@ const userSchema = new mongoose.Schema({
   // User type for role differentiation
   userType: {
     type: String,
-    enum: ['central_admin', 'branch_admin'],
+    enum: ['central_admin', 'branch_admin', 'vendor'],
     default: 'central_admin'
   },
   customerId: {
