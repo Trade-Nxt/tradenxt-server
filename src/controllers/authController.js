@@ -1,4 +1,5 @@
 const User = require('../models/User');
+require('../models/Vendor'); // Ensure Vendor model is registered for populate
 const { generateTokens } = require('../config/auth');
 
 const login = async (req, res) => {

@@ -4,6 +4,7 @@ const Category = require('../src/models/Category');
 const Product = require('../src/models/Product');
 const Customer = require('../src/models/Customer');
 const User = require('../src/models/User');
+const Vendor = require('../src/models/Vendor');
 const CustomerProductCatalog = require('../src/models/CustomerProductCatalog');
 
 // Connect to MongoDB
@@ -552,17 +553,49 @@ const seedDatabase = async () => {
       console.log('✅ All users are already active');
     }
     
-    // Create default vendor user
-    const vendorUser = await User.create({
-      email: 'vendor@tradenxt.com',
-      password: 'vendor123',
+    // Create default vendor with Vendor document
+    const vendor = await Vendor.create({
+      companyName: 'TradeNXT Supplies Pvt Ltd',
+      gstin: '29AABCT1234F1ZP',
+      pan: 'AABCT1234F',
+      contactPerson: {
+        name: 'TradeNXT Vendor',
+        email: 'vendor1@tradenext.com',
+        phone: '+91-9876500001',
+        designation: 'Manager'
+      },
+      address: {
+        addressLine1: '100 Vendor Street',
+        city: 'Mumbai',
+        state: 'Maharashtra',
+        pincode: '400001',
+        country: 'India'
+      },
+      bankDetails: {
+        accountName: 'TradeNXT Supplies Pvt Ltd',
+        accountNumber: '1234567890',
+        ifscCode: 'SBIN0001234',
+        bankName: 'State Bank of India',
+        branch: 'Mumbai Main'
+      },
+      serviceableCities: ['Mumbai', 'Pune', 'Bangalore', 'Delhi', 'Chennai'],
+      serviceableStates: ['Maharashtra', 'Karnataka', 'Delhi', 'Tamil Nadu'],
+      status: 'active',
+      isActive: true
+    });
+    console.log('✅ Created vendor company: TradeNXT Supplies Pvt Ltd');
+
+    const vendorUser1 = await User.create({
+      email: 'vendor1@tradenext.com',
+      password: 'Vendor@123',
       firstName: 'TradeNXT',
       lastName: 'Vendor',
       role: 'vendor',
       userType: 'vendor',
+      vendorId: vendor._id,
       isActive: true
     });
-    console.log('✅ Created vendor user: vendor@tradenxt.com / vendor123');
+    console.log('✅ Created vendor user: vendor1@tradenext.com / Vendor@123');
 
     console.log('\n✅ Database seeding completed successfully!');
     console.log('\n📊 Summary:');
@@ -572,7 +605,7 @@ const seedDatabase = async () => {
     console.log(`   - Total Customers (including branches): ${customers.length}`);
     console.log(`   - Users: ${users.length + 1} (all active)`);
     console.log('\n🔑 Login Credentials:');
-    console.log('   Vendor Portal: vendor@tradenxt.com / vendor123');
+    console.log('   Vendor Portal: vendor1@tradenext.com / Vendor@123');
     console.log('   Central Admin: central1@techcorp.com / password123');
     console.log('   Central Admin: central2@techcorp.com / password123');
     console.log('   Branch Admin: branch1.br[code]@techcorp.com / password123');
