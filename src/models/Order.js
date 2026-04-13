@@ -271,6 +271,28 @@ const orderSchema = new mongoose.Schema({
       default: true
     }
   }],
+  // Vendor Routing Fields
+  routingStatus: {
+    type: String,
+    enum: ['pending', 'assigned', 'split', 'failed'],
+    default: 'pending'
+  },
+  routingAttempts: {
+    type: Number,
+    default: 0
+  },
+  routingLog: [{
+    timestamp: {
+      type: Date,
+      default: Date.now
+    },
+    action: String,
+    vendorId: mongoose.Schema.Types.ObjectId,
+    vendorName: String,
+    score: Number,
+    reason: String,
+    metadata: mongoose.Schema.Types.Mixed
+  }],
   vendors: [{
     vendorId: mongoose.Schema.Types.ObjectId,
     vendorName: String,

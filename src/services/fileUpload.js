@@ -18,13 +18,13 @@ const containerName = process.env.AZURE_STORAGE_CONTAINER_NAME || 'tradenxtstora
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = ['.jpg', '.jpeg', '.png'];
+  const allowedTypes = ['.jpg', '.jpeg', '.png', '.pdf'];
   const fileExt = path.extname(file.originalname).toLowerCase();
   
   if (allowedTypes.includes(fileExt)) {
     cb(null, true);
   } else {
-    cb(new Error('Invalid file type. Only JPG, JPEG, and PNG images are allowed.'), false);
+    cb(new Error('Invalid file type. Only JPG, JPEG, PNG, and PDF files are allowed.'), false);
   }
 };
 
@@ -37,8 +37,11 @@ const upload = multer({
 });
 
 const uploadToAzure = async (file, folder = 'documents') => {
-  // Compress image files before upload (1MB target)
-  file = await compressImage(file, 1024 * 1024);
+  // Only compress image files before upload (1MB target)
+  const isImage = ['.jpg', '.jpeg', '.png'].includes(path.extname(file.originalname).toLowerCase());
+  if (isImage) {
+    file = await compressImage(file, 1024 * 1024);
+  }
 
   // Use local storage if Azure not configured
   if (!useAzure) {
@@ -130,6 +133,7 @@ const deleteFile = async (filePath) => {
 
 module.exports = {
   upload,
+  uploadToAzure,
   uploadToS3: uploadToAzure, // Keep same function name for compatibility
   getSignedUrl,
   deleteFile

@@ -1,0 +1,433 @@
+const VendorOrder = require('../models/VendorOrder');
+const Order = require('../models/Order');
+const Vendor = require('../models/Vendor');
+const { sendNotification } = require('./notificationService');
+
+/**
+ * Create vendor order from main order
+ */
+exports.createVendorOrder = async (order, vendor, items) => {
+  try {
+    // Calculate total amount for assigned items
+    const totalAmount = items.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
+    
+    // Create vendor order
+    const vendorOrder = new VendorOrder({
+      orderId: order._id,
+      vendorId: vendor._id,
+      items: items,
+      totalAmount: totalAmount,
+      deliveryAddress: {
+        branchName: order.branchId?.name || '',
+        addressLine1: order.deliveryAddress?.addressLine1 || '',
+        addressLine2: order.deliveryAddress?.addressLine2 || '',
+        city: order.deliveryAddress?.city || '',
+        state: order.deliveryAddress?.state || '',
+        pincode: order.deliveryAddress?.pincode || '',
+        contactPerson: order.deliveryAddress?.contactPerson || '',
+        contactPhone: order.deliveryAddress?.contactPhone || ''
+      },
+      vendorStatus: 'pending',
+      assignedAt: new Date()
+    });
+    
+    await vendorOrder.save();
+    
+    // Send notification to vendor
+    await sendNotification({
+      userId: vendor.contactPerson?.userId,
+      type: 'vendor_order_assigned',
+      title: 'New Order Assigned',
+      message: `Order ${vendorOrder.vendorOrderNumber} has been assigned to you`,
+      data: {
+        vendorOrderId: vendorOrder._id,
+        vendorOrderNumber: vendorOrder.vendorOrderNumber
+      }
+    });
+    
+    return vendorOrder;
+  } catch (error) {
+    throw new Error(`Failed to create vendor order: ${error.message}`);
+  }
+};
+
+/**
+ * Vendor acknowledges receipt of order
+ */
+exports.acknowledgeOrder = async (vendorOrderId, vendorId) => {
+  try {
+    const vendorOrder = await VendorOrder.findOne({
+      _id: vendorOrderId,
+      vendorId: vendorId
+    });
+    
+    if (!vendorOrder) {
+      throw new Error('Vendor order not found or access denied');
+    }
+    
+    if (vendorOrder.vendorStatus !== 'pending') {
+      throw new Error('Order has already been acknowledged');
+    }
+    
+    const now = new Date();
+    const acknowledgmentTime = Math.floor((now - vendorOrder.assignedAt) / 60000); // in minutes
+    
+    vendorOrder.vendorStatus = 'acknowledged';
+    vendorOrder.acknowledgedAt = now;
+    vendorOrder.performanceMetrics.acknowledgmentTime = acknowledgmentTime;
+    
+    // Check SLA
+    if (now > vendorOrder.acknowledgmentDeadline) {
+      vendorOrder.slaStatus = 'breached';
+      vendorOrder.slaBreaches.push({
+        type: 'acknowledgment',
+        breachedAt: now,
+        escalationLevel: 1
+      });
+    }
+    
+    await vendorOrder.save();
+    
+    // Notify admin
+    await sendNotification({
+      type: 'vendor_order_acknowledged',
+      title: 'Order Acknowledged',
+      message: `Vendor has acknowledged order ${vendorOrder.vendorOrderNumber}`,
+      data: { vendorOrderId: vendorOrder._id }
+    });
+    
+    return vendorOrder;
+  } catch (error) {
+    throw new Error(`Failed to acknowledge order: ${error.message}`);
+  }
+};
+
+/**
+ * Vendor accepts order with expected delivery date
+ */
+exports.acceptOrder = async (vendorOrderId, vendorId, expectedDate, notes) => {
+  try {
+    const vendorOrder = await VendorOrder.findOne({
+      _id: vendorOrderId,
+      vendorId: vendorId
+    });
+    
+    if (!vendorOrder) {
+      throw new Error('Vendor order not found or access denied');
+    }
+    
+    if (vendorOrder.vendorStatus !== 'acknowledged') {
+      throw new Error('Order must be acknowledged before acceptance');
+    }
+    
+    const now = new Date();
+    const acceptanceTime = Math.floor((now - vendorOrder.acknowledgedAt) / 60000); // in minutes
+    
+    vendorOrder.vendorStatus = 'accepted';
+    vendorOrder.acceptedAt = now;
+    vendorOrder.expectedDeliveryDate = new Date(expectedDate);
+    vendorOrder.vendorNotes = notes;
+    vendorOrder.performanceMetrics.acceptanceTime = acceptanceTime;
+    
+    // Check SLA
+    if (now > vendorOrder.acceptanceDeadline) {
+      vendorOrder.slaStatus = 'breached';
+      vendorOrder.slaBreaches.push({
+        type: 'acceptance',
+        breachedAt: now,
+        escalationLevel: 1
+      });
+    }
+    
+    await vendorOrder.save();
+    
+    // Update main order status
+    const order = await Order.findById(vendorOrder.orderId);
+    if (order) {
+      order.status = 'processing';
+      await order.save();
+    }
+    
+    // Notify admin
+    await sendNotification({
+      type: 'vendor_order_accepted',
+      title: 'Order Accepted',
+      message: `Vendor has accepted order ${vendorOrder.vendorOrderNumber}`,
+      data: {
+        vendorOrderId: vendorOrder._id,
+        expectedDeliveryDate: expectedDate
+      }
+    });
+    
+    return vendorOrder;
+  } catch (error) {
+    throw new Error(`Failed to accept order: ${error.message}`);
+  }
+};
+
+/**
+ * Vendor rejects order with reason
+ */
+exports.rejectOrder = async (vendorOrderId, vendorId, reason, details) => {
+  try {
+    const vendorOrder = await VendorOrder.findOne({
+      _id: vendorOrderId,
+      vendorId: vendorId
+    }).populate('orderId');
+    
+    if (!vendorOrder) {
+      throw new Error('Vendor order not found or access denied');
+    }
+    
+    if (!['pending', 'acknowledged'].includes(vendorOrder.vendorStatus)) {
+      throw new Error('Order cannot be rejected at this stage');
+    }
+    
+    vendorOrder.vendorStatus = 'rejected';
+    vendorOrder.rejectedAt = new Date();
+    vendorOrder.rejectionReason = reason;
+    vendorOrder.rejectionDetails = details;
+    
+    await vendorOrder.save();
+    
+    // Update vendor performance metrics
+    const vendor = await Vendor.findById(vendorId);
+    if (vendor) {
+      vendor.performance.cancelledOrders += 1;
+      await vendor.save();
+    }
+    
+    // Notify admin for re-routing
+    await sendNotification({
+      type: 'vendor_order_rejected',
+      title: 'Order Rejected',
+      message: `Vendor has rejected order ${vendorOrder.vendorOrderNumber}`,
+      data: {
+        vendorOrderId: vendorOrder._id,
+        reason: reason,
+        details: details,
+        orderId: vendorOrder.orderId._id
+      },
+      priority: 'high'
+    });
+    
+    // TODO: Trigger re-routing engine
+    // This will be implemented when routing service is integrated
+    
+    return vendorOrder;
+  } catch (error) {
+    throw new Error(`Failed to reject order: ${error.message}`);
+  }
+};
+
+/**
+ * Update vendor order status
+ */
+exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy) => {
+  try {
+    const vendorOrder = await VendorOrder.findOne({
+      _id: vendorOrderId,
+      vendorId: vendorId
+    });
+    
+    if (!vendorOrder) {
+      throw new Error('Vendor order not found or access denied');
+    }
+    
+    const validTransitions = {
+      'accepted': ['packing'],
+      'packing': ['dispatched'],
+      'dispatched': ['delivered'],
+    };
+    
+    if (!validTransitions[vendorOrder.vendorStatus]?.includes(status)) {
+      throw new Error(`Invalid status transition from ${vendorOrder.vendorStatus} to ${status}`);
+    }
+    
+    vendorOrder.vendorStatus = status;
+    vendorOrder.vendorNotes = notes;
+    
+    // Update delivery date if delivered
+    if (status === 'delivered') {
+      vendorOrder.actualDeliveryDate = new Date();
+      
+      // Calculate fulfillment time
+      const fulfillmentTime = Math.floor(
+        (vendorOrder.actualDeliveryDate - vendorOrder.acceptedAt) / (1000 * 60 * 60 * 24)
+      );
+      vendorOrder.performanceMetrics.fulfillmentTime = fulfillmentTime;
+      
+      // Check on-time delivery
+      vendorOrder.performanceMetrics.onTimeDelivery = 
+        vendorOrder.actualDeliveryDate <= vendorOrder.expectedDeliveryDate;
+      
+      // Update vendor performance
+      const vendor = await Vendor.findById(vendorId);
+      if (vendor) {
+        vendor.performance.completedOrders += 1;
+        
+        // Recalculate on-time delivery rate
+        const totalCompleted = vendor.performance.completedOrders;
+        const onTimeCount = vendorOrder.performanceMetrics.onTimeDelivery ? 1 : 0;
+        vendor.performance.onTimeDeliveryRate = 
+          ((vendor.performance.onTimeDeliveryRate * (totalCompleted - 1)) + (onTimeCount * 100)) / totalCompleted;
+        
+        await vendor.save();
+      }
+    }
+    
+    await vendorOrder.save();
+    
+    // Notify admin
+    await sendNotification({
+      type: 'vendor_order_status_updated',
+      title: 'Order Status Updated',
+      message: `Order ${vendorOrder.vendorOrderNumber} status changed to ${status}`,
+      data: {
+        vendorOrderId: vendorOrder._id,
+        status: status
+      }
+    });
+    
+    return vendorOrder;
+  } catch (error) {
+    throw new Error(`Failed to update status: ${error.message}`);
+  }
+};
+
+/**
+ * Upload document for vendor order
+ */
+exports.uploadDocument = async (vendorOrderId, vendorId, documentData) => {
+  try {
+    const vendorOrder = await VendorOrder.findOne({
+      _id: vendorOrderId,
+      vendorId: vendorId
+    });
+    
+    if (!vendorOrder) {
+      throw new Error('Vendor order not found or access denied');
+    }
+    
+    vendorOrder.documents.push(documentData);
+    await vendorOrder.save();
+    
+    return vendorOrder;
+  } catch (error) {
+    throw new Error(`Failed to upload document: ${error.message}`);
+  }
+};
+
+/**
+ * Check SLA status for vendor order
+ */
+exports.checkSLA = async (vendorOrderId) => {
+  try {
+    const vendorOrder = await VendorOrder.findById(vendorOrderId);
+    
+    if (!vendorOrder) {
+      throw new Error('Vendor order not found');
+    }
+    
+    const now = new Date();
+    let slaStatus = 'on_time';
+    
+    // Check acknowledgment SLA
+    if (vendorOrder.vendorStatus === 'pending' && now > vendorOrder.acknowledgmentDeadline) {
+      slaStatus = 'breached';
+    }
+    
+    // Check acceptance SLA
+    if (vendorOrder.vendorStatus === 'acknowledged' && now > vendorOrder.acceptanceDeadline) {
+      slaStatus = 'breached';
+    }
+    
+    // Check delivery SLA
+    if (['accepted', 'packing', 'dispatched'].includes(vendorOrder.vendorStatus) && 
+        vendorOrder.expectedDeliveryDate && now > vendorOrder.expectedDeliveryDate) {
+      slaStatus = 'breached';
+    }
+    
+    // Check if approaching deadline (1 hour before)
+    const oneHourBefore = 60 * 60 * 1000;
+    if (vendorOrder.vendorStatus === 'pending' && 
+        now > new Date(vendorOrder.acknowledgmentDeadline.getTime() - oneHourBefore)) {
+      slaStatus = 'at_risk';
+    }
+    
+    if (slaStatus !== vendorOrder.slaStatus) {
+      vendorOrder.slaStatus = slaStatus;
+      await vendorOrder.save();
+    }
+    
+    return { vendorOrderId, slaStatus };
+  } catch (error) {
+    throw new Error(`Failed to check SLA: ${error.message}`);
+  }
+};
+
+/**
+ * Escalate delayed order
+ */
+exports.escalateOrder = async (vendorOrderId) => {
+  try {
+    const vendorOrder = await VendorOrder.findById(vendorOrderId)
+      .populate('vendorId', 'companyName contactPerson');
+    
+    if (!vendorOrder) {
+      throw new Error('Vendor order not found');
+    }
+    
+    vendorOrder.isEscalated = true;
+    await vendorOrder.save();
+    
+    // Send escalation notification
+    await sendNotification({
+      type: 'vendor_sla_breach',
+      title: 'SLA Breach - Order Escalated',
+      message: `Order ${vendorOrder.vendorOrderNumber} has breached SLA and requires attention`,
+      data: {
+        vendorOrderId: vendorOrder._id,
+        vendorName: vendorOrder.vendorId.companyName,
+        status: vendorOrder.vendorStatus
+      },
+      priority: 'urgent'
+    });
+    
+    return vendorOrder;
+  } catch (error) {
+    throw new Error(`Failed to escalate order: ${error.message}`);
+  }
+};
+
+/**
+ * Get vendor orders with filters
+ */
+exports.getVendorOrders = async (vendorId, filters = {}) => {
+  try {
+    const query = { vendorId };
+    
+    if (filters.status) {
+      query.vendorStatus = filters.status;
+    }
+    
+    if (filters.slaStatus) {
+      query.slaStatus = filters.slaStatus;
+    }
+    
+    if (filters.search) {
+      query.$or = [
+        { vendorOrderNumber: { $regex: filters.search, $options: 'i' } }
+      ];
+    }
+    
+    const vendorOrders = await VendorOrder.find(query)
+      .populate('orderId', 'orderNumber')
+      .sort({ assignedAt: -1 })
+      .limit(filters.limit || 50);
+    
+    return vendorOrders;
+  } catch (error) {
+    throw new Error(`Failed to get vendor orders: ${error.message}`);
+  }
+};

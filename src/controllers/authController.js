@@ -31,7 +31,7 @@ const login = async (req, res) => {
 
     let user;
     try {
-      user = await User.findOne({ email }).populate('customerId');
+      user = await User.findOne({ email }).populate('customerId').populate('vendorId');
     } catch (dbError) {
       console.error('Database error during login:', dbError);
       return res.status(500).json({ error: 'Database connection error. Please try again.' });
@@ -74,9 +74,11 @@ const login = async (req, res) => {
       displayRole = 'Branch Admin';
     } else if (user.role === 'super_admin') {
       displayRole = 'Super Admin';
+    } else if (user.role === 'vendor') {
+      displayRole = 'Vendor';
     }
 
-    res.json({
+    const responseData = {
       message: 'Login successful',
       user: {
         id: user._id,
@@ -91,9 +93,18 @@ const login = async (req, res) => {
         canApproveOrders: user.canApproveOrders || false,
         canCreateBranches: user.canCreateBranches || false
       },
+      token: accessToken, // Add token field for vendor portal compatibility
       accessToken,
       refreshToken
-    });
+    };
+
+    // Add vendor-specific fields if user is a vendor
+    if (user.role === 'vendor' && user.vendorId) {
+      responseData.user.vendorId = user.vendorId._id || user.vendorId;
+      responseData.user.isActive = user.isActive;
+    }
+
+    res.json(responseData);
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({ error: 'An error occurred during login. Please try again.' });
