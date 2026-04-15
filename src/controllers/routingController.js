@@ -85,6 +85,14 @@ exports.manualAssignVendor = async (req, res) => {
     
     await order.save();
     
+    // Auto-create VendorOrder for manual assignment
+    try {
+      const vendorOrderService = require('../services/vendorOrderService');
+      await vendorOrderService.createFromApprovedOrder(order);
+    } catch (voErr) {
+      console.error('VendorOrder creation after manual assignment failed:', voErr.message);
+    }
+    
     res.json({
       success: true,
       message: 'Vendor assigned manually',

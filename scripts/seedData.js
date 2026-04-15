@@ -5,6 +5,8 @@ const Product = require('../src/models/Product');
 const Customer = require('../src/models/Customer');
 const User = require('../src/models/User');
 const Vendor = require('../src/models/Vendor');
+const VendorMapping = require('../src/models/VendorMapping');
+const VendorRateCard = require('../src/models/VendorRateCard');
 const CustomerProductCatalog = require('../src/models/CustomerProductCatalog');
 
 // Connect to MongoDB
@@ -553,8 +555,8 @@ const seedDatabase = async () => {
       console.log('✅ All users are already active');
     }
     
-    // Create default vendor with Vendor document
-    const vendor = await Vendor.create({
+    // ── Vendor 1: TradeNXT Supplies ──
+    const vendor1 = await Vendor.create({
       companyName: 'TradeNXT Supplies Pvt Ltd',
       gstin: '29AABCT1234F1ZP',
       pan: 'AABCT1234F',
@@ -580,22 +582,177 @@ const seedDatabase = async () => {
       },
       serviceableCities: ['Mumbai', 'Pune', 'Bangalore', 'Delhi', 'Chennai'],
       serviceableStates: ['Maharashtra', 'Karnataka', 'Delhi', 'Tamil Nadu'],
+      performance: {
+        totalOrders: 120,
+        completedOrders: 110,
+        cancelledOrders: 3,
+        rejectedOrders: 7,
+        averageRating: 4.5,
+        onTimeDeliveryRate: 92,
+        acceptanceRate: 95,
+        slaComplianceRate: 90
+      },
+      leadTimeDays: 7,
+      paymentTerms: 'Net 30',
       status: 'active',
       isActive: true
     });
-    console.log('✅ Created vendor company: TradeNXT Supplies Pvt Ltd');
+    console.log('✅ Created vendor 1: TradeNXT Supplies Pvt Ltd');
 
-    const vendorUser1 = await User.create({
+    await User.create({
       email: 'vendor1@tradenext.com',
       password: 'Vendor@123',
       firstName: 'TradeNXT',
       lastName: 'Vendor',
       role: 'vendor',
       userType: 'vendor',
-      vendorId: vendor._id,
+      vendorId: vendor1._id,
       isActive: true
     });
     console.log('✅ Created vendor user: vendor1@tradenext.com / Vendor@123');
+
+    // ── Vendor 2: Sharma Industrial Supplies ──
+    const vendor2 = await Vendor.create({
+      companyName: 'Sharma Industrial Supplies',
+      gstin: '27AABCS5678G1Z3',
+      pan: 'AABCS5678G',
+      contactPerson: {
+        name: 'Vikram Sharma',
+        email: 'vendor2@tradenext.com',
+        phone: '+91-9876500002',
+        designation: 'Sales Director'
+      },
+      address: {
+        addressLine1: '45 Industrial Estate, Andheri East',
+        city: 'Mumbai',
+        state: 'Maharashtra',
+        pincode: '400069',
+        country: 'India'
+      },
+      bankDetails: {
+        accountName: 'Sharma Industrial Supplies',
+        accountNumber: '9876543210',
+        ifscCode: 'HDFC0005678',
+        bankName: 'HDFC Bank',
+        branch: 'Andheri East'
+      },
+      serviceableCities: ['Mumbai', 'Pune', 'Bangalore', 'Delhi', 'Chennai', 'Hyderabad'],
+      serviceableStates: ['Maharashtra', 'Karnataka', 'Delhi', 'Tamil Nadu', 'Telangana'],
+      performance: {
+        totalOrders: 85,
+        completedOrders: 78,
+        cancelledOrders: 2,
+        rejectedOrders: 5,
+        averageRating: 4.2,
+        onTimeDeliveryRate: 88,
+        acceptanceRate: 92,
+        slaComplianceRate: 85
+      },
+      leadTimeDays: 5,
+      paymentTerms: 'Net 30',
+      status: 'active',
+      isActive: true
+    });
+    console.log('✅ Created vendor 2: Sharma Industrial Supplies');
+
+    await User.create({
+      email: 'vendor2@tradenext.com',
+      password: 'Vendor@123',
+      firstName: 'Vikram',
+      lastName: 'Sharma',
+      role: 'vendor',
+      userType: 'vendor',
+      vendorId: vendor2._id,
+      isActive: true
+    });
+    console.log('✅ Created vendor user: vendor2@tradenext.com / Vendor@123');
+
+    // ── Vendor Mappings (required for comparison) ──
+    const allCategoryIds = createdCategories.map(c => c._id);
+
+    await VendorMapping.create({
+      vendorId: vendor1._id,
+      categories: allCategoryIds.map(id => ({ categoryId: id, priority: 8, isActive: true })),
+      serviceableLocations: {
+        cities: ['Mumbai', 'Pune', 'Bangalore', 'Delhi', 'Chennai'],
+        states: ['Maharashtra', 'Karnataka', 'Delhi', 'Tamil Nadu'],
+        pincodes: [],
+        allIndia: true
+      },
+      capacity: { maxOrdersPerDay: 50, maxOrderValuePerDay: 1000000, currentOrdersToday: 0, currentValueToday: 0 },
+      pricingTier: 'standard',
+      minimumOrderValue: 5000,
+      leadTimeDays: 7,
+      isActive: true
+    });
+    console.log('✅ Created vendor mapping for: TradeNXT Supplies');
+
+    await VendorMapping.create({
+      vendorId: vendor2._id,
+      categories: allCategoryIds.map(id => ({ categoryId: id, priority: 7, isActive: true })),
+      serviceableLocations: {
+        cities: ['Mumbai', 'Pune', 'Bangalore', 'Delhi', 'Chennai', 'Hyderabad'],
+        states: ['Maharashtra', 'Karnataka', 'Delhi', 'Tamil Nadu', 'Telangana'],
+        pincodes: [],
+        allIndia: true
+      },
+      capacity: { maxOrdersPerDay: 60, maxOrderValuePerDay: 1200000, currentOrdersToday: 0, currentValueToday: 0 },
+      pricingTier: 'competitive',
+      minimumOrderValue: 2000,
+      leadTimeDays: 5,
+      isActive: true
+    });
+    console.log('✅ Created vendor mapping for: Sharma Industrial Supplies');
+
+    // ── Rate Cards for both vendors ──
+    const validTo = new Date();
+    validTo.setFullYear(validTo.getFullYear() + 1);
+    let rateCardCount = 0;
+
+    for (const product of createdProducts) {
+      const basePrice1 = product.pricing.basePrice;
+      const basePrice2 = Math.floor(basePrice1 * (0.88 + Math.random() * 0.2));
+
+      await VendorRateCard.create({
+        vendorId: vendor1._id,
+        productId: product._id,
+        basePrice: basePrice1,
+        unit: 'pcs',
+        hsnCode: product.pricing.hsnCode,
+        gstRate: 18,
+        moq: 1,
+        leadTimeDays: 7,
+        validFrom: new Date(),
+        validTo,
+        isActive: true,
+        cityPricing: [
+          { city: 'Mumbai', state: 'Maharashtra', price: Math.floor(basePrice1 * 0.93) },
+          { city: 'Pune', state: 'Maharashtra', price: Math.floor(basePrice1 * 0.96) },
+          { city: 'Delhi', state: 'Delhi', price: Math.floor(basePrice1 * 1.08) },
+          { city: 'Chennai', state: 'Tamil Nadu', price: Math.floor(basePrice1 * 1.03) }
+        ]
+      });
+
+      await VendorRateCard.create({
+        vendorId: vendor2._id,
+        productId: product._id,
+        basePrice: basePrice2,
+        unit: 'pcs',
+        hsnCode: product.pricing.hsnCode,
+        gstRate: 18,
+        moq: 1,
+        leadTimeDays: 5,
+        validFrom: new Date(),
+        validTo,
+        isActive: true,
+        cityPricing: [
+          { city: 'Mumbai', state: 'Maharashtra', price: Math.floor(basePrice2 * 0.95) },
+          { city: 'Delhi', state: 'Delhi', price: Math.floor(basePrice2 * 1.05) }
+        ]
+      });
+      rateCardCount += 2;
+    }
+    console.log(`✅ Created ${rateCardCount} rate cards (both vendors, all products)`);
 
     console.log('\n✅ Database seeding completed successfully!');
     console.log('\n📊 Summary:');
@@ -603,9 +760,13 @@ const seedDatabase = async () => {
     console.log(`   - Products: ${createdProducts.length}`);
     console.log(`   - Companies: ${companies.length}`);
     console.log(`   - Total Customers (including branches): ${customers.length}`);
-    console.log(`   - Users: ${users.length + 1} (all active)`);
+    console.log(`   - Users: ${users.length + 2} (all active)`);
+    console.log(`   - Vendors: 2`);
+    console.log(`   - Vendor Mappings: 2`);
+    console.log(`   - Rate Cards: ${rateCardCount}`);
     console.log('\n🔑 Login Credentials:');
-    console.log('   Vendor Portal: vendor1@tradenext.com / Vendor@123');
+    console.log('   Vendor 1: vendor1@tradenext.com / Vendor@123');
+    console.log('   Vendor 2: vendor2@tradenext.com / Vendor@123');
     console.log('   Central Admin: central1@techcorp.com / password123');
     console.log('   Central Admin: central2@techcorp.com / password123');
     console.log('   Branch Admin: branch1.br[code]@techcorp.com / password123');

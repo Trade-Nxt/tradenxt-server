@@ -17,8 +17,54 @@ const startSLAMonitoring = () => {
       logger.error(`SLA batch check failed: ${error.message}`);
     }
   });
+
+  // Run daily at midnight — expire contracts & send alerts
+  cron.schedule('0 0 * * *', async () => {
+    try {
+      const VendorRateContract = require('../models/VendorRateContract');
+      const { sendNotification } = require('../services/notificationService');
+      const now = new Date();
+
+      // Auto-expire
+      const expired = await VendorRateContract.updateMany(
+        { status: 'active', validTo: { $lt: now } },
+        { $set: { status: 'expired' } }
+      );
+      if (expired.modifiedCount > 0) {
+        logger.info(`Auto-expired ${expired.modifiedCount} vendor rate contracts`);
+      }
+
+      // Expiry alerts (30, 15, 7 days)
+      for (const { days, field } of [
+        { days: 30, field: 'thirtyDay' },
+        { days: 15, field: 'fifteenDay' },
+        { days: 7, field: 'sevenDay' }
+      ]) {
+        const futureDate = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+        const expiring = await VendorRateContract.find({
+          status: 'active',
+          validTo: { $gte: now, $lte: futureDate },
+          [`expiryAlertSent.${field}`]: false
+        }).populate('vendorId', 'companyName');
+
+        for (const contract of expiring) {
+          await sendNotification({
+            type: 'contract_expiring',
+            title: `Contract Expiring in ${days} Days`,
+            message: `Rate contract ${contract.contractNumber} with ${contract.vendorId?.companyName} expires on ${contract.validTo.toLocaleDateString()}`,
+            priority: days <= 7 ? 'high' : 'normal'
+          });
+          contract.expiryAlertSent[field] = true;
+          await contract.save();
+        }
+      }
+    } catch (error) {
+      logger.error(`Contract expiry check failed: ${error.message}`);
+    }
+  });
   
   logger.info('SLA monitoring cron job started (runs every 5 minutes)');
+  logger.info('Contract expiry check cron job started (runs daily at midnight)');
 };
 
 module.exports = { startSLAMonitoring };

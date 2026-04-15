@@ -4,6 +4,79 @@ const Vendor = require('../models/Vendor');
 const { sendNotification } = require('./notificationService');
 
 /**
+ * Create VendorOrder automatically when an order is fully approved
+ * Finds the assigned vendor from order.vendors[] or falls back to routing
+ */
+exports.createFromApprovedOrder = async (order) => {
+  try {
+    // Skip if VendorOrder already exists for this order
+    const existing = await VendorOrder.findOne({ orderId: order._id });
+    if (existing) return existing;
+
+    // Need a vendor assignment on the order
+    if (!order.vendors || order.vendors.length === 0) {
+      return null; // No vendor assigned yet, skip auto-creation
+    }
+
+    const vendorAssignment = order.vendors[0];
+    const vendor = await Vendor.findById(vendorAssignment.vendorId);
+    if (!vendor) return null;
+
+    // Map order items to vendor order items
+    const items = order.items.map(item => ({
+      productId: item.productId,
+      productName: item.name,
+      sku: item.sku,
+      quantity: item.quantity,
+      unit: 'pcs',
+      unitPrice: item.unitPrice,
+      totalPrice: item.totalAmount
+    }));
+
+    const totalAmount = items.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
+
+    const vendorOrder = new VendorOrder({
+      orderId: order._id,
+      vendorId: vendor._id,
+      items,
+      totalAmount,
+      deliveryAddress: {
+        branchName: '',
+        addressLine1: order.shippingAddress?.addressLine1 || '',
+        addressLine2: order.shippingAddress?.addressLine2 || '',
+        city: order.shippingAddress?.city || '',
+        state: order.shippingAddress?.state || '',
+        pincode: order.shippingAddress?.pincode || '',
+        contactPerson: '',
+        contactPhone: ''
+      },
+      vendorStatus: 'pending',
+      assignedAt: new Date()
+    });
+
+    await vendorOrder.save();
+
+    // Update vendor performance
+    vendor.performance.totalOrders += 1;
+    await vendor.save();
+
+    // Notify vendor
+    await sendNotification({
+      userId: vendor.contactPerson?.userId,
+      type: 'vendor_order_assigned',
+      title: 'New Order Assigned',
+      message: `Order ${vendorOrder.vendorOrderNumber} has been assigned to you`,
+      data: { vendorOrderId: vendorOrder._id, vendorOrderNumber: vendorOrder.vendorOrderNumber }
+    });
+
+    return vendorOrder;
+  } catch (error) {
+    console.error('Failed to create vendor order from approved order:', error.message);
+    return null;
+  }
+};
+
+/**
  * Create vendor order from main order
  */
 exports.createVendorOrder = async (order, vendor, items) => {
@@ -235,7 +308,7 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
     }
     
     const validTransitions = {
-      'accepted': ['packing'],
+      'accepted': ['packing', 'dispatched'],
       'packing': ['dispatched'],
       'dispatched': ['delivered'],
     };
@@ -243,9 +316,30 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
     if (!validTransitions[vendorOrder.vendorStatus]?.includes(status)) {
       throw new Error(`Invalid status transition from ${vendorOrder.vendorStatus} to ${status}`);
     }
+
+    // Require delivery proof before marking as delivered
+    if (status === 'delivered') {
+      const hasPOD = vendorOrder.documents.some(d => d.type === 'pod');
+      if (!hasPOD) {
+        throw new Error('Delivery proof is required before marking order as delivered. Please upload a POD first.');
+      }
+    }
     
     vendorOrder.vendorStatus = status;
     vendorOrder.vendorNotes = notes;
+    
+    // Sync status back to main Order
+    const order = await Order.findById(vendorOrder.orderId);
+    if (order) {
+      const statusMap = { packing: 'processing', dispatched: 'shipped', delivered: 'delivered' };
+      const mainStatus = statusMap[status];
+      if (mainStatus && order.status !== mainStatus) {
+        order.status = mainStatus;
+        order._updatedBy = updatedBy;
+        order._statusComment = `Status updated to ${mainStatus} by vendor`;
+        await order.save();
+      }
+    }
     
     // Update delivery date if delivered
     if (status === 'delivered') {
@@ -422,7 +516,15 @@ exports.getVendorOrders = async (vendorId, filters = {}) => {
     }
     
     const vendorOrders = await VendorOrder.find(query)
-      .populate('orderId', 'orderNumber')
+      .populate({
+        path: 'orderId',
+        select: 'orderNumber status customerId branchId placedBy createdAt',
+        populate: [
+          { path: 'customerId', select: 'companyName' },
+          { path: 'placedBy', select: 'firstName lastName' },
+          { path: 'branchId', select: 'branchName' }
+        ]
+      })
       .sort({ assignedAt: -1 })
       .limit(filters.limit || 50);
     

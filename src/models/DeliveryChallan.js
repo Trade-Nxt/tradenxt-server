@@ -49,6 +49,10 @@ const deliveryChallanSchema = new mongoose.Schema({
 
   status: { type: String, enum: ['generated', 'cancelled'], default: 'generated' },
 
+  // QR Code for verification
+  qrCode: { type: String, default: null }, // base64 data URL
+  verificationUrl: { type: String, default: null },
+
   generatedBy: { type: mongoose.Schema.Types.Mixed, ref: 'User' },
 
   branchId:      { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', default: null },

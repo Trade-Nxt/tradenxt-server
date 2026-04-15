@@ -735,6 +735,37 @@ const updateOrderStatus = async (req, res) => {
 
     await order.save();
 
+    // Ensure VendorOrder exists when moving to processing
+    if (status === ORDER_STATUS.PROCESSING) {
+      try {
+        const VendorOrder = require('../models/VendorOrder');
+        const existing = await VendorOrder.findOne({ orderId: order._id });
+        if (!existing) {
+          // If no vendor assigned yet, assign first active vendor
+          if (!order.vendors || order.vendors.length === 0) {
+            const Vendor = require('../models/Vendor');
+            const anyVendor = await Vendor.findOne({ isActive: true, status: { $in: ['active', 'approved'] } });
+            if (anyVendor) {
+              order.vendors = order.vendors || [];
+              order.vendors.push({
+                vendorId: anyVendor._id,
+                vendorName: anyVendor.companyName,
+                assignedItems: order.items.map(item => item._id),
+                status: 'assigned',
+                expectedDelivery: new Date(Date.now() + (anyVendor.leadTimeDays || 7) * 86400000)
+              });
+              order.routingStatus = 'assigned';
+              await order.save();
+            }
+          }
+          const vendorOrderService = require('../services/vendorOrderService');
+          await vendorOrderService.createFromApprovedOrder(order);
+        }
+      } catch (voErr) {
+        console.error('VendorOrder creation on processing failed (non-fatal):', voErr.message);
+      }
+    }
+
     // Auto-generate delivery challan when order is marked as shipped
     if (status === 'shipped') {
       try {

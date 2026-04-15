@@ -2,6 +2,7 @@ const DeliveryChallan = require('../models/DeliveryChallan');
 const Order = require('../models/Order');
 const Customer = require('../models/Customer');
 const { formatPlaceOfSupply } = require('../utils/gstStateCodes');
+const QRCode = require('qrcode');
 
 async function generateChallanForOrder(order, generatedByUserId) {
   // 1. Check if challan already exists
@@ -83,6 +84,25 @@ async function generateChallanForOrder(order, generatedByUserId) {
     deliveryChallanId:     challan._id,
     deliveryChallanNumber: challan.challanNumber
   });
+
+  // 8b. Generate QR code
+  try {
+    const baseUrl = process.env.DASHBOARD_URL || process.env.FRONTEND_URL || 'https://tradenxt-dashboard.azurewebsites.net';
+    const verificationUrl = `${baseUrl}/challans/${challan._id}`;
+    const qrData = JSON.stringify({
+      challanNumber: challan.challanNumber,
+      orderId: order.orderNumber || order._id.toString(),
+      date: challan.challanDate.toISOString().split('T')[0],
+      items: challan.totalItemsCount,
+      verify: verificationUrl
+    });
+    const qrCode = await QRCode.toDataURL(qrData, { width: 200, margin: 1 });
+    challan.qrCode = qrCode;
+    challan.verificationUrl = verificationUrl;
+    await challan.save();
+  } catch (qrErr) {
+    console.error('QR code generation failed (non-fatal):', qrErr.message);
+  }
 
   // 9. Notify central_admin and branch_admin
   try {

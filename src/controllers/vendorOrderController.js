@@ -419,7 +419,7 @@ exports.getVendorOrderStats = async (req, res) => {
     }
     
     const stats = await VendorOrder.aggregate([
-      { $match: { vendorId: mongoose.Types.ObjectId(vendorId) } },
+      { $match: { vendorId: new mongoose.Types.ObjectId(vendorId) } },
       {
         $group: {
           _id: '$vendorStatus',
@@ -430,7 +430,7 @@ exports.getVendorOrderStats = async (req, res) => {
     ]);
     
     const slaStats = await VendorOrder.aggregate([
-      { $match: { vendorId: mongoose.Types.ObjectId(vendorId) } },
+      { $match: { vendorId: new mongoose.Types.ObjectId(vendorId) } },
       {
         $group: {
           _id: '$slaStatus',

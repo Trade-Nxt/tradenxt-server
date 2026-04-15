@@ -115,6 +115,25 @@ const invoiceSchema = new mongoose.Schema({
   paidAt: {
     type: Date,
     default: null
+  },
+
+  // 3-Way Match
+  threeWayMatch: {
+    status: {
+      type: String,
+      enum: ['pending', 'matched', 'mismatched', 'partial'],
+      default: 'pending'
+    },
+    matchedAt: { type: Date, default: null },
+    discrepancies: [{
+      field: String,       // e.g. 'quantity', 'price', 'item_missing'
+      itemName: String,
+      orderValue: mongoose.Schema.Types.Mixed,
+      challanValue: mongoose.Schema.Types.Mixed,
+      invoiceValue: mongoose.Schema.Types.Mixed,
+      severity: { type: String, enum: ['info', 'warning', 'critical'], default: 'warning' }
+    }],
+    matchScore: { type: Number, default: 0, min: 0, max: 100 }
   }
 }, {
   timestamps: true

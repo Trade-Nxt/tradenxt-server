@@ -106,14 +106,17 @@ vendorMappingSchema.methods.canServiceLocation = function(city, state, pincode) 
   // Check if all India service
   if (this.serviceableLocations.allIndia) return true;
   
+  // If no location filters provided, treat as match
+  if (!city && !state && !pincode) return true;
+  
   // Check pincode
   if (pincode && this.serviceableLocations.pincodes.includes(pincode)) return true;
   
-  // Check city
-  if (city && this.serviceableLocations.cities.includes(city)) return true;
+  // Check city (case-insensitive)
+  if (city && this.serviceableLocations.cities.some(c => c.toLowerCase() === city.toLowerCase())) return true;
   
-  // Check state
-  if (state && this.serviceableLocations.states.includes(state)) return true;
+  // Check state (case-insensitive)
+  if (state && this.serviceableLocations.states.some(s => s.toLowerCase() === state.toLowerCase())) return true;
   
   return false;
 };

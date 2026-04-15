@@ -225,6 +225,57 @@ class ApprovalService {
 
       await order.save();
 
+      // Auto-route and create VendorOrder when fully approved
+      if (order.status === ORDER_STATUS.APPROVED) {
+        try {
+          // Run routing engine to find and assign best vendor
+          const { routeOrder } = require('./routingEngine');
+          const routingResult = await routeOrder(order._id);
+          if (routingResult.success) {
+            console.log(`[ApprovalService] Auto-routed order ${order._id} to vendor: ${routingResult.assignments?.[0]?.vendorName}`);
+          } else {
+            console.log(`[ApprovalService] Auto-routing failed for order ${order._id}: ${routingResult.message}`);
+            // Fallback 1: if vendor was already manually assigned, create VendorOrder
+            const freshOrder = await require('../models/Order').findById(order._id);
+            if (freshOrder?.vendors && freshOrder.vendors.length > 0) {
+              const vendorOrderService = require('./vendorOrderService');
+              await vendorOrderService.createFromApprovedOrder(freshOrder);
+            } else {
+              // Fallback 2: assign to any active vendor and create VendorOrder
+              const Vendor = require('../models/Vendor');
+              const anyVendor = await Vendor.findOne({ isActive: true, status: { $in: ['active', 'approved'] } });
+              if (anyVendor) {
+                console.log(`[ApprovalService] Fallback: assigning to vendor ${anyVendor.companyName}`);
+                freshOrder.vendors = freshOrder.vendors || [];
+                freshOrder.vendors.push({
+                  vendorId: anyVendor._id,
+                  vendorName: anyVendor.companyName,
+                  assignedItems: freshOrder.items.map(item => item._id),
+                  status: 'assigned',
+                  expectedDelivery: new Date(Date.now() + (anyVendor.leadTimeDays || 7) * 86400000)
+                });
+                freshOrder.routingStatus = 'assigned';
+                freshOrder.routingLog = freshOrder.routingLog || [];
+                freshOrder.routingLog.push({
+                  timestamp: new Date(),
+                  action: 'fallback_assignment',
+                  vendorId: anyVendor._id,
+                  vendorName: anyVendor.companyName,
+                  reason: 'No eligible vendors from routing, assigned to first active vendor'
+                });
+                await freshOrder.save();
+                const vendorOrderService = require('./vendorOrderService');
+                await vendorOrderService.createFromApprovedOrder(freshOrder);
+              } else {
+                console.log('[ApprovalService] No active vendors found for fallback assignment');
+              }
+            }
+          }
+        } catch (err) {
+          console.error('Auto-routing on approval failed (non-fatal):', err.message);
+        }
+      }
+
       return {
         success: true,
         message: `Order ${action} successfully`,

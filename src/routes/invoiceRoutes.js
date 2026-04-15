@@ -27,4 +27,27 @@ router.get('/customer/:customerId', authenticate, invoiceController.getCustomerI
 // Update invoice status
 router.patch('/:id/status', authenticate, invoiceController.updateInvoiceStatus);
 
+// 3-Way Match: Order vs Challan vs Invoice
+router.post('/:id/three-way-match', authenticate, async (req, res) => {
+  try {
+    const { performThreeWayMatch } = require('../services/threeWayMatchService');
+    const result = await performThreeWayMatch(req.params.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+// Get 3-way match result for an invoice
+router.get('/:id/three-way-match', authenticate, async (req, res) => {
+  try {
+    const Invoice = require('../models/Invoice');
+    const invoice = await Invoice.findById(req.params.id).select('threeWayMatch invoiceNumber');
+    if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });
+    res.json({ success: true, data: { invoiceNumber: invoice.invoiceNumber, ...invoice.threeWayMatch?.toObject() } });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 module.exports = router;
