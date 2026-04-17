@@ -28,7 +28,8 @@ const authenticate = async (req, res, next) => {
 
     const user = await User.findById(decoded.id)
       .populate('customerId')
-      .populate('branchId');
+      .populate('branchId')
+      .populate('vendorId');
     
     if (!user) {
       return res.status(401).json({ error: 'Invalid token or user inactive.' });
@@ -43,6 +44,10 @@ const authenticate = async (req, res, next) => {
     }
 
     req.user = user;
+    // Normalize vendorId to always be an ObjectId (not the populated object)
+    if (user.vendorId && user.vendorId._id) {
+      req.user = { ...user.toObject(), vendorId: user.vendorId._id };
+    }
     req.userType = user.userType;
     req.branchId = user.branchId?._id || null;
     next();
