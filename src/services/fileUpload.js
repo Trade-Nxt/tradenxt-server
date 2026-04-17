@@ -18,13 +18,13 @@ const containerName = process.env.AZURE_STORAGE_CONTAINER_NAME || 'tradenxtstora
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = ['.jpg', '.jpeg', '.png', '.pdf'];
+  const allowedTypes = ['.jpg', '.jpeg', '.png', '.pdf', '.xlsx', '.xls', '.csv', '.doc', '.docx'];
   const fileExt = path.extname(file.originalname).toLowerCase();
   
   if (allowedTypes.includes(fileExt)) {
     cb(null, true);
   } else {
-    cb(new Error('Invalid file type. Only JPG, JPEG, PNG, and PDF files are allowed.'), false);
+    cb(new Error('Invalid file type. Only JPG, JPEG, PNG, PDF, Excel, CSV, and Word files are allowed.'), false);
   }
 };
 
