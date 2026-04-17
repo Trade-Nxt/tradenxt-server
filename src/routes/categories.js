@@ -19,6 +19,9 @@ const {
 const multer = require('multer');
 const excelUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
+// Public endpoints — no auth required (used by vendor self-onboarding)
+router.get('/public', getCategories);
+
 router.use(authenticate);
 
 router.get('/hierarchy', getCategoryHierarchy);
