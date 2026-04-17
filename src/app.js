@@ -38,6 +38,7 @@ const vendorRateCardRoutes = require('./routes/vendorRateCards');
 const vendorRateContractRoutes = require('./routes/vendorRateContracts');
 const vendorComparisonRoutes = require('./routes/vendorComparison');
 const vendorCatalogRequestRoutes = require('./routes/vendorCatalogRequests');
+const vendorRequestRoutes = require('./routes/vendorRequests');
 
 const app = express();
 
@@ -110,6 +111,7 @@ app.use('/api/v1/reports', reportRoutes);
 app.use('/api/v1/branches', branchRoutes);
 app.use('/api/v1/branches/:branchId/saved-addresses', savedAddressRoutes);
 app.use('/api/v1/customers/:branchId/saved-addresses', savedAddressRoutes); // central_admin uses customerId as branchId key
+app.use('/api/v1/vendor-requests', vendorRequestRoutes);
 app.use('/api/v1', orderApprovalRoutes);
 app.use('/api/v1', budgetRoutes);
 app.use('/api/v1/invoices', invoiceRoutes);
