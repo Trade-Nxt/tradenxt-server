@@ -86,26 +86,30 @@ exports.createVendor = async (req, res) => {
           });
           await user.save();
           console.log(`[Vendor Portal] User created successfully for ${contactDetails.email}, userId: ${user._id}`);
-
-          // Send credentials email
-          const portalUrl = process.env.VENDOR_PORTAL_URL || 'https://vendor.tradenxt.com';
-          const passwordDisplay = settings.password ? '(the password set by your admin)' : vendorPassword;
-          await sendEmail(
-            contactDetails.email,
-            'Welcome to TradeNXT Vendor Portal - Your Login Credentials',
-            `<h2>Welcome to TradeNXT Vendor Portal!</h2>
-            <p>Dear ${contactDetails.primaryContact},</p>
-            <p>Your vendor account for <strong>${companyName}</strong> has been created.</p>
-            <h3>Login Credentials:</h3>
-            <p><strong>Portal URL:</strong> <a href="${portalUrl}">${portalUrl}</a></p>
-            <p><strong>Email:</strong> ${contactDetails.email}</p>
-            <p><strong>Password:</strong> ${passwordDisplay}</p>
-            <p><strong>Vendor Code:</strong> ${vendor.vendorCode}</p>
-            <br/>
-            <p>Please log in and change your password at your earliest convenience.</p>
-            <p>Best regards,<br/>TradeNXT Team</p>`
-          );
           credentialsSent = true;
+
+          // Send credentials email — non-blocking, failure won't affect user creation
+          try {
+            const portalUrl = process.env.VENDOR_PORTAL_URL || 'https://vendor.tradenxt.com';
+            const passwordDisplay = settings.password ? '(the password set by your admin)' : vendorPassword;
+            await sendEmail(
+              contactDetails.email,
+              'Welcome to TradeNXT Vendor Portal - Your Login Credentials',
+              `<h2>Welcome to TradeNXT Vendor Portal!</h2>
+              <p>Dear ${contactDetails.primaryContact},</p>
+              <p>Your vendor account for <strong>${companyName}</strong> has been created.</p>
+              <h3>Login Credentials:</h3>
+              <p><strong>Portal URL:</strong> <a href="${portalUrl}">${portalUrl}</a></p>
+              <p><strong>Email:</strong> ${contactDetails.email}</p>
+              <p><strong>Password:</strong> ${passwordDisplay}</p>
+              <p><strong>Vendor Code:</strong> ${vendor.vendorCode}</p>
+              <br/>
+              <p>Please log in and change your password at your earliest convenience.</p>
+              <p>Best regards,<br/>TradeNXT Team</p>`
+            );
+          } catch (emailError) {
+            console.error('Email sending failed (non-critical):', emailError.message);
+          }
         }
       } catch (userError) {
         console.error('Failed to create vendor user or send email:', userError.message);
