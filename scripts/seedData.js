@@ -7,6 +7,7 @@ const User = require('../src/models/User');
 const Vendor = require('../src/models/Vendor');
 const VendorMapping = require('../src/models/VendorMapping');
 const VendorRateCard = require('../src/models/VendorRateCard');
+const VendorRateContract = require('../src/models/VendorRateContract');
 const CustomerProductCatalog = require('../src/models/CustomerProductCatalog');
 
 // Connect to MongoDB
@@ -543,6 +544,17 @@ const seedDatabase = async () => {
     const createdProducts = await seedProducts(createdCategories);
     const { customers, users } = await seedCompanies(createdProducts);
     
+    // Create super admin
+    await User.create({
+      email: 'admin@tradenxt.com',
+      password: 'Admin@123',
+      firstName: 'Super',
+      lastName: 'Admin',
+      role: 'super_admin',
+      isActive: true
+    });
+    console.log('✅ Created super admin: admin@tradenxt.com / Admin@123');
+
     // Ensure all users are active (fix for any inactive users)
     console.log('\n�  Ensuring all users are active...');
     const activationResult = await User.updateMany(
@@ -754,6 +766,91 @@ const seedDatabase = async () => {
     }
     console.log(`✅ Created ${rateCardCount} rate cards (both vendors, all products)`);
 
+    // ── Vendor Rate Contracts (2 per vendor) ──
+    const now = new Date();
+    const sixMonthsLater = new Date(now.getTime() + 180 * 24 * 60 * 60 * 1000);
+    const oneYearLater = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+    const contractProducts = createdProducts.slice(0, 4);
+
+    const vendorContractConfigs = [
+      {
+        vendor: vendor1,
+        cities: ['Mumbai', 'Pune'],
+        state: 'Maharashtra',
+        leadTime: 7,
+        paymentTerms: 'Net 30'
+      },
+      {
+        vendor: vendor2,
+        cities: ['Mumbai', 'Delhi'],
+        state: 'Maharashtra',
+        leadTime: 5,
+        paymentTerms: 'Net 30'
+      }
+    ];
+
+    for (const cfg of vendorContractConfigs) {
+      const p1 = contractProducts[0], p2 = contractProducts[1];
+
+      // Standard contract
+      const std = await VendorRateContract.create({
+        vendorId: cfg.vendor._id,
+        title: `${cfg.vendor.companyName} - Standard Rate Contract`,
+        description: `Standard pricing contract for ${cfg.vendor.companyName}`,
+        items: [p1, p2].map((p, i) => ({
+          productId: p._id,
+          lockedPrice: Math.floor(p.pricing.basePrice * (0.85 + i * 0.05)),
+          unit: p.inventory.unit,
+          hsnCode: p.pricing.hsnCode,
+          gstRate: p.pricing.gstRate,
+          moq: p.inventory.minOrderQty,
+          cityPricing: cfg.cities.map((city, ci) => ({
+            city,
+            state: cfg.state,
+            price: Math.floor(p.pricing.basePrice * (0.83 + ci * 0.03))
+          }))
+        })),
+        validFrom: now,
+        validTo: oneYearLater,
+        paymentTerms: cfg.paymentTerms,
+        deliveryTerms: `Delivery within ${cfg.leadTime} business days`,
+        defaultLeadTimeDays: cfg.leadTime,
+        status: 'active',
+        approvedAt: now
+      });
+      console.log(`✅ Created rate contract: ${std.contractNumber} - ${std.title}`);
+
+      // Bulk contract
+      const p3 = contractProducts[2], p4 = contractProducts[3];
+      const bulk = await VendorRateContract.create({
+        vendorId: cfg.vendor._id,
+        title: `${cfg.vendor.companyName} - Bulk Rate Contract`,
+        description: `Bulk/volume pricing contract for ${cfg.vendor.companyName}`,
+        items: [p3, p4].map((p, i) => ({
+          productId: p._id,
+          lockedPrice: Math.floor(p.pricing.basePrice * (0.75 + i * 0.05)),
+          unit: p.inventory.unit,
+          hsnCode: p.pricing.hsnCode,
+          gstRate: p.pricing.gstRate,
+          moq: p.inventory.minOrderQty * 10,
+          cityPricing: cfg.cities.map((city, ci) => ({
+            city,
+            state: cfg.state,
+            price: Math.floor(p.pricing.basePrice * (0.73 + ci * 0.03))
+          }))
+        })),
+        validFrom: now,
+        validTo: sixMonthsLater,
+        paymentTerms: 'Net 45',
+        deliveryTerms: `Bulk delivery within ${cfg.leadTime + 2} business days`,
+        defaultLeadTimeDays: cfg.leadTime + 2,
+        status: 'active',
+        approvedAt: now
+      });
+      console.log(`✅ Created rate contract: ${bulk.contractNumber} - ${bulk.title}`);
+    }
+    console.log('✅ Created 4 vendor rate contracts (2 per vendor)');
+
     console.log('\n✅ Database seeding completed successfully!');
     console.log('\n📊 Summary:');
     console.log(`   - Categories: ${createdCategories.length}`);
@@ -764,7 +861,9 @@ const seedDatabase = async () => {
     console.log(`   - Vendors: 2`);
     console.log(`   - Vendor Mappings: 2`);
     console.log(`   - Rate Cards: ${rateCardCount}`);
+    console.log(`   - Rate Contracts: 4 (2 per vendor)`);
     console.log('\n🔑 Login Credentials:');
+    console.log('   Super Admin: admin@tradenxt.com / Admin@123');
     console.log('   Vendor 1: vendor1@tradenext.com / Vendor@123');
     console.log('   Vendor 2: vendor2@tradenext.com / Vendor@123');
     console.log('   Central Admin: central1@techcorp.com / password123');

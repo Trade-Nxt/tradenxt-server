@@ -4,6 +4,8 @@ const Vendor = require('../src/models/Vendor');
 const User = require('../src/models/User');
 const VendorMapping = require('../src/models/VendorMapping');
 const Category = require('../src/models/Category');
+const Product = require('../src/models/Product');
+const VendorRateContract = require('../src/models/VendorRateContract');
 
 const connectDB = async () => {
   try {
@@ -263,6 +265,79 @@ const seedVendors = async () => {
       await mapping.save();
       const vendor = createdVendors.find(v => v._id.equals(mappingData.vendorId));
       console.log(`✅ Created vendor mapping for: ${vendor.companyName}`);
+    }
+
+    // Seed Vendor Rate Contracts (2 per vendor)
+    const products = await Product.find({ isActive: true }).limit(6);
+    if (products.length >= 2) {
+      const now = new Date();
+      const sixMonthsLater = new Date(now.getTime() + 180 * 24 * 60 * 60 * 1000);
+      const oneYearLater = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+
+      const contractsData = createdVendors.flatMap((vendor, vi) => {
+        const cities = vendorsData[vi].serviceableCities;
+        const p1 = products[vi % products.length];
+        const p2 = products[(vi + 1) % products.length];
+        return [
+          {
+            vendorId: vendor._id,
+            title: `${vendor.companyName} - Standard Rate Contract`,
+            description: `Standard pricing contract for ${vendor.companyName}`,
+            items: [p1, p2].map((p, i) => ({
+              productId: p._id,
+              lockedPrice: p.pricing.basePrice * (0.85 + i * 0.05),
+              unit: p.inventory.unit,
+              hsnCode: p.pricing.hsnCode,
+              gstRate: p.pricing.gstRate,
+              moq: p.inventory.minOrderQty,
+              cityPricing: cities.slice(0, 2).map((city, ci) => ({
+                city,
+                state: vendorsData[vi].address.state,
+                price: p.pricing.basePrice * (0.83 + ci * 0.03)
+              }))
+            })),
+            validFrom: now,
+            validTo: oneYearLater,
+            paymentTerms: vendorsData[vi].paymentTerms,
+            deliveryTerms: `Delivery within ${vendorsData[vi].leadTimeDays} business days`,
+            defaultLeadTimeDays: vendorsData[vi].leadTimeDays,
+            status: 'active'
+          },
+          {
+            vendorId: vendor._id,
+            title: `${vendor.companyName} - Bulk Rate Contract`,
+            description: `Bulk/volume pricing contract for ${vendor.companyName}`,
+            items: [p1, p2].map((p, i) => ({
+              productId: p._id,
+              lockedPrice: p.pricing.basePrice * (0.75 + i * 0.05),
+              unit: p.inventory.unit,
+              hsnCode: p.pricing.hsnCode,
+              gstRate: p.pricing.gstRate,
+              moq: p.inventory.minOrderQty * 10,
+              cityPricing: cities.slice(0, 2).map((city, ci) => ({
+                city,
+                state: vendorsData[vi].address.state,
+                price: p.pricing.basePrice * (0.73 + ci * 0.03)
+              }))
+            })),
+            validFrom: now,
+            validTo: sixMonthsLater,
+            paymentTerms: 'Net 45',
+            deliveryTerms: `Bulk delivery within ${vendorsData[vi].leadTimeDays + 2} business days`,
+            defaultLeadTimeDays: vendorsData[vi].leadTimeDays + 2,
+            status: 'active'
+          }
+        ];
+      });
+
+      for (const cData of contractsData) {
+        const contract = new VendorRateContract(cData);
+        await contract.save();
+        const vendor = createdVendors.find(v => v._id.equals(cData.vendorId));
+        console.log(`✅ Created rate contract: ${contract.contractNumber} - ${cData.title}`);
+      }
+    } else {
+      console.log('⚠️  Not enough products found to seed rate contracts. Run product seeding first.');
     }
 
     console.log('\n✅ Vendor seeding completed successfully!\n');
