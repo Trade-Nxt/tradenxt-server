@@ -14,18 +14,17 @@ const vendorSchema = new mongoose.Schema({
   // Business Details
   gstin: {
     type: String,
-    required: true,
     unique: true,
+    sparse: true,
     trim: true,
-    uppercase: true,
-    match: [/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/, 'Invalid GSTIN format']
+    uppercase: true
   },
   pan: {
     type: String,
-    required: true,
+    unique: true,
+    sparse: true,
     trim: true,
-    uppercase: true,
-    match: [/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN format']
+    uppercase: true
   },
   gstStateCode: {
     type: String,
@@ -34,37 +33,36 @@ const vendorSchema = new mongoose.Schema({
   
   // Contact Details
   contactPerson: {
-    name: {
-      type: String,
-      required: true,
-      trim: true
-    },
-    email: {
-      type: String,
-      required: true,
-      lowercase: true,
-      trim: true,
-      match: [/^\S+@\S+\.\S+$/, 'Invalid email format']
-    },
-    phone: {
-      type: String,
-      required: true,
-      trim: true
-    },
-    designation: {
-      type: String,
-      trim: true
-    }
+    name:        { type: String, trim: true, default: '' },
+    email:       { type: String, lowercase: true, trim: true, default: '' },
+    phone:       { type: String, trim: true, default: '' },
+    designation: { type: String, trim: true }
+  },
+
+  secondaryContact: {
+    name:        { type: String, trim: true, default: '' },
+    email:       { type: String, lowercase: true, trim: true, default: '' },
+    phone:       { type: String, trim: true, default: '' },
+    designation: { type: String, trim: true, default: '' }
   },
   
   // Address
   address: {
     addressLine1: { type: String, trim: true },
-    addressLine2: { type: String, trim: true },
-    city: { type: String, trim: true },
-    state: { type: String, trim: true },
-    pincode: { type: String, trim: true },
-    country: { type: String, default: 'India' }
+    city:         { type: String, trim: true },
+    state:        { type: String, trim: true },
+    pincode:      { type: String, trim: true },
+    landmark:     { type: String, trim: true, default: '' },
+    country:      { type: String, default: 'India' }
+  },
+
+  warehouseAddress: {
+    addressLine1: { type: String, trim: true, default: '' },
+    city:         { type: String, trim: true, default: '' },
+    state:        { type: String, trim: true, default: '' },
+    pincode:      { type: String, trim: true, default: '' },
+    landmark:     { type: String, trim: true, default: '' },
+    country:      { type: String, trim: true, default: 'India' }
   },
   
   // Bank Details
@@ -73,7 +71,8 @@ const vendorSchema = new mongoose.Schema({
     accountNumber: { type: String, trim: true },
     ifscCode: { type: String, trim: true, uppercase: true },
     bankName: { type: String, trim: true },
-    branch: { type: String, trim: true }
+    branch: { type: String, trim: true },
+    accountType: { type: String, enum: ['savings', 'current'], default: 'current' }
   },
   
   // Service Details
@@ -108,8 +107,23 @@ const vendorSchema = new mongoose.Schema({
   // Payment Terms
   paymentTerms: {
     type: String,
-    enum: ['Net 15', 'Net 30', 'Net 45', 'Net 60'],
+    enum: ['Net 15', 'Net 30', 'Net 45', 'Net 60', 'advance', 'net_15', 'net_30', 'net_45', 'net_60'],
     default: 'Net 30'
+  },
+
+  creditDays: {
+    type: Number,
+    default: 30
+  },
+
+  preferredDeliveryDays: {
+    type: [String],
+    default: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+  },
+
+  portalAccess: {
+    type: Boolean,
+    default: false
   },
   
   // Documents

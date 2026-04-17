@@ -9,12 +9,14 @@ const { sendEmail } = require('../services/emailService');
 const { ORDER_STATUS, APPROVAL_STATUS } = require('../config/constants');
 
 // Auto-save custom shipping address to SavedAddress collection (best-effort, non-fatal)
-const autoSaveShippingAddress = async (branchId, override, userId) => {
-  if (!branchId || !override?.addressLine1) return;
+const autoSaveShippingAddress = async (branchId, override, userId, customerId) => {
+  // Use branchId for branch_admin, customerId for central_admin
+  const scopeId = branchId || customerId;
+  if (!scopeId || !override?.addressLine1) return;
   try {
     const escaped = override.addressLine1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const existing = await SavedAddress.findOne({
-      branchId,
+      branchId: scopeId,
       addressLine1: { $regex: new RegExp(`^${escaped}$`, 'i') },
       pincode: override.pincode,
       isActive: true
@@ -25,7 +27,7 @@ const autoSaveShippingAddress = async (branchId, override, userId) => {
       await existing.save();
     } else {
       await SavedAddress.create({
-        branchId,
+        branchId:     scopeId,
         addressLine1: override.addressLine1,
         addressLine2: override.addressLine2 || '',
         city:         override.city,
@@ -213,7 +215,7 @@ const createOrder = async (req, res) => {
 
       // Auto-save custom address if override was provided
       if (req.body.shippingAddressOverride) {
-        await autoSaveShippingAddress(order.branchId, req.body.shippingAddressOverride, req.user._id);
+        await autoSaveShippingAddress(order.branchId, req.body.shippingAddressOverride, req.user._id, customerId);
       }
 
       // Upload reference image if provided
@@ -403,7 +405,7 @@ const createOrder = async (req, res) => {
 
     // Auto-save custom address if override was provided
     if (req.body.shippingAddressOverride) {
-      await autoSaveShippingAddress(order.branchId, req.body.shippingAddressOverride, req.user._id);
+      await autoSaveShippingAddress(order.branchId, req.body.shippingAddressOverride, req.user._id, customerId);
     }
 
     // Update budget usage only if locationId is provided

@@ -7,8 +7,6 @@ const rateLimit = require('express-rate-limit');
 
 const connectDB = require('./config/database');
 const { errorHandler, notFound, logger } = require('./middleware/errorHandler');
-const { seedDefaultAdmin } = require('./utils/seedData');
-const { autoSeedDatabase } = require('./utils/autoSeed');
 const { startSLAMonitoring } = require('./jobs/slaMonitor');
 
 // Route imports
@@ -43,19 +41,15 @@ const vendorCatalogRequestRoutes = require('./routes/vendorCatalogRequests');
 
 const app = express();
 
-// Connect to database and seed default data
+// Connect to database
 connectDB().then(async () => {
-  // Seed default admin user after database connection
-  seedDefaultAdmin();
+  // Seeding is DISABLED — run scripts manually:
+  //   npm run seed              → seed base data
+  //   npm run seed:vendors      → seed vendors
+  //   npm run seed:vendor-orders → seed vendor orders
   
   // Start SLA monitoring cron job
   startSLAMonitoring();
-  
-  // Auto-seed database if empty (run in background, don't block server)
-  // DISABLED: Will enable later
-  // autoSeedDatabase().catch(err => {
-  //   console.error('Auto-seed error:', err.message);
-  // });
 });
 
 // Security middleware
@@ -115,6 +109,7 @@ app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/reports', reportRoutes);
 app.use('/api/v1/branches', branchRoutes);
 app.use('/api/v1/branches/:branchId/saved-addresses', savedAddressRoutes);
+app.use('/api/v1/customers/:branchId/saved-addresses', savedAddressRoutes); // central_admin uses customerId as branchId key
 app.use('/api/v1', orderApprovalRoutes);
 app.use('/api/v1', budgetRoutes);
 app.use('/api/v1/invoices', invoiceRoutes);

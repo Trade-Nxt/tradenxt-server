@@ -78,9 +78,11 @@ const customerSchema = new mongoose.Schema({
     },
     email: {
       type: String,
-      required: true,
+      required: false,
       unique: true,
-      lowercase: true
+      sparse: true,
+      lowercase: true,
+      trim: true
     },
     phone: {
       type: String,

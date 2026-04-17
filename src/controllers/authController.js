@@ -32,11 +32,13 @@ const login = async (req, res) => {
 
     let user;
     try {
-      user = await User.findOne({ email }).populate('customerId').populate('vendorId');
+      user = await User.findOne({ email: email.toLowerCase().trim() }).populate('customerId').populate('vendorId');
     } catch (dbError) {
       console.error('Database error during login:', dbError);
       return res.status(500).json({ error: 'Database connection error. Please try again.' });
     }
+
+    console.log(`[Login] email=${email}, userFound=${!!user}, role=${user?.role}, isActive=${user?.isActive}, vendorId=${user?.vendorId}`);
     
     if (!user || !user.isActive) {
       return res.status(401).json({ error: 'Invalid credentials' });
@@ -47,6 +49,7 @@ const login = async (req, res) => {
     }
 
     const isMatch = await user.comparePassword(password);
+    console.log(`[Login] passwordMatch=${isMatch} for email=${email}`);
     
     if (!isMatch) {
       user.loginAttempts += 1;

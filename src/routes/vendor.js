@@ -5,8 +5,9 @@ const { USER_ROLES } = require('../config/constants');
 const VendorOrder = require('../models/VendorOrder');
 const Vendor = require('../models/Vendor');
 const vendorOrderService = require('../services/vendorOrderService');
-const { upload } = require('../services/fileUpload');
-const { uploadToAzure } = require('../services/fileUpload');
+const vendorOrderController = require('../controllers/vendorOrderController');
+const shipmentController = require('../controllers/shipmentController');
+const { upload, uploadToAzure } = require('../services/fileUpload');
 
 const router = express.Router();
 
@@ -14,229 +15,161 @@ const router = express.Router();
 router.use(authenticate);
 router.use(authorize([USER_ROLES.VENDOR]));
 
+// ── PURCHASE ORDERS ──────────────────────────────────────────────────
+
 /**
- * GET /api/v1/vendor/orders - Get my orders
+ * GET /api/v1/vendor/purchase-orders
+ * List all POs for this vendor (accepted/packing/dispatched/delivered orders)
+ */
+router.get('/purchase-orders', async (req, res) => {
+  try {
+    const vendorId = req.user.vendorId;
+    if (!vendorId) return res.status(400).json({ success: false, error: 'Vendor ID not found in user profile' });
+
+    const PO_STATUSES = ['accepted', 'packing', 'dispatched', 'delivered'];
+    const query = { vendorId, vendorStatus: { $in: PO_STATUSES } };
+    if (req.query.status && PO_STATUSES.includes(req.query.status)) {
+      query.vendorStatus = req.query.status;
+    }
+
+    const vendorOrders = await VendorOrder.find(query)
+      .populate('orderId', 'orderNumber')
+      .sort({ acceptedAt: -1 })
+      .lean();
+
+    const data = vendorOrders.map(vo => ({
+      _id:               vo._id,
+      poNumber:          vo.vendorOrderNumber.replace(/^VO/, 'PO-'),
+      vendorOrderNumber: vo.vendorOrderNumber,
+      orderNumber:       vo.orderId?.orderNumber || '—',
+      vendorStatus:      vo.vendorStatus,
+      totalAmount:       vo.totalAmount,
+      itemCount:         vo.items?.length || 0,
+      acceptedAt:        vo.acceptedAt,
+      expectedDeliveryDate: vo.expectedDeliveryDate,
+      deliveryAddress:   vo.deliveryAddress,
+    }));
+
+    res.json({ success: true, data, count: data.length });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/v1/vendor/orders/:id/purchase-order
+ */
+router.get('/orders/:id/purchase-order', require('../controllers/vendorPurchaseOrderController').getPurchaseOrder);
+
+// ── ORDERS ────────────────────────────────────────────────────────────
+
+/**
+ * GET /api/v1/vendor/orders
  */
 router.get('/orders', async (req, res) => {
   try {
     const vendorId = req.user.vendorId;
-    
-    if (!vendorId) {
-      return res.status(400).json({
-        success: false,
-        error: 'Vendor ID not found in user profile'
-      });
-    }
-    
+    if (!vendorId) return res.status(400).json({ success: false, error: 'Vendor ID not found in user profile' });
+
     const filters = {
-      status: req.query.status,
+      status:    req.query.status,
       slaStatus: req.query.slaStatus,
-      search: req.query.search,
-      limit: parseInt(req.query.limit) || 50
+      search:    req.query.search,
+      limit:     parseInt(req.query.limit) || 50
     };
-    
+
     const vendorOrders = await vendorOrderService.getVendorOrders(vendorId, filters);
-    
-    res.json({
-      success: true,
-      data: vendorOrders,
-      count: vendorOrders.length
-    });
+    res.json({ success: true, data: vendorOrders, count: vendorOrders.length });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
 /**
- * GET /api/v1/vendor/orders/:id - Get order details
+ * GET /api/v1/vendor/orders/:id
  */
 router.get('/orders/:id', async (req, res) => {
   try {
     const vendorId = req.user.vendorId;
-    
-    const vendorOrder = await VendorOrder.findOne({
-      _id: req.params.id,
-      vendorId: vendorId
-    })
+    const vendorOrder = await VendorOrder.findOne({ _id: req.params.id, vendorId })
       .populate('orderId', 'orderNumber customerId branchId')
       .populate('items.productId', 'name description')
       .populate('items.categoryId', 'name');
-    
-    if (!vendorOrder) {
-      return res.status(404).json({
-        success: false,
-        error: 'Vendor order not found'
-      });
-    }
-    
-    res.json({
-      success: true,
-      data: vendorOrder
-    });
+
+    if (!vendorOrder) return res.status(404).json({ success: false, error: 'Vendor order not found' });
+    res.json({ success: true, data: vendorOrder });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
 /**
- * POST /api/v1/vendor/orders/:id/acknowledge - Acknowledge order
+ * POST /api/v1/vendor/orders/:id/acknowledge
  */
 router.post('/orders/:id/acknowledge', async (req, res) => {
   try {
-    const vendorId = req.user.vendorId;
-    const vendorOrder = await vendorOrderService.acknowledgeOrder(req.params.id, vendorId);
-    
-    res.json({
-      success: true,
-      message: 'Order acknowledged successfully',
-      data: vendorOrder
-    });
+    const vendorOrder = await vendorOrderService.acknowledgeOrder(req.params.id, req.user.vendorId);
+    res.json({ success: true, message: 'Order acknowledged successfully', data: vendorOrder });
   } catch (error) {
-    res.status(400).json({
-      success: false,
-      error: error.message
-    });
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 
 /**
- * POST /api/v1/vendor/orders/:id/accept - Accept order
+ * POST /api/v1/vendor/orders/:id/accept
  */
 router.post('/orders/:id/accept', async (req, res) => {
   try {
-    const vendorId = req.user.vendorId;
     const { expectedDeliveryDate, notes } = req.body;
-    
-    if (!expectedDeliveryDate) {
-      return res.status(400).json({
-        success: false,
-        error: 'Expected delivery date is required'
-      });
-    }
-    
-    const vendorOrder = await vendorOrderService.acceptOrder(
-      req.params.id,
-      vendorId,
-      expectedDeliveryDate,
-      notes
-    );
-    
-    res.json({
-      success: true,
-      message: 'Order accepted successfully',
-      data: vendorOrder
-    });
+    if (!expectedDeliveryDate) return res.status(400).json({ success: false, error: 'Expected delivery date is required' });
+
+    const vendorOrder = await vendorOrderService.acceptOrder(req.params.id, req.user.vendorId, expectedDeliveryDate, notes);
+    res.json({ success: true, message: 'Order accepted successfully', data: vendorOrder });
   } catch (error) {
-    res.status(400).json({
-      success: false,
-      error: error.message
-    });
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 
 /**
- * POST /api/v1/vendor/orders/:id/reject - Reject order
+ * POST /api/v1/vendor/orders/:id/reject
  */
 router.post('/orders/:id/reject', async (req, res) => {
   try {
-    const vendorId = req.user.vendorId;
     const { reason, details } = req.body;
-    
-    if (!reason) {
-      return res.status(400).json({
-        success: false,
-        error: 'Rejection reason is required'
-      });
-    }
-    
-    const vendorOrder = await vendorOrderService.rejectOrder(
-      req.params.id,
-      vendorId,
-      reason,
-      details
-    );
-    
-    res.json({
-      success: true,
-      message: 'Order rejected successfully',
-      data: vendorOrder
-    });
+    if (!reason) return res.status(400).json({ success: false, error: 'Rejection reason is required' });
+
+    const vendorOrder = await vendorOrderService.rejectOrder(req.params.id, req.user.vendorId, reason, details);
+    res.json({ success: true, message: 'Order rejected successfully', data: vendorOrder });
   } catch (error) {
-    res.status(400).json({
-      success: false,
-      error: error.message
-    });
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 
 /**
- * PUT /api/v1/vendor/orders/:id/status - Update order status
+ * PUT /api/v1/vendor/orders/:id/status
  */
 router.put('/orders/:id/status', async (req, res) => {
   try {
-    const vendorId = req.user.vendorId;
     const { status, notes } = req.body;
-    
-    if (!status) {
-      return res.status(400).json({
-        success: false,
-        error: 'Status is required'
-      });
-    }
-    
-    const vendorOrder = await vendorOrderService.updateStatus(
-      req.params.id,
-      vendorId,
-      status,
-      notes,
-      req.user._id
-    );
-    
-    res.json({
-      success: true,
-      message: 'Order status updated successfully',
-      data: vendorOrder
-    });
+    if (!status) return res.status(400).json({ success: false, error: 'Status is required' });
+
+    const vendorOrder = await vendorOrderService.updateStatus(req.params.id, req.user.vendorId, status, notes, req.user._id);
+    res.json({ success: true, message: 'Order status updated successfully', data: vendorOrder });
   } catch (error) {
-    res.status(400).json({
-      success: false,
-      error: error.message
-    });
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 
 /**
- * POST /api/v1/vendor/orders/:id/documents - Upload documents
+ * POST /api/v1/vendor/orders/:id/documents
  */
 router.post('/orders/:id/documents', upload.single('document'), async (req, res) => {
   try {
-    const vendorId = req.user.vendorId;
-    
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        error: 'No file uploaded'
-      });
-    }
-    
+    if (!req.file) return res.status(400).json({ success: false, error: 'No file uploaded' });
     const { type } = req.body;
-    
-    if (!type) {
-      return res.status(400).json({
-        success: false,
-        error: 'Document type is required'
-      });
-    }
-    
-    // Upload to Azure Blob Storage
+    if (!type) return res.status(400).json({ success: false, error: 'Document type is required' });
+
     const fileUrl = await uploadToAzure(req.file, 'vendor-order-documents');
-    
     const documentData = {
       type,
       fileName: req.file.originalname,
@@ -244,201 +177,246 @@ router.post('/orders/:id/documents', upload.single('document'), async (req, res)
       uploadedBy: req.user._id,
       uploadedAt: new Date()
     };
-    
-    const vendorOrder = await vendorOrderService.uploadDocument(
-      req.params.id,
-      vendorId,
-      documentData
-    );
-    
-    res.json({
-      success: true,
-      message: 'Document uploaded successfully',
-      data: vendorOrder
-    });
+
+    const vendorOrder = await vendorOrderService.uploadDocument(req.params.id, req.user.vendorId, documentData);
+    res.json({ success: true, message: 'Document uploaded successfully', data: vendorOrder });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
+// ── PROFILE ───────────────────────────────────────────────────────────
+
 /**
- * GET /api/v1/vendor/profile - Get my profile
+ * GET /api/v1/vendor/profile
  */
 router.get('/profile', async (req, res) => {
   try {
     const vendorId = req.user.vendorId;
-    
-    if (!vendorId) {
-      return res.status(400).json({
-        success: false,
-        error: 'Vendor ID not found in user profile'
-      });
-    }
-    
-    const vendor = await Vendor.findById(vendorId)
-      .populate('categories', 'name description');
-    
-    if (!vendor) {
-      return res.status(404).json({
-        success: false,
-        error: 'Vendor not found'
-      });
-    }
-    
-    res.json({
-      success: true,
-      data: vendor
-    });
+    if (!vendorId) return res.status(400).json({ success: false, error: 'Vendor ID not found in user profile' });
+
+    const vendor = await Vendor.findById(vendorId).populate('categories', 'name description');
+    if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found' });
+
+    res.json({ success: true, data: vendor });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
 /**
- * GET /api/v1/vendor/performance - Get my performance metrics
+ * PATCH /api/v1/vendor/profile
  */
-router.get('/performance', async (req, res) => {
+router.patch('/profile', async (req, res) => {
   try {
     const vendorId = req.user.vendorId;
-    
-    if (!vendorId) {
-      return res.status(400).json({
-        success: false,
-        error: 'Vendor ID not found in user profile'
-      });
-    }
-    
-    const vendor = await Vendor.findById(vendorId).select('performance');
-    
-    if (!vendor) {
-      return res.status(404).json({
-        success: false,
-        error: 'Vendor not found'
-      });
-    }
-    
-    // Get additional metrics from vendor orders
-    const orderStats = await VendorOrder.aggregate([
-      { $match: { vendorId: mongoose.Types.ObjectId(vendorId) } },
-      {
-        $group: {
-          _id: null,
-          totalOrders: { $sum: 1 },
-          avgAcknowledgmentTime: { $avg: '$performanceMetrics.acknowledgmentTime' },
-          avgAcceptanceTime: { $avg: '$performanceMetrics.acceptanceTime' },
-          avgFulfillmentTime: { $avg: '$performanceMetrics.fulfillmentTime' },
-          onTimeDeliveries: {
-            $sum: { $cond: ['$performanceMetrics.onTimeDelivery', 1, 0] }
-          }
-        }
-      }
-    ]);
-    
-    res.json({
-      success: true,
-      data: {
-        performance: vendor.performance,
-        detailedMetrics: orderStats[0] || {}
-      }
-    });
+    if (!vendorId) return res.status(400).json({ success: false, error: 'Vendor ID not found in user profile' });
+
+    const allowed = ['contactPerson', 'secondaryContact', 'warehouseAddress'];
+    const updates = {};
+    allowed.forEach(key => { if (req.body[key] !== undefined) updates[key] = req.body[key]; });
+
+    const vendor = await Vendor.findByIdAndUpdate(vendorId, { $set: updates }, { new: true, runValidators: true })
+      .populate('categories', 'name description');
+
+    if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found' });
+    res.json({ success: true, data: vendor });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    res.status(400).json({ success: false, error: error.message });
   }
 });
 
+// ── DASHBOARD STATS ───────────────────────────────────────────────────
+
 /**
- * GET /api/v1/vendor/dashboard-stats - Get dashboard statistics
+ * GET /api/v1/vendor/dashboard-stats
  */
 router.get('/dashboard-stats', async (req, res) => {
   try {
     const vendorId = req.user.vendorId;
-    
-    if (!vendorId) {
-      return res.status(400).json({
-        success: false,
-        error: 'Vendor ID not found in user profile'
-      });
-    }
-    
+    if (!vendorId) return res.status(400).json({ success: false, error: 'Vendor ID not found in user profile' });
+
     const stats = await VendorOrder.aggregate([
-      { $match: { vendorId: mongoose.Types.ObjectId(vendorId) } },
+      { $match: { vendorId: new mongoose.Types.ObjectId(String(vendorId)) } },
       {
         $facet: {
-          statusCounts: [
-            {
-              $group: {
-                _id: '$vendorStatus',
-                count: { $sum: 1 }
-              }
-            }
-          ],
-          slaCounts: [
-            {
-              $group: {
-                _id: '$slaStatus',
-                count: { $sum: 1 }
-              }
-            }
-          ],
-          totalAmount: [
-            {
-              $group: {
-                _id: null,
-                total: { $sum: '$totalAmount' }
-              }
-            }
-          ]
+          statusCounts: [{ $group: { _id: '$vendorStatus', count: { $sum: 1 } } }],
+          slaCounts:    [{ $group: { _id: '$slaStatus',    count: { $sum: 1 } } }],
+          totalAmount:  [{ $group: { _id: null, total: { $sum: '$totalAmount' } } }]
         }
       }
     ]);
-    
-    const vendor = await Vendor.findById(vendorId).select('performance');
-    
-    res.json({
-      success: true,
-      data: {
-        orderStats: stats[0],
-        performance: vendor?.performance || {}
-      }
-    });
+
+    const vendor = await Vendor.findById(vendorId).select('performance companyName vendorCode');
+    res.json({ success: true, data: { orderStats: stats[0], performance: vendor?.performance || {}, vendor } });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
-module.exports = router;
+// ── PERFORMANCE ───────────────────────────────────────────────────────
 
 /**
- * GET /api/v1/vendor/invoices - Get my invoices
+ * GET /api/v1/vendor/performance  (used by PerformancePage)
+ * GET /api/v1/vendor/performance-metrics (alias used by orderService)
  */
-const vendorOrderController = require('../controllers/vendorOrderController');
+router.get('/performance', vendorOrderController.getVendorPerformance);
+router.get('/performance-metrics', vendorOrderController.getVendorPerformance);
+
+// ── INVOICES ──────────────────────────────────────────────────────────
+
+/**
+ * POST /api/v1/vendor/orders/:id/invoice
+ * Vendor creates an invoice for a delivered order — visible in dashboard
+ */
+router.post('/orders/:id/invoice', async (req, res) => {
+  try {
+    const vendorId = req.user.vendorId;
+    if (!vendorId) return res.status(400).json({ success: false, error: 'Vendor ID not found' });
+
+    const vendorOrder = await VendorOrder.findOne({ _id: req.params.id, vendorId })
+      .populate('orderId', 'orderNumber customerId branchId');
+    if (!vendorOrder) return res.status(404).json({ success: false, error: 'Vendor order not found' });
+
+    if (!['dispatched', 'delivered'].includes(vendorOrder.vendorStatus)) {
+      return res.status(400).json({ success: false, error: 'Invoice can only be created for dispatched or delivered orders' });
+    }
+
+    // Check if vendor invoice already exists for this vendor order
+    const Invoice = require('../models/Invoice');
+    const existing = await Invoice.findOne({ vendorOrderId: vendorOrder._id, isVendorInvoice: true });
+    if (existing) {
+      return res.status(400).json({ success: false, error: 'Invoice already exists for this order', invoiceId: existing._id });
+    }
+
+    const { paymentTerms = 'Net 30', notes = '' } = req.body;
+    const days = parseInt(paymentTerms.split(' ')[1]) || 30;
+    const invoiceDate = new Date();
+    const dueDate = new Date();
+    dueDate.setDate(dueDate.getDate() + days);
+
+    const items = vendorOrder.items.map(item => ({
+      name:          item.productName || 'Item',
+      sku:           item.sku         || item.hsnCode || '',
+      quantity:      item.quantity,
+      unitPrice:     item.unitPrice,
+      discountAmount: 0,
+      taxableAmount: item.unitPrice * item.quantity,
+      gstRate:       18,
+      gstAmount:     parseFloat((item.unitPrice * item.quantity * 0.18).toFixed(2)),
+      totalAmount:   item.totalPrice || (item.unitPrice * item.quantity)
+    }));
+
+    const subtotal  = items.reduce((s, i) => s + (i.unitPrice * i.quantity), 0);
+    const gstTotal  = parseFloat((subtotal * 0.18).toFixed(2));
+    const grandTotal = parseFloat((subtotal + gstTotal).toFixed(2));
+
+    const invoice = await Invoice.create({
+      vendorOrderId:   vendorOrder._id,
+      vendorId,
+      isVendorInvoice: true,
+      orderId:         vendorOrder.orderId?._id || null,
+      customerId:      vendorOrder.orderId?.customerId || null,
+      branchId:        vendorOrder.orderId?.branchId   || null,
+      invoiceDate,
+      dueDate,
+      amount:          grandTotal,
+      paymentTerms,
+      notes,
+      generatedBy:     req.user._id,
+      status:          'sent',
+      items,
+      totals: { subtotal, totalDiscount: 0, taxableAmount: subtotal, gstTotal, grandTotal }
+    });
+
+    res.status(201).json({ success: true, data: invoice });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * GET /api/v1/vendor/invoices
+ */
 router.get('/invoices', vendorOrderController.getVendorInvoices);
 
 /**
- * GET /api/v1/vendor/performance-metrics - Get detailed performance metrics
+ * GET /api/v1/vendor/invoices/:id
  */
-router.get('/performance-metrics', vendorOrderController.getVendorPerformance);
+router.get('/invoices/:id', async (req, res) => {
+  try {
+    const Invoice = require('../models/Invoice');
+    const invoice = await Invoice.findById(req.params.id)
+      .populate('orderId', 'orderNumber')
+      .populate('customerId', 'companyName');
+
+    if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });
+    res.json({ success: true, data: invoice });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
 
 /**
- * GET /api/v1/vendor/shipments - Get my shipments
+ * GET /api/v1/vendor/payments
+ * Same data as invoices but shaped for the payments view
  */
-const shipmentController = require('../controllers/shipmentController');
+router.get('/payments', async (req, res) => {
+  try {
+    const vendorId = req.user.vendorId;
+    if (!vendorId) return res.status(400).json({ success: false, error: 'Vendor ID not found in user profile' });
+
+    const Invoice = require('../models/Invoice');
+
+    const vendorOrders = await VendorOrder.find({ vendorId }).select('orderId vendorOrderNumber').lean();
+    const orderIds = vendorOrders.map(vo => vo.orderId);
+
+    const query = { orderId: { $in: orderIds } };
+    if (req.query.status) query.status = req.query.status;
+
+    const invoices = await Invoice.find(query)
+      .populate('orderId', 'orderNumber')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const data = invoices.map(inv => {
+      const vo = vendorOrders.find(v => v.orderId?.toString() === inv.orderId?._id?.toString());
+      return {
+        _id:               inv._id,
+        invoiceNumber:     inv.invoiceNumber,
+        vendorOrderNumber: vo?.vendorOrderNumber || '—',
+        orderNumber:       inv.orderId?.orderNumber || '—',
+        amount:            inv.totals?.subtotal    ?? inv.amount ?? 0,
+        gstTotal:          inv.totals?.gstTotal    ?? 0,
+        grandTotal:        inv.totals?.grandTotal  ?? inv.amount ?? 0,
+        status:            inv.status,
+        invoiceDate:       inv.invoiceDate,
+        dueDate:           inv.dueDate,
+        paidAt:            inv.paidAt || null,
+        paymentTerms:      inv.paymentTerms || 'Net 30',
+      };
+    });
+
+    res.json({ success: true, data, count: data.length });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ── SHIPMENTS ─────────────────────────────────────────────────────────
+
+/**
+ * GET /api/v1/vendor/shipments
+ */
 router.get('/shipments', shipmentController.getVendorShipments);
 
 /**
- * GET /api/v1/vendor/shipments/:id - Get shipment details
+ * GET /api/v1/vendor/shipments/track/:trackingNumber  — must be before /:id
+ */
+router.get('/shipments/track/:trackingNumber', shipmentController.getShipmentByTracking);
+
+/**
+ * GET /api/v1/vendor/shipments/:id
  */
 router.get('/shipments/:id', shipmentController.getShipment);
 

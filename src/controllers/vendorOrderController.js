@@ -460,54 +460,60 @@ exports.getVendorOrderStats = async (req, res) => {
 exports.getVendorInvoices = async (req, res) => {
   try {
     const vendorId = req.user.vendorId;
-    
+
     if (!vendorId) {
       return res.status(400).json({
         success: false,
         error: 'Vendor ID not found in user profile'
       });
     }
-    
+
     const Invoice = require('../models/Invoice');
-    
+
     // Get all vendor orders for this vendor
     const vendorOrders = await VendorOrder.find({ vendorId })
-      .select('orderId')
+      .select('orderId vendorOrderNumber')
       .lean();
-    
+
     const orderIds = vendorOrders.map(vo => vo.orderId);
-    
-    // Build query
-    const query = { orderId: { $in: orderIds } };
-    
+
+    // Build query — include both order-linked invoices AND vendor-created invoices
+    const query = {
+      $or: [
+        { orderId: { $in: orderIds } },
+        { vendorId, isVendorInvoice: true }
+      ]
+    };
+
     if (req.query.status) {
       query.status = req.query.status;
     }
-    
+
     // Get invoices
     const invoices = await Invoice.find(query)
       .populate('orderId', 'orderNumber')
       .populate('customerId', 'companyName')
       .sort({ createdAt: -1 })
       .lean();
-    
+
     // Map invoices to include vendor order number
     const invoicesWithVendorOrder = await Promise.all(
       invoices.map(async (invoice) => {
-        const vendorOrder = await VendorOrder.findOne({ orderId: invoice.orderId })
-          .select('vendorOrderNumber')
-          .lean();
-        
+        const vendorOrder = vendorOrders.find(
+          v => v.orderId?.toString() === invoice.orderId?._id?.toString()
+        );
+
         return {
           ...invoice,
           vendorOrderId: {
             vendorOrderNumber: vendorOrder?.vendorOrderNumber || 'N/A',
             _id: vendorOrder?._id
-          }
+          },
+          isVendorInvoice: invoice.isVendorInvoice || false
         };
       })
     );
-    
+
     res.json({
       success: true,
       data: invoicesWithVendorOrder,

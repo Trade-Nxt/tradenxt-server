@@ -13,6 +13,10 @@ const createCustomer = async (req, res) => {
     console.log('Users length:', users?.length);
     
     const customer = new Customer(customerData);
+    // Convert empty email to null so sparse unique index doesn't conflict
+    if (customer.contactDetails?.email === '') {
+      customer.contactDetails.email = null;
+    }
     await customer.save();
     console.log('Customer saved:', customer._id);
 
@@ -22,12 +26,18 @@ const createCustomer = async (req, res) => {
       console.log('Creating users:', JSON.stringify(users, null, 2));
       for (const userData of users) {
         try {
+          // Skip user if password is missing
+          if (!userData.password || userData.password.trim() === '') {
+            console.error('User creation failed — empty password for:', userData.email);
+            return res.status(400).json({ error: `Password is required for user ${userData.email}. Please go back to the Users step and enter a password.` });
+          }
           const user = new User({
             email: userData.email,
             password: userData.password,
             firstName: userData.firstName,
             lastName: userData.lastName,
             role: userData.role,
+            userType: userData.role,
             customerId: customer._id,
             phone: customerData.contactDetails.phone
           });
@@ -190,10 +200,11 @@ const updateCustomer = async (req, res) => {
             console.log('Creating new user:', cleanEmail);
             const user = new User({
               email: cleanEmail,
-              password: userData.password || Math.random().toString(36).slice(-8), // Generate temp password if not provided
+              password: userData.password || Math.random().toString(36).slice(-8),
               firstName: userData.firstName,
               lastName: userData.lastName,
               role: mappedRole,
+              userType: mappedRole,
               customerId: customer._id,
               locationAccess: userData.locationAccess
             });

@@ -1,17 +1,130 @@
 const Vendor = require('../models/Vendor');
 const User = require('../models/User');
 const { uploadToAzure } = require('../services/fileUpload');
+const { generateSecurePassword } = require('../utils/generatePassword');
+const { sendEmail } = require('../services/emailService');
+const { USER_ROLES } = require('../config/constants');
 
-// Create new vendor
+// Create new vendor (onboarding)
 exports.createVendor = async (req, res) => {
   try {
-    const vendor = new Vendor(req.body);
+    const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, categories, settings } = req.body;
+
+    // Map frontend payload to Vendor model shape
+    const vendorPayload = {
+      companyName,
+      gstin: gstNumber || undefined,
+      pan: panNumber || undefined,
+      contactPerson: {
+        name: contactDetails?.primaryContact || '',
+        email: contactDetails?.email || '',
+        phone: contactDetails?.phone || '',
+      },
+      secondaryContact: {
+        phone: contactDetails?.alternatePhone || '',
+      },
+      bankDetails: {
+        accountName: bankDetails?.accountHolderName || '',
+        accountNumber: bankDetails?.accountNumber || '',
+        ifscCode: bankDetails?.ifscCode || '',
+        bankName: bankDetails?.bankName || '',
+        accountType: bankDetails?.accountType || 'current',
+      },
+      address: {
+        addressLine1: addresses?.registered?.street || '',
+        city: addresses?.registered?.city || '',
+        state: addresses?.registered?.state || '',
+        pincode: addresses?.registered?.pincode || '',
+        country: addresses?.registered?.country || 'India',
+      },
+      warehouseAddress: {
+        addressLine1: addresses?.warehouse?.street || '',
+        city: addresses?.warehouse?.city || '',
+        state: addresses?.warehouse?.state || '',
+        pincode: addresses?.warehouse?.pincode || '',
+        country: addresses?.warehouse?.country || 'India',
+      },
+      categories: (categories || []).map(c => c.categoryId).filter(Boolean),
+      paymentTerms: settings?.paymentTerms || 'net_30',
+      creditDays: settings?.creditDays || 30,
+      preferredDeliveryDays: settings?.preferredDeliveryDays || ['Mon','Tue','Wed','Thu','Fri'],
+      isActive: settings?.isActive !== false,
+      portalAccess: settings?.portalAccess || false,
+      leadTimeDays: (categories || []).length > 0 ? categories[0].leadTimeDays || 7 : 7,
+    };
+
+    const vendor = new Vendor(vendorPayload);
     await vendor.save();
-    
+
+    let credentialsSent = false;
+    let userCreationError = null;
+
+    // If portal access enabled, create user and send credentials
+    if (settings?.portalAccess && contactDetails?.email) {
+      try {
+        // Check if user already exists
+        const vendorEmail = contactDetails.email.toLowerCase().trim();
+        const existingUser = await User.findOne({ email: vendorEmail });
+        if (existingUser) {
+          userCreationError = 'A user with this email already exists. Vendor created but portal login was not set up.';
+        } else {
+          // Use admin-provided password, or fall back to auto-generated
+          const vendorPassword = settings.password || generateSecurePassword(10);
+          console.log(`[Vendor Portal] Creating user for ${contactDetails.email}, password provided: ${!!settings.password}`);
+          const nameParts = (contactDetails.primaryContact || 'Vendor User').split(' ');
+
+          const user = new User({
+            email: vendorEmail,
+            password: vendorPassword,
+            firstName: nameParts[0] || 'Vendor',
+            lastName: nameParts.slice(1).join(' ') || 'User',
+            phone: contactDetails.phone || '',
+            role: USER_ROLES.VENDOR,
+            userType: 'vendor',
+            vendorId: vendor._id,
+            isActive: true,
+          });
+          await user.save();
+          console.log(`[Vendor Portal] User created successfully for ${contactDetails.email}, userId: ${user._id}`);
+
+          // Send credentials email
+          const portalUrl = process.env.VENDOR_PORTAL_URL || 'https://vendor.tradenxt.com';
+          const passwordDisplay = settings.password ? '(the password set by your admin)' : vendorPassword;
+          await sendEmail(
+            contactDetails.email,
+            'Welcome to TradeNXT Vendor Portal - Your Login Credentials',
+            `<h2>Welcome to TradeNXT Vendor Portal!</h2>
+            <p>Dear ${contactDetails.primaryContact},</p>
+            <p>Your vendor account for <strong>${companyName}</strong> has been created.</p>
+            <h3>Login Credentials:</h3>
+            <p><strong>Portal URL:</strong> <a href="${portalUrl}">${portalUrl}</a></p>
+            <p><strong>Email:</strong> ${contactDetails.email}</p>
+            <p><strong>Password:</strong> ${passwordDisplay}</p>
+            <p><strong>Vendor Code:</strong> ${vendor.vendorCode}</p>
+            <br/>
+            <p>Please log in and change your password at your earliest convenience.</p>
+            <p>Best regards,<br/>TradeNXT Team</p>`
+          );
+          credentialsSent = true;
+        }
+      } catch (userError) {
+        console.error('Failed to create vendor user or send email:', userError.message);
+        userCreationError = `Vendor created but portal user setup failed: ${userError.message}`;
+      }
+    }
+
     res.status(201).json({
       success: true,
-      message: 'Vendor created successfully',
-      data: vendor
+      message: userCreationError || 'Vendor created successfully',
+      data: {
+        vendor: {
+          id: vendor._id,
+          vendorCode: vendor.vendorCode,
+          companyName: vendor.companyName,
+        },
+        credentialsSent,
+        userCreationError: userCreationError || null,
+      }
     });
   } catch (error) {
     console.error('Error creating vendor:', error);
@@ -101,17 +214,65 @@ exports.getVendor = async (req, res) => {
 // Update vendor
 exports.updateVendor = async (req, res) => {
   try {
+    const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, categories, settings } = req.body;
+
+    // Build update payload, mapping frontend shape to model shape
+    const update = {};
+    if (companyName) update.companyName = companyName;
+    if (gstNumber !== undefined) update.gstin = gstNumber || undefined;
+    if (panNumber !== undefined) update.pan = panNumber || undefined;
+    if (contactDetails) {
+      update.contactPerson = {
+        name: contactDetails.primaryContact || '',
+        email: contactDetails.email || '',
+        phone: contactDetails.phone || '',
+      };
+      update.secondaryContact = { phone: contactDetails.alternatePhone || '' };
+    }
+    if (bankDetails) {
+      update.bankDetails = {
+        accountName: bankDetails.accountHolderName || '',
+        accountNumber: bankDetails.accountNumber || '',
+        ifscCode: bankDetails.ifscCode || '',
+        bankName: bankDetails.bankName || '',
+        accountType: bankDetails.accountType || 'current',
+      };
+    }
+    if (addresses) {
+      update.address = {
+        addressLine1: addresses.registered?.street || '',
+        city: addresses.registered?.city || '',
+        state: addresses.registered?.state || '',
+        pincode: addresses.registered?.pincode || '',
+        country: addresses.registered?.country || 'India',
+      };
+      update.warehouseAddress = {
+        addressLine1: addresses.warehouse?.street || '',
+        city: addresses.warehouse?.city || '',
+        state: addresses.warehouse?.state || '',
+        pincode: addresses.warehouse?.pincode || '',
+        country: addresses.warehouse?.country || 'India',
+      };
+    }
+    if (categories) {
+      update.categories = categories.map(c => c.categoryId).filter(Boolean);
+    }
+    if (settings) {
+      if (settings.paymentTerms) update.paymentTerms = settings.paymentTerms;
+      if (settings.creditDays !== undefined) update.creditDays = settings.creditDays;
+      if (settings.preferredDeliveryDays) update.preferredDeliveryDays = settings.preferredDeliveryDays;
+      if (settings.isActive !== undefined) update.isActive = settings.isActive;
+      if (settings.portalAccess !== undefined) update.portalAccess = settings.portalAccess;
+    }
+
     const vendor = await Vendor.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      update,
       { new: true, runValidators: true }
     );
     
     if (!vendor) {
-      return res.status(404).json({
-        success: false,
-        error: 'Vendor not found'
-      });
+      return res.status(404).json({ success: false, error: 'Vendor not found' });
     }
     
     res.json({
@@ -121,10 +282,7 @@ exports.updateVendor = async (req, res) => {
     });
   } catch (error) {
     console.error('Error updating vendor:', error);
-    res.status(400).json({
-      success: false,
-      error: error.message
-    });
+    res.status(400).json({ success: false, error: error.message });
   }
 };
 
@@ -139,6 +297,9 @@ exports.deleteVendor = async (req, res) => {
         error: 'Vendor not found'
       });
     }
+
+    // Also delete the associated portal user if exists
+    await User.deleteMany({ vendorId: req.params.id, userType: 'vendor' });
     
     res.json({
       success: true,

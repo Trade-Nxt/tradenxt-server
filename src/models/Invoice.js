@@ -117,6 +117,22 @@ const invoiceSchema = new mongoose.Schema({
     default: null
   },
 
+  // Vendor-created invoice fields
+  vendorId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Vendor',
+    default: null
+  },
+  vendorOrderId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'VendorOrder',
+    default: null
+  },
+  isVendorInvoice: {
+    type: Boolean,
+    default: false
+  },
+
   // 3-Way Match
   threeWayMatch: {
     status: {
