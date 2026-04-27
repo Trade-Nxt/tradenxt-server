@@ -22,7 +22,7 @@ const seedDefaultAdmin = async () => {
     }
 
     // Seed default vendor user
-    const existingVendor = await User.findOne({ email: 'vendor1@tradenext.com' });
+    const existingVendor = await User.findOne({ email: 'vendor1@tradenxt.com' });
     if (!existingVendor) {
       let vendor = await Vendor.findOne({ gstin: '29AABCT1234F1ZP' });
       if (!vendor) {
@@ -32,7 +32,7 @@ const seedDefaultAdmin = async () => {
           pan: 'AABCT1234F',
           contactPerson: {
             name: 'TradeNXT Vendor',
-            email: 'vendor1@tradenext.com',
+            email: 'vendor1@tradenxt.com',
             phone: '+91-9876500001',
             designation: 'Manager'
           },
@@ -60,14 +60,63 @@ const seedDefaultAdmin = async () => {
       await User.create({
         firstName: 'TradeNXT',
         lastName: 'Vendor',
-        email: 'vendor1@tradenext.com',
+        email: 'vendor1@tradenxt.com',
         password: 'Vendor@123',
         role: 'vendor',
         userType: 'vendor',
         vendorId: vendor._id,
         isActive: true
       });
-      console.log('\u2705 Default vendor user created: vendor1@tradenext.com / Vendor@123');
+      console.log('\u2705 Default vendor user created: vendor1@tradenxt.com / Vendor@123');
+    }
+
+    // Seed Sharma Suppliers vendor
+    const existingSharma = await User.findOne({ email: 'vendor2@tradenxt.com' });
+    if (!existingSharma) {
+      let sharmaVendor = await Vendor.findOne({ gstin: '27AABCS5678G1ZQ' });
+      if (!sharmaVendor) {
+        sharmaVendor = await Vendor.create({
+          companyName: 'Sharma Suppliers',
+          gstin: '27AABCS5678G1ZQ',
+          pan: 'AABCS5678G',
+          contactPerson: {
+            name: 'Sharma Suppliers',
+            email: 'vendor2@tradenxt.com',
+            phone: '+91-9876500002',
+            designation: 'Owner'
+          },
+          address: {
+            addressLine1: '45 Industrial Area',
+            city: 'Delhi',
+            state: 'Delhi',
+            pincode: '110001',
+            country: 'India'
+          },
+          bankDetails: {
+            accountName: 'Sharma Suppliers',
+            accountNumber: '9876543210',
+            ifscCode: 'HDFC0001234',
+            bankName: 'HDFC Bank',
+            branch: 'Delhi Main'
+          },
+          serviceableCities: ['Delhi', 'Noida', 'Gurugram', 'Faridabad'],
+          serviceableStates: ['Delhi', 'Haryana', 'Uttar Pradesh'],
+          status: 'active',
+          isActive: true
+        });
+      }
+
+      await User.create({
+        firstName: 'Sharma',
+        lastName: 'Suppliers',
+        email: 'vendor2@tradenxt.com',
+        password: 'Vendor@123',
+        role: 'vendor',
+        userType: 'vendor',
+        vendorId: sharmaVendor._id,
+        isActive: true
+      });
+      console.log('\u2705 Default vendor user created: vendor2@tradenxt.com / Vendor@123');
     }
   } catch (error) {
     logger.error('Error creating default users:', error);
