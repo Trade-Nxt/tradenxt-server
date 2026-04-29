@@ -1,5 +1,6 @@
 const Product = require('../models/Product');
 const CustomerProductCatalog = require('../models/CustomerProductCatalog');
+const ClientRateCard = require('../models/ClientRateCard');
 
 const resolveImageUrl = (url) => {
   if (!url) return url;
@@ -88,11 +89,46 @@ const getCustomerCatalog = async (req, res) => {
       })
       .lean();
 
-    // Map products with custom pricing
+    // Get active client rate cards for this customer
+    const branchId = req.user.branchId?._id || req.user.branchId || null;
+    const now = new Date();
+    const activeRateCards = await ClientRateCard.find({
+      customerId,
+      isActive: true,
+      validFrom: { $lte: now },
+      validTo: { $gte: now }
+    }).lean();
+
+    // Build a map of productId -> rate card for quick lookup
+    const rateCardMap = new Map();
+    for (const rc of activeRateCards) {
+      rateCardMap.set(rc.productId.toString(), rc);
+    }
+
+    // Map products with custom pricing (rate card > catalog > base)
     let products = customerCatalog
       .filter(item => item.productId)
       .map(item => {
         const product = item.productId;
+        const rc = rateCardMap.get(product._id.toString());
+
+        let effectivePrice = item.customPrice;
+        let effectiveGstRate = product.pricing?.gstRate || 0;
+
+        if (rc) {
+          // Use rate card price (branch-aware)
+          effectivePrice = rc.basePrice;
+          if (branchId && rc.branchPricing?.length > 0) {
+            const branchOverride = rc.branchPricing.find(
+              bp => bp.branchId.toString() === branchId.toString()
+            );
+            if (branchOverride) effectivePrice = branchOverride.price;
+          }
+          effectiveGstRate = rc.gstRate;
+          // Remove from map so we can add rate-card-only products later
+          rateCardMap.delete(product._id.toString());
+        }
+
         return {
           _id: product._id,
           name: product.name,
@@ -101,19 +137,60 @@ const getCustomerCatalog = async (req, res) => {
           brand: product.brand,
           category: product.categoryId,
           images: resolveImages(product.images),
-          customPrice: item.customPrice,
+          customPrice: effectivePrice,
           basePrice: product.pricing?.basePrice || 0,
           mrp: product.pricing?.mrp || 0,
-          gstRate: product.pricing?.gstRate || 0,
+          gstRate: effectiveGstRate,
           hsnCode: product.pricing?.hsnCode || '',
           unit: product.inventory?.unit || '',
-          minOrderQty: product.inventory?.minOrderQty || 1,
+          minOrderQty: rc?.moq || product.inventory?.minOrderQty || 1,
           stockStatus: product.inventory?.stockStatus || 'out_of_stock',
           inStock: product.inventory?.stockStatus === 'in_stock',
           isActive: item.isActive,
           tags: product.tags || []
         };
       });
+
+    // Add products that have rate cards but are NOT in CustomerProductCatalog
+    if (rateCardMap.size > 0) {
+      const extraProductIds = Array.from(rateCardMap.keys());
+      const extraProducts = await Product.find({ _id: { $in: extraProductIds }, isActive: true })
+        .populate('categoryId').lean();
+
+      for (const product of extraProducts) {
+        const rc = rateCardMap.get(product._id.toString());
+        if (!rc) continue;
+
+        let effectivePrice = rc.basePrice;
+        if (branchId && rc.branchPricing?.length > 0) {
+          const branchOverride = rc.branchPricing.find(
+            bp => bp.branchId.toString() === branchId.toString()
+          );
+          if (branchOverride) effectivePrice = branchOverride.price;
+        }
+
+        products.push({
+          _id: product._id,
+          name: product.name,
+          sku: product.sku,
+          description: product.description,
+          brand: product.brand,
+          category: product.categoryId,
+          images: resolveImages(product.images),
+          customPrice: effectivePrice,
+          basePrice: product.pricing?.basePrice || 0,
+          mrp: product.pricing?.mrp || 0,
+          gstRate: rc.gstRate,
+          hsnCode: product.pricing?.hsnCode || '',
+          unit: product.inventory?.unit || '',
+          minOrderQty: rc.moq || product.inventory?.minOrderQty || 1,
+          stockStatus: product.inventory?.stockStatus || 'out_of_stock',
+          inStock: product.inventory?.stockStatus === 'in_stock',
+          isActive: true,
+          tags: product.tags || []
+        });
+      }
+    }
 
     // Apply filters
     if (category) {

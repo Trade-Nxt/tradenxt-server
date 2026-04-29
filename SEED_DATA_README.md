@@ -62,6 +62,21 @@ For each company:
 - 50 products with custom pricing per company
 - Prices set at 85-100% of base price
 
+### 💳 Client Rate Cards (~105)
+- **20 active rate cards per company** (5 companies × 20 = 100)
+  - Each with branch-wise price overrides for all branches of that company
+  - Every 3rd product has bulk quantity slabs (3-tier or 2-tier discounts)
+  - Varied MOQ (1, 3, 5, 10) and lead times (5, 7, 10 days)
+  - Client base price set at 80-95% of product base price
+  - Branch overrides: first branch gets ~3-5% discount, others get ~1-3% markup
+- **3 expired rate cards** (validity ended 30 days ago)
+- **2 inactive rate cards** (manually deactivated)
+
+**Testing scenarios:**
+- Super Admin (dashboard): Full CRUD on `/client-rate-cards`
+- Central Admin (web): Read-only view at `/my-rate-cards` — sees all branch overrides
+- Branch Admin (web): Read-only view at `/my-rate-cards` — sees only their effective price
+
 ## Running the Seed Script
 
 ### Prerequisites

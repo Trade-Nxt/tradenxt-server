@@ -285,6 +285,8 @@ const createOrder = async (req, res) => {
 
     // Fetch products and calculate pricing
     const CustomerProductCatalog = require('../models/CustomerProductCatalog');
+    const ClientRateCard = require('../models/ClientRateCard');
+    const branchId = req.user.branchId?._id || req.user.branchId || null;
     const orderItems = [];
     let subtotal = 0;
     let totalGst = 0;
@@ -299,16 +301,30 @@ const createOrder = async (req, res) => {
         });
       }
 
-      // Get customer-specific pricing
-      const catalogEntry = await CustomerProductCatalog.findOne({
-        customerId: customerId,
-        productId: item.productId,
-        isActive: true
-      });
+      // Priority 1: Client Rate Card (branch-aware + quantity-aware)
+      let unitPrice = null;
+      let gstRate = product.pricing.gstRate;
+      const clientRateCard = customerId ? await ClientRateCard.getActiveRateCard(customerId, item.productId) : null;
+      if (clientRateCard) {
+        unitPrice = clientRateCard.getEffectivePrice(branchId, item.quantity);
+        gstRate = clientRateCard.gstRate;
+      }
 
-      const unitPrice = catalogEntry?.customPrice || product.pricing.basePrice;
+      // Priority 2: CustomerProductCatalog
+      if (unitPrice === null) {
+        const catalogEntry = await CustomerProductCatalog.findOne({
+          customerId: customerId,
+          productId: item.productId,
+          isActive: true
+        });
+        if (catalogEntry) unitPrice = catalogEntry.customPrice;
+      }
+
+      // Priority 3: Product base price
+      if (unitPrice === null) unitPrice = product.pricing.basePrice;
+
       const itemSubtotal = unitPrice * item.quantity;
-      const gstAmount = (itemSubtotal * product.pricing.gstRate) / 100;
+      const gstAmount = (itemSubtotal * gstRate) / 100;
       const itemTotal = itemSubtotal + gstAmount;
 
       subtotal += itemSubtotal;
@@ -348,7 +364,6 @@ const createOrder = async (req, res) => {
 
     // All orders require approval by default
     const requiresApproval = true;
-    const branchId = req.user.branchId?._id || req.user.branchId || null;
 
     // Create order object
     const orderData = {
@@ -972,7 +987,9 @@ const validateCartItems = async (req, res) => {
 
     const validationResults = [];
     const CustomerProductCatalog = require('../models/CustomerProductCatalog');
+    const ClientRateCard = require('../models/ClientRateCard');
     const customerId = req.user.customerId;
+    const branchId = req.user.branchId?._id || req.user.branchId || null;
 
     for (const item of items) {
       const product = await Product.findById(item.productId);
@@ -987,14 +1004,15 @@ const validateCartItems = async (req, res) => {
         continue;
       }
 
-      // Check if product is in customer's catalog
+      // Check if product is in customer's catalog or has a rate card
+      const clientRateCard = customerId ? await ClientRateCard.getActiveRateCard(customerId, item.productId) : null;
       const catalogEntry = await CustomerProductCatalog.findOne({
         customerId: customerId,
         productId: item.productId,
         isActive: true
       });
 
-      if (!catalogEntry && customerId) {
+      if (!catalogEntry && !clientRateCard && customerId) {
         validationResults.push({
           productId: item.productId,
           valid: false,
@@ -1004,7 +1022,14 @@ const validateCartItems = async (req, res) => {
         continue;
       }
 
-      // Product is valid
+      // Resolve price: rate card > catalog > base
+      let price = product.pricing.basePrice;
+      if (clientRateCard) {
+        price = clientRateCard.getEffectivePrice(branchId, item.quantity || 1);
+      } else if (catalogEntry) {
+        price = catalogEntry.customPrice;
+      }
+
       validationResults.push({
         productId: item.productId,
         valid: true,
@@ -1012,7 +1037,7 @@ const validateCartItems = async (req, res) => {
           _id: product._id,
           name: product.name,
           sku: product.sku,
-          price: catalogEntry?.customPrice || product.pricing.basePrice,
+          price,
           inStock: product.inventory?.stockStatus === 'in_stock'
         }
       });

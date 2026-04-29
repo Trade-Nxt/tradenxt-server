@@ -9,6 +9,7 @@ const VendorMapping = require('../src/models/VendorMapping');
 const VendorRateCard = require('../src/models/VendorRateCard');
 const VendorRateContract = require('../src/models/VendorRateContract');
 const CustomerProductCatalog = require('../src/models/CustomerProductCatalog');
+const ClientRateCard = require('../src/models/ClientRateCard');
 
 // Connect to MongoDB
 const connectDB = async () => {
@@ -851,6 +852,132 @@ const seedDatabase = async () => {
     }
     console.log('✅ Created 4 vendor rate contracts (2 per vendor)');
 
+    // ── Client Rate Cards ──────────────────────────────────────────
+    console.log('\n💳 Seeding Client Rate Cards...');
+    let clientRateCardCount = 0;
+    const clientRateCardValidTo = new Date();
+    clientRateCardValidTo.setFullYear(clientRateCardValidTo.getFullYear() + 1);
+
+    // Get main_admin customers and their branches
+    const mainCustomers = customers.filter(c => c.customerType === 'main_admin');
+    const branchCustomers = customers.filter(c => c.customerType === 'branch');
+
+    for (const mainCustomer of mainCustomers) {
+      // Get branches for this customer
+      const customerBranches = branchCustomers.filter(
+        b => b.parentCustomerId?.toString() === mainCustomer._id.toString()
+      );
+
+      // Assign rate cards for first 20 products per customer (varied pricing)
+      const productsForClient = createdProducts.slice(0, 20);
+
+      for (let pi = 0; pi < productsForClient.length; pi++) {
+        const product = productsForClient[pi];
+        const productBasePrice = product.pricing.basePrice;
+
+        // Client gets 80-95% of product base price
+        const clientBasePrice = Math.floor(productBasePrice * (0.80 + Math.random() * 0.15));
+
+        // Branch-wise overrides: some branches get better/worse pricing
+        const branchPricingEntries = customerBranches.map((branch, bi) => ({
+          branchId: branch._id,
+          // First branch gets 3-5% discount, subsequent branches get 1-3% markup
+          price: bi === 0
+            ? Math.floor(clientBasePrice * (0.95 + Math.random() * 0.02))
+            : Math.floor(clientBasePrice * (1.01 + Math.random() * 0.02))
+        }));
+
+        // Add bulk slabs for every 3rd product
+        const bulkSlabEntries = pi % 3 === 0 ? [
+          { minQty: 10, maxQty: 49, price: Math.floor(clientBasePrice * 0.95) },
+          { minQty: 50, maxQty: 99, price: Math.floor(clientBasePrice * 0.90) },
+          { minQty: 100, maxQty: null, price: Math.floor(clientBasePrice * 0.85) }
+        ] : pi % 3 === 1 ? [
+          { minQty: 25, maxQty: 99, price: Math.floor(clientBasePrice * 0.92) },
+          { minQty: 100, maxQty: null, price: Math.floor(clientBasePrice * 0.87) }
+        ] : [];
+
+        await ClientRateCard.create({
+          customerId: mainCustomer._id,
+          productId: product._id,
+          basePrice: clientBasePrice,
+          unit: 'pcs',
+          hsnCode: product.pricing.hsnCode,
+          gstRate: product.pricing.gstRate,
+          moq: pi % 4 === 0 ? 5 : pi % 4 === 1 ? 10 : pi % 4 === 2 ? 1 : 3,
+          leadTimeDays: pi % 3 === 0 ? 5 : pi % 3 === 1 ? 7 : 10,
+          validFrom: new Date(),
+          validTo: clientRateCardValidTo,
+          isActive: true,
+          branchPricing: branchPricingEntries,
+          bulkSlabs: bulkSlabEntries,
+          notes: bulkSlabEntries.length > 0
+            ? `Volume discounts available. MOQ applies per order.`
+            : ''
+        });
+        clientRateCardCount++;
+      }
+
+      console.log(`  ✅ Created 20 client rate cards for ${mainCustomer.companyName} (${customerBranches.length} branch overrides each)`);
+    }
+
+    // Also create a few expired/inactive rate cards for demo
+    const expiredValidTo = new Date();
+    expiredValidTo.setDate(expiredValidTo.getDate() - 30); // expired 30 days ago
+    const expiredValidFrom = new Date();
+    expiredValidFrom.setFullYear(expiredValidFrom.getFullYear() - 1);
+
+    for (let i = 0; i < 3; i++) {
+      const mainCust = mainCustomers[i % mainCustomers.length];
+      const prod = createdProducts[20 + i]; // products not already used
+      if (mainCust && prod) {
+        await ClientRateCard.create({
+          customerId: mainCust._id,
+          productId: prod._id,
+          basePrice: Math.floor(prod.pricing.basePrice * 0.9),
+          unit: 'pcs',
+          hsnCode: prod.pricing.hsnCode,
+          gstRate: prod.pricing.gstRate,
+          moq: 1,
+          leadTimeDays: 7,
+          validFrom: expiredValidFrom,
+          validTo: expiredValidTo,
+          isActive: true,
+          branchPricing: [],
+          bulkSlabs: [],
+          notes: 'Previous contract period - expired'
+        });
+        clientRateCardCount++;
+      }
+    }
+
+    // Create 2 inactive rate cards
+    for (let i = 0; i < 2; i++) {
+      const mainCust = mainCustomers[i % mainCustomers.length];
+      const prod = createdProducts[23 + i];
+      if (mainCust && prod) {
+        await ClientRateCard.create({
+          customerId: mainCust._id,
+          productId: prod._id,
+          basePrice: Math.floor(prod.pricing.basePrice * 0.88),
+          unit: 'pcs',
+          hsnCode: prod.pricing.hsnCode,
+          gstRate: prod.pricing.gstRate,
+          moq: 1,
+          leadTimeDays: 7,
+          validFrom: new Date(),
+          validTo: clientRateCardValidTo,
+          isActive: false,
+          branchPricing: [],
+          bulkSlabs: [],
+          notes: 'Deactivated - replaced by newer rate card'
+        });
+        clientRateCardCount++;
+      }
+    }
+
+    console.log(`✅ Created ${clientRateCardCount} total client rate cards (${mainCustomers.length * 20} active + 3 expired + 2 inactive)`);
+
     console.log('\n✅ Database seeding completed successfully!');
     console.log('\n📊 Summary:');
     console.log(`   - Categories: ${createdCategories.length}`);
@@ -862,6 +989,7 @@ const seedDatabase = async () => {
     console.log(`   - Vendor Mappings: 2`);
     console.log(`   - Rate Cards: ${rateCardCount}`);
     console.log(`   - Rate Contracts: 4 (2 per vendor)`);
+    console.log(`   - Client Rate Cards: ${clientRateCardCount}`);
     console.log('\n🔑 Login Credentials:');
     console.log('   Super Admin: admin@tradenxt.com / Admin@123');
     console.log('   Vendor 1: vendor1@tradenext.com / Vendor@123');
