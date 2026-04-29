@@ -1,5 +1,6 @@
 const Vendor = require('../models/Vendor');
 const User = require('../models/User');
+const VendorMapping = require('../models/VendorMapping');
 const { uploadToAzure } = require('../services/fileUpload');
 const { generateSecurePassword } = require('../utils/generatePassword');
 const { sendEmail } = require('../services/emailService');
@@ -49,12 +50,28 @@ exports.createVendor = async (req, res) => {
       creditDays: settings?.creditDays || 30,
       preferredDeliveryDays: settings?.preferredDeliveryDays || ['Mon','Tue','Wed','Thu','Fri'],
       isActive: settings?.isActive !== false,
+      status: settings?.isActive !== false ? 'active' : 'created',
       portalAccess: settings?.portalAccess || false,
       leadTimeDays: (categories || []).length > 0 ? categories[0].leadTimeDays || 7 : 7,
     };
 
     const vendor = new Vendor(vendorPayload);
     await vendor.save();
+
+    // Auto-create VendorMapping so this vendor is eligible for order routing
+    try {
+      const mappingCategories = (categories || []).map(c => c.categoryId).filter(Boolean).map(id => ({ categoryId: id, isActive: true }));
+      await VendorMapping.create({
+        vendorId: vendor._id,
+        categories: mappingCategories,
+        serviceableLocations: { allIndia: true },
+        isActive: true,
+        leadTimeDays: vendorPayload.leadTimeDays || 7,
+      });
+      console.log(`[VendorMapping] Created for vendor ${vendor._id}`);
+    } catch (mappingErr) {
+      console.error('[VendorMapping] Failed to create (non-fatal):', mappingErr.message);
+    }
 
     let credentialsSent = false;
     let userCreationError = null;

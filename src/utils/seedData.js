@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const Vendor = require('../models/Vendor');
+const VendorMapping = require('../models/VendorMapping');
 const { logger } = require('../middleware/errorHandler');
 
 const seedDefaultAdmin = async () => {
@@ -53,8 +54,11 @@ const seedDefaultAdmin = async () => {
           serviceableCities: ['Mumbai', 'Pune', 'Bangalore', 'Delhi', 'Chennai'],
           serviceableStates: ['Maharashtra', 'Karnataka', 'Delhi', 'Tamil Nadu'],
           status: 'active',
-          isActive: true
+          isActive: true,
+          portalAccess: true
         });
+      } else {
+        await Vendor.findByIdAndUpdate(vendor._id, { portalAccess: true });
       }
 
       await User.create({
@@ -68,6 +72,14 @@ const seedDefaultAdmin = async () => {
         isActive: true
       });
       console.log('\u2705 Default vendor user created: vendor1@tradenxt.com / Vendor@123');
+    }
+
+    // Ensure VendorMapping exists for vendor1
+    const existingMapping1 = await VendorMapping.findOne({ vendorId: vendor._id });
+    if (!existingMapping1) {
+      await VendorMapping.create({ vendorId: vendor._id, serviceableLocations: { allIndia: true }, isActive: true });
+      console.log('\u2705 VendorMapping created for vendor1');
+    }
     }
 
     // Seed Sharma Suppliers vendor
@@ -102,8 +114,11 @@ const seedDefaultAdmin = async () => {
           serviceableCities: ['Delhi', 'Noida', 'Gurugram', 'Faridabad'],
           serviceableStates: ['Delhi', 'Haryana', 'Uttar Pradesh'],
           status: 'active',
-          isActive: true
+          isActive: true,
+          portalAccess: true
         });
+      } else {
+        await Vendor.findByIdAndUpdate(sharmaVendor._id, { portalAccess: true });
       }
 
       await User.create({
@@ -117,6 +132,14 @@ const seedDefaultAdmin = async () => {
         isActive: true
       });
       console.log('\u2705 Default vendor user created: vendor2@tradenxt.com / Vendor@123');
+    }
+
+    // Ensure VendorMapping exists for vendor2
+    const existingMapping2 = await VendorMapping.findOne({ vendorId: sharmaVendor._id });
+    if (!existingMapping2) {
+      await VendorMapping.create({ vendorId: sharmaVendor._id, serviceableLocations: { allIndia: true }, isActive: true });
+      console.log('\u2705 VendorMapping created for vendor2');
+    }
     }
   } catch (error) {
     logger.error('Error creating default users:', error);
