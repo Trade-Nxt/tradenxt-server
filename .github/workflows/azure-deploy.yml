@@ -1,4 +1,4 @@
-name: Build and Push to Azure Container Registry
+name: Build, Push to ACR and Deploy to Azure
 
 on:
   push:
@@ -9,11 +9,12 @@ on:
 env:
   REGISTRY: tradenxtregistry.azurecr.io
   IMAGE_NAME: tradenxt-server
+  AZURE_WEBAPP_NAME: tradenxt-server
 
 jobs:
-  build-and-push:
+  build-and-deploy:
     runs-on: ubuntu-latest
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -31,3 +32,10 @@ jobs:
         docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest .
         docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
         docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+    - name: Deploy to Azure Web App
+      uses: azure/webapps-deploy@v3
+      with:
+        app-name: ${{ env.AZURE_WEBAPP_NAME }}
+        publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_SERVER }}
+        images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
