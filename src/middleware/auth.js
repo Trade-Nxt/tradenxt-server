@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Customer = require('../models/Customer');
 
 const authenticate = async (req, res, next) => {
   try {
@@ -346,6 +347,33 @@ const restrictBranchAdminAccess = (req, res, next) => {
   next();
 };
 
+// Dynamically checks byvEnabled from DB on every request — no stale JWT values
+const requireBYVEnabled = async (req, res, next) => {
+  try {
+    // customerId may be a populated object, a plain object, or a raw ObjectId string
+    const rawCustomerId = req.user.customerId;
+    const customerId = rawCustomerId?._id ?? rawCustomerId;
+    if (!customerId) {
+      return res.status(403).json({ error: 'Access denied. No customer associated with this account.' });
+    }
+    const customer = await Customer.findById(customerId).select('settings.byvEnabled');
+    if (!customer || !customer.settings?.byvEnabled) {
+      return res.status(403).json({ error: 'Access denied. Bring Your Own Vendor feature is not enabled for your account.' });
+    }
+    req.byvCustomerId = customer._id;
+    next();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to verify BYV access.' });
+  }
+};
+
+const blockBranchAdmin = (req, res, next) => {
+  if (req.user.userType === 'branch_admin' || req.user.role === 'branch_admin') {
+    return res.status(403).json({ error: 'Access denied. Branch Admins cannot access vendor management.' });
+  }
+  next();
+};
+
 module.exports = {
   authenticate,
   authorize,
@@ -358,5 +386,7 @@ module.exports = {
   hidePricingForBranchAdmin,
   restrictBranchAdminAccess,
   filterBranchData,
-  preventCrossBranchAccess
+  preventCrossBranchAccess,
+  requireBYVEnabled,
+  blockBranchAdmin
 };

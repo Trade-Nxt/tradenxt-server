@@ -7,6 +7,14 @@ const vendorCatalogRequestSchema = new mongoose.Schema({
   filePath: { type: String, required: true },
   fileUrl: { type: String, required: true },
   fileSize: { type: Number },
+  status: {
+    type: String,
+    enum: ['pending', 'approved', 'rejected'],
+    default: 'pending'
+  },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  reviewedAt: { type: Date, default: null },
+  reviewNotes: { type: String, default: '' },
 }, { timestamps: true });
 
 vendorCatalogRequestSchema.index({ vendorId: 1, createdAt: -1 });

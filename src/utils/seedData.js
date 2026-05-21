@@ -80,7 +80,6 @@ const seedDefaultAdmin = async () => {
       await VendorMapping.create({ vendorId: vendor._id, serviceableLocations: { allIndia: true }, isActive: true });
       console.log('\u2705 VendorMapping created for vendor1');
     }
-    }
 
     // Seed Sharma Suppliers vendor
     const existingSharma = await User.findOne({ email: 'vendor2@tradenxt.com' });
@@ -139,7 +138,6 @@ const seedDefaultAdmin = async () => {
     if (!existingMapping2) {
       await VendorMapping.create({ vendorId: sharmaVendor._id, serviceableLocations: { allIndia: true }, isActive: true });
       console.log('\u2705 VendorMapping created for vendor2');
-    }
     }
   } catch (error) {
     logger.error('Error creating default users:', error);

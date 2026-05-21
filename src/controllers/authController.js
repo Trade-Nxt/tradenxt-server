@@ -95,7 +95,8 @@ const login = async (req, res) => {
         branchId: user.branchId,
         customerId: user.customerId?._id || user.customerId,
         canApproveOrders: user.canApproveOrders || false,
-        canCreateBranches: user.canCreateBranches || false
+        canCreateBranches: user.canCreateBranches || false,
+        byvEnabled: user.customerId?.settings?.byvEnabled || false
       },
       token: accessToken, // Add token field for vendor portal compatibility
       accessToken,
@@ -148,6 +149,18 @@ const logout = async (req, res) => {
 };
 
 const getMe = async (req, res) => {
+  // Re-fetch customer to get live byvEnabled value
+  let byvEnabled = false;
+  try {
+    const rawCustomerId = req.user.customerId;
+    const customerId = rawCustomerId?._id ?? rawCustomerId;
+    if (customerId) {
+      const Customer = require('../models/Customer');
+      const customer = await Customer.findById(customerId).select('settings.byvEnabled');
+      byvEnabled = customer?.settings?.byvEnabled || false;
+    }
+  } catch { /* non-fatal */ }
+
   // Determine display role based on user role and type
   let displayRole = req.user.role;
   if (req.user.role === 'central_admin') {
@@ -168,8 +181,9 @@ const getMe = async (req, res) => {
       displayRole: displayRole,
       userType: req.user.userType,
       branchId: req.user.branchId,
-      customerId: req.user.customerId?._id,
-      locationAccess: req.user.locationAccess
+      customerId: req.user.customerId?._id ?? req.user.customerId,
+      locationAccess: req.user.locationAccess,
+      byvEnabled
     }
   });
 };

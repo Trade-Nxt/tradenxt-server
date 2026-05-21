@@ -504,6 +504,26 @@ const uploadDocument = async (req, res) => {
   }
 };
 
+const toggleBYV = async (req, res) => {
+  try {
+    const newValue = req.body.byvEnabled;
+    if (typeof newValue !== 'boolean') {
+      return res.status(400).json({ error: 'byvEnabled must be a boolean' });
+    }
+
+    const customer = await Customer.findByIdAndUpdate(
+      req.params.id,
+      { $set: { 'settings.byvEnabled': newValue } },
+      { new: true, select: 'settings.byvEnabled companyName' }
+    );
+    if (!customer) return res.status(404).json({ error: 'Customer not found' });
+
+    res.json({ message: `BYV ${newValue ? 'enabled' : 'disabled'} successfully`, byvEnabled: newValue });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 module.exports = {
   createCustomer,
   getCustomers,
@@ -518,5 +538,6 @@ module.exports = {
   deleteCustomerUser,
   getOnboardingStatus,
   completeOnboardingStep,
-  uploadDocument
+  uploadDocument,
+  toggleBYV
 };

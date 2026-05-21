@@ -159,7 +159,7 @@ exports.createVendor = async (req, res) => {
 // Get all vendors with filters
 exports.getVendors = async (req, res) => {
   try {
-    const { status, category, city, state, search, page = 1, limit = 20 } = req.query;
+    const { status, category, city, state, search, ownerType, page = 1, limit = 20 } = req.query;
     
     const filter = {};
     
@@ -167,6 +167,7 @@ exports.getVendors = async (req, res) => {
     if (category) filter.categories = category;
     if (city) filter.serviceableCities = city;
     if (state) filter.serviceableStates = state;
+    if (ownerType) filter.ownerType = ownerType;
     
     if (search) {
       filter.$or = [

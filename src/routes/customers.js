@@ -13,7 +13,8 @@ const {
   deleteCustomerUser,
   getOnboardingStatus,
   completeOnboardingStep,
-  uploadDocument
+  uploadDocument,
+  toggleBYV
 } = require('../controllers/customerController');
 const {
   createBranch,
@@ -117,6 +118,9 @@ router.post('/:id/documents',
   upload.single('document'),
   uploadDocument
 );
+
+// BYV toggle — Super Admin only
+router.patch('/:id/byv', authorize([USER_ROLES.SUPER_ADMIN]), toggleBYV);
 
 // Branch Management
 router.get('/:id/branches', 

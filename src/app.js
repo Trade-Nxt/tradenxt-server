@@ -40,16 +40,15 @@ const vendorComparisonRoutes = require('./routes/vendorComparison');
 const vendorCatalogRequestRoutes = require('./routes/vendorCatalogRequests');
 const vendorRequestRoutes = require('./routes/vendorRequests');
 const clientRateCardRoutes = require('./routes/clientRateCards');
+const clientVendorRoutes = require('./routes/clientVendor');
 
 const app = express();
 
 // Connect to database
 connectDB().then(async () => {
-  // Seeding is DISABLED — run scripts manually:
-  //   npm run seed              → seed base data
-  //   npm run seed:vendors      → seed vendors
-  //   npm run seed:vendor-orders → seed vendor orders
-  
+  const { autoSeedDatabase } = require('./utils/autoSeed');
+  await autoSeedDatabase();
+
   // Start SLA monitoring cron job
   startSLAMonitoring();
 });
@@ -130,6 +129,7 @@ app.use('/api/v1/vendor-rate-contracts', vendorRateContractRoutes);
 app.use('/api/v1/vendor-comparison', vendorComparisonRoutes);
 app.use('/api/v1/vendor-catalog-requests', vendorCatalogRequestRoutes);
 app.use('/api/v1/client-rate-cards', clientRateCardRoutes);
+app.use('/api/v1/client-vendor', clientVendorRoutes);
 
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');

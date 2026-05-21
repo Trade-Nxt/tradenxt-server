@@ -16,6 +16,7 @@ exports.sendNotification = async (notificationData) => {
     const {
       userId,
       recipientRole = 'super_admin',
+      recipientUserId = null,
       type,
       title,
       message,
@@ -23,24 +24,20 @@ exports.sendNotification = async (notificationData) => {
       priority
     } = notificationData;
 
-    // Create notification
     const notification = new Notification({
-      recipientRole: recipientRole,
-      type: type,
-      message: message,
-      itemId: data?.vendorOrderId || data?.orderId || null,
+      recipientRole,
+      recipientUserId,
+      type,
+      message,
+      itemId: data?.vendorCatalogRequestId || data?.vendorOrderId || data?.orderId || null,
       isRead: false
     });
 
     await notification.save();
 
-    // TODO: In future, add real-time notification via WebSocket or push notifications
-    // TODO: Add email notifications for high priority items
-
     return notification;
   } catch (error) {
     console.error('Error sending notification:', error);
-    // Don't throw error to prevent blocking main operations
     return null;
   }
 };

@@ -185,7 +185,11 @@ const customerSchema = new mongoose.Schema({
       default: true
     },
     maxOrderValue: Number,
-    autoApprovalLimit: Number
+    autoApprovalLimit: Number,
+    byvEnabled: {
+      type: Boolean,
+      default: false
+    }
   },
   documents: [{
     type: {

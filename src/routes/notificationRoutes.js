@@ -7,7 +7,11 @@ const Notification = require('../models/Notification');
 router.get('/', authenticate, async (req, res) => {
   try {
     const role = req.user.role || req.user.userType;
-    const notifications = await Notification.find({ recipientRole: role })
+    // For central_admin: show notifications targeted to them specifically OR broadcast to their role (recipientUserId null)
+    const query = role === 'central_admin'
+      ? { recipientRole: role, $or: [{ recipientUserId: req.user._id }, { recipientUserId: null }] }
+      : { recipientRole: role };
+    const notifications = await Notification.find(query)
       .sort({ createdAt: -1 })
       .limit(20);
     res.json({ notifications });
@@ -30,7 +34,10 @@ router.patch('/:id/read', authenticate, async (req, res) => {
 router.patch('/read-all', authenticate, async (req, res) => {
   try {
     const role = req.user.role || req.user.userType;
-    await Notification.updateMany({ recipientRole: role, isRead: false }, { isRead: true });
+    const query = role === 'central_admin'
+      ? { recipientRole: role, isRead: false, $or: [{ recipientUserId: req.user._id }, { recipientUserId: null }] }
+      : { recipientRole: role, isRead: false };
+    await Notification.updateMany(query, { isRead: true });
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

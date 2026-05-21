@@ -154,6 +154,18 @@ const vendorSchema = new mongoose.Schema({
   },
   verifiedAt: Date,
   
+  // BYV: ownership fields
+  ownerType: {
+    type: String,
+    enum: ['tradenxt', 'client'],
+    default: 'tradenxt'
+  },
+  ownerClientId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer',
+    default: null
+  },
+
   isActive: {
     type: Boolean,
     default: true
@@ -177,14 +189,14 @@ vendorSchema.pre('save', async function(next) {
   next();
 });
 
-// Indexes for efficient queries
-vendorSchema.index({ vendorCode: 1 });
-vendorSchema.index({ gstin: 1 });
+// Indexes for efficient queries — vendorCode and gstin already indexed via schema unique:true
 vendorSchema.index({ status: 1 });
 vendorSchema.index({ isActive: 1 });
 vendorSchema.index({ 'contactPerson.email': 1 });
 vendorSchema.index({ categories: 1 });
 vendorSchema.index({ serviceableCities: 1 });
 vendorSchema.index({ serviceableStates: 1 });
+vendorSchema.index({ ownerType: 1 });
+vendorSchema.index({ ownerClientId: 1 });
 
 module.exports = mongoose.model('Vendor', vendorSchema);
