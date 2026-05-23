@@ -717,60 +717,115 @@ const seedDatabase = async () => {
     });
     console.log('✅ Created vendor mapping for: Sharma Industrial Supplies');
 
-    // ── Rate Cards for both vendors ──
-    const validTo = new Date();
-    validTo.setFullYear(validTo.getFullYear() + 1);
+    // ── Rate Cards for both vendors, linked to clients ──
+    const now = new Date();
+    const sixMonthsAgo = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
+    const mainCustomers = customers.filter(c => c.customerType === 'main_admin');
+
+    const randomPastDate = () => new Date(sixMonthsAgo.getTime() + Math.random() * (now.getTime() - sixMonthsAgo.getTime()));
+    const randomFutureDate = (from) => new Date(from.getTime() + (180 + Math.random() * 185) * 24 * 60 * 60 * 1000);
+
+    // 2 vendors × 5 clients × 10 products = 100 rate cards
+    // Status distribution per card index (i = 0..9 across products):
+    //   products 0-4  → active        (50 cards)
+    //   products 5-6  → inactive      (20 cards)
+    //   products 7-8  → pending_approval (20 cards)
+    //   product  9    → rejected      (10 cards)
+    const rateCardProducts = createdProducts.slice(0, 10);
     let rateCardCount = 0;
 
-    for (const product of createdProducts) {
+    const statusForProduct = (pi) => {
+      if (pi <= 4) return 'active';
+      if (pi <= 6) return 'inactive';
+      if (pi <= 8) return 'pending_approval';
+      return 'rejected';
+    };
+
+    const rejectionNotes = [
+      'Price too high compared to market rate',
+      'HSN code mismatch — please verify and resubmit',
+      'Validity period too short, minimum 6 months required',
+    ];
+
+    for (let pi = 0; pi < rateCardProducts.length; pi++) {
+      const product = rateCardProducts[pi];
       const basePrice1 = product.pricing.basePrice;
-      const basePrice2 = Math.floor(basePrice1 * (0.88 + Math.random() * 0.2));
+      const basePrice2 = Math.floor(basePrice1 * (0.88 + Math.random() * 0.12));
+      const approvalStatus = statusForProduct(pi);
 
-      await VendorRateCard.create({
-        vendorId: vendor1._id,
-        productId: product._id,
-        basePrice: basePrice1,
-        unit: 'pcs',
-        hsnCode: product.pricing.hsnCode,
-        gstRate: 18,
-        moq: 1,
-        leadTimeDays: 7,
-        validFrom: new Date(),
-        validTo,
-        isActive: true,
-        cityPricing: [
-          { city: 'Mumbai', state: 'Maharashtra', price: Math.floor(basePrice1 * 0.93) },
-          { city: 'Pune', state: 'Maharashtra', price: Math.floor(basePrice1 * 0.96) },
-          { city: 'Delhi', state: 'Delhi', price: Math.floor(basePrice1 * 1.08) },
-          { city: 'Chennai', state: 'Tamil Nadu', price: Math.floor(basePrice1 * 1.03) }
-        ]
-      });
+      for (const client of mainCustomers) {
+        const clientMultiplier1 = 0.90 + Math.random() * 0.15;
+        const clientMultiplier2 = 0.88 + Math.random() * 0.15;
 
-      await VendorRateCard.create({
-        vendorId: vendor2._id,
-        productId: product._id,
-        basePrice: basePrice2,
-        unit: 'pcs',
-        hsnCode: product.pricing.hsnCode,
-        gstRate: 18,
-        moq: 1,
-        leadTimeDays: 5,
-        validFrom: new Date(),
-        validTo,
-        isActive: true,
-        cityPricing: [
-          { city: 'Mumbai', state: 'Maharashtra', price: Math.floor(basePrice2 * 0.95) },
-          { city: 'Delhi', state: 'Delhi', price: Math.floor(basePrice2 * 1.05) }
-        ]
-      });
-      rateCardCount += 2;
+        const extra1 = approvalStatus === 'rejected'
+          ? { approvalNote: rejectionNotes[rateCardCount % rejectionNotes.length] }
+          : {};
+        const extra2 = approvalStatus === 'rejected'
+          ? { approvalNote: rejectionNotes[(rateCardCount + 1) % rejectionNotes.length] }
+          : {};
+
+        const validFrom1 = randomPastDate();
+        const validFrom2 = randomPastDate();
+
+        await VendorRateCard.create({
+          vendorId: vendor1._id,
+          customerId: client._id,
+          productId: product._id,
+          basePrice: Math.floor(basePrice1 * clientMultiplier1),
+          unit: 'pcs',
+          hsnCode: product.pricing.hsnCode,
+          gstRate: 18,
+          moq: 1,
+          leadTimeDays: 7,
+          validFrom: validFrom1,
+          validTo: randomFutureDate(validFrom1),
+          approvalStatus,
+          cityPricing: [
+            { city: 'Mumbai', state: 'Maharashtra', price: Math.floor(basePrice1 * clientMultiplier1 * 0.93) },
+            { city: 'Pune',   state: 'Maharashtra', price: Math.floor(basePrice1 * clientMultiplier1 * 0.96) },
+            { city: 'Delhi',  state: 'Delhi',       price: Math.floor(basePrice1 * clientMultiplier1 * 1.08) },
+          ],
+          bulkSlabs: [
+            { minQty: 10, maxQty: 49,   price: Math.floor(basePrice1 * clientMultiplier1 * 0.95) },
+            { minQty: 50, maxQty: null, price: Math.floor(basePrice1 * clientMultiplier1 * 0.90) }
+          ],
+          notes: `Rate card for ${client.companyName}`,
+          ...extra1
+        });
+        rateCardCount++;
+
+        await VendorRateCard.create({
+          vendorId: vendor2._id,
+          customerId: client._id,
+          productId: product._id,
+          basePrice: Math.floor(basePrice2 * clientMultiplier2),
+          unit: 'pcs',
+          hsnCode: product.pricing.hsnCode,
+          gstRate: 18,
+          moq: 1,
+          leadTimeDays: 5,
+          validFrom: validFrom2,
+          validTo: randomFutureDate(validFrom2),
+          approvalStatus,
+          cityPricing: [
+            { city: 'Mumbai', state: 'Maharashtra', price: Math.floor(basePrice2 * clientMultiplier2 * 0.95) },
+            { city: 'Delhi',  state: 'Delhi',       price: Math.floor(basePrice2 * clientMultiplier2 * 1.05) }
+          ],
+          bulkSlabs: [
+            { minQty: 20, maxQty: null, price: Math.floor(basePrice2 * clientMultiplier2 * 0.92) }
+          ],
+          notes: `Rate card for ${client.companyName}`,
+          ...extra2
+        });
+        rateCardCount++;
+      }
     }
-    console.log(`✅ Created ${rateCardCount} rate cards (both vendors, all products)`);
+    console.log(`✅ Created ${rateCardCount} vendor rate cards (active: 50, inactive: 20, pending: 20, rejected: 10)`);
 
     // ── Vendor Rate Contracts (2 per vendor) ──
-    const now = new Date();
-    const sixMonthsLater = new Date(now.getTime() + 180 * 24 * 60 * 60 * 1000);
-    const oneYearLater = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+    const contractNow = new Date();
+    const sixMonthsLater = new Date(contractNow.getTime() + 180 * 24 * 60 * 60 * 1000);
+    const oneYearLater = new Date(contractNow.getTime() + 365 * 24 * 60 * 60 * 1000);
     const contractProducts = createdProducts.slice(0, 4);
 
     const vendorContractConfigs = [
@@ -811,13 +866,13 @@ const seedDatabase = async () => {
             price: Math.floor(p.pricing.basePrice * (0.83 + ci * 0.03))
           }))
         })),
-        validFrom: now,
+        validFrom: contractNow,
         validTo: oneYearLater,
         paymentTerms: cfg.paymentTerms,
         deliveryTerms: `Delivery within ${cfg.leadTime} business days`,
         defaultLeadTimeDays: cfg.leadTime,
         status: 'active',
-        approvedAt: now
+        approvedAt: contractNow
       });
       console.log(`✅ Created rate contract: ${std.contractNumber} - ${std.title}`);
 
@@ -840,13 +895,13 @@ const seedDatabase = async () => {
             price: Math.floor(p.pricing.basePrice * (0.73 + ci * 0.03))
           }))
         })),
-        validFrom: now,
+        validFrom: contractNow,
         validTo: sixMonthsLater,
         paymentTerms: 'Net 45',
         deliveryTerms: `Bulk delivery within ${cfg.leadTime + 2} business days`,
         defaultLeadTimeDays: cfg.leadTime + 2,
         status: 'active',
-        approvedAt: now
+        approvedAt: contractNow
       });
       console.log(`✅ Created rate contract: ${bulk.contractNumber} - ${bulk.title}`);
     }
@@ -859,7 +914,6 @@ const seedDatabase = async () => {
     clientRateCardValidTo.setFullYear(clientRateCardValidTo.getFullYear() + 1);
 
     // Get main_admin customers and their branches
-    const mainCustomers = customers.filter(c => c.customerType === 'main_admin');
     const branchCustomers = customers.filter(c => c.customerType === 'branch');
 
     for (const mainCustomer of mainCustomers) {
@@ -987,7 +1041,7 @@ const seedDatabase = async () => {
     console.log(`   - Users: ${users.length + 2} (all active)`);
     console.log(`   - Vendors: 2`);
     console.log(`   - Vendor Mappings: 2`);
-    console.log(`   - Rate Cards: ${rateCardCount}`);
+    console.log(`   - Rate Cards: ${rateCardCount} (2 vendors × 5 clients × 10 products)`);
     console.log(`   - Rate Contracts: 4 (2 per vendor)`);
     console.log(`   - Client Rate Cards: ${clientRateCardCount}`);
     console.log('\n🔑 Login Credentials:');

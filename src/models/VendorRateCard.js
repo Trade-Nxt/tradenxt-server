@@ -6,6 +6,11 @@ const vendorRateCardSchema = new mongoose.Schema({
     ref: 'Vendor',
     required: true
   },
+  customerId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer',
+    required: true
+  },
   productId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Product',
@@ -76,11 +81,18 @@ const vendorRateCardSchema = new mongoose.Schema({
     required: true
   },
 
-  // Status
-  isActive: {
-    type: Boolean,
-    default: true
+  // Status / approval
+  approvalStatus: {
+    type: String,
+    enum: ['active', 'inactive', 'pending_approval', 'rejected'],
+    default: 'pending_approval'
   },
+  approvalNote: { type: String, trim: true },
+  approvedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  approvedAt: { type: Date },
   notes: { type: String, trim: true },
 
   createdBy: {
@@ -89,10 +101,11 @@ const vendorRateCardSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-// Compound unique: one active rate card per vendor+product at a time
-vendorRateCardSchema.index({ vendorId: 1, productId: 1, isActive: 1 });
-vendorRateCardSchema.index({ vendorId: 1, isActive: 1 });
-vendorRateCardSchema.index({ productId: 1, isActive: 1 });
+// Compound unique: one active rate card per vendor+customer+product at a time
+vendorRateCardSchema.index({ vendorId: 1, customerId: 1, productId: 1, approvalStatus: 1 });
+vendorRateCardSchema.index({ vendorId: 1, customerId: 1, approvalStatus: 1 });
+vendorRateCardSchema.index({ customerId: 1, approvalStatus: 1 });
+vendorRateCardSchema.index({ productId: 1, approvalStatus: 1 });
 vendorRateCardSchema.index({ validFrom: 1, validTo: 1 });
 
 // Sort bulk slabs by minQty before save
@@ -132,30 +145,34 @@ vendorRateCardSchema.methods.getEffectivePrice = function(city, quantity) {
 // Check if currently valid
 vendorRateCardSchema.methods.isCurrentlyValid = function() {
   const now = new Date();
-  return this.isActive && now >= this.validFrom && now <= this.validTo;
+  return this.approvalStatus === 'active' && now >= this.validFrom && now <= this.validTo;
 };
 
-// Static: get active rate card for vendor + product
-vendorRateCardSchema.statics.getActiveRateCard = async function(vendorId, productId) {
+// Static: get active rate card for vendor + customer + product
+vendorRateCardSchema.statics.getActiveRateCard = async function(vendorId, customerId, productId) {
   const now = new Date();
-  return this.findOne({
+  const filter = {
     vendorId,
     productId,
-    isActive: true,
+    approvalStatus: 'active',
     validFrom: { $lte: now },
     validTo: { $gte: now }
-  }).sort({ createdAt: -1 });
+  };
+  if (customerId) filter.customerId = customerId;
+  return this.findOne(filter).sort({ createdAt: -1 });
 };
 
 // Static: get all active rate cards for a vendor
-vendorRateCardSchema.statics.getVendorRateCards = async function(vendorId) {
+vendorRateCardSchema.statics.getVendorRateCards = async function(vendorId, customerId) {
   const now = new Date();
-  return this.find({
+  const filter = {
     vendorId,
-    isActive: true,
+    approvalStatus: 'active',
     validFrom: { $lte: now },
     validTo: { $gte: now }
-  }).populate('productId', 'name sku categoryId');
+  };
+  if (customerId) filter.customerId = customerId;
+  return this.find(filter).populate('productId', 'name sku categoryId');
 };
 
 module.exports = mongoose.model('VendorRateCard', vendorRateCardSchema);
