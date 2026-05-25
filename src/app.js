@@ -11,7 +11,9 @@ const { startSLAMonitoring } = require('./jobs/slaMonitor');
 
 // Route imports
 const authRoutes = require('./routes/auth');
+const roleVerifyRoutes = require('./routes/roleVerifyRoutes');
 const customerRoutes = require('./routes/customers');
+const bulkCustomerRoutes = require('./routes/bulkCustomerRoutes');
 const userRoutes = require('./routes/users');
 const categoryRoutes = require('./routes/categories');
 const productRoutes = require('./routes/products');
@@ -79,8 +81,8 @@ const limiter = rateLimit({
 app.use(limiter);
 
 // Body parsing middleware
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Serve static files
 app.use('/uploads', express.static('uploads'));
@@ -99,6 +101,8 @@ app.get('/health', (req, res) => {
 
 // API routes
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/auth', roleVerifyRoutes);
+app.use('/api/v1/customers', bulkCustomerRoutes);
 app.use('/api/v1/customers', customerRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/categories', categoryRoutes);

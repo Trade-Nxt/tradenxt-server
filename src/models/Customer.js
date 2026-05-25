@@ -70,6 +70,12 @@ const customerSchema = new mongoose.Schema({
     country:      { type: String, default: 'India' }
   },
   gstNumber: String,
+  gstNumbers: [
+    {
+      number: { type: String, required: false },
+      state:  { type: String, required: false }
+    }
+  ],
   panNumber: String,
   contactDetails: {
     primaryContact: {

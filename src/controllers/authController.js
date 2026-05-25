@@ -4,7 +4,7 @@ const { generateTokens } = require('../config/auth');
 
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, loginType } = req.body;
 
     // Validate input
     if (!email || !password) {
@@ -15,15 +15,19 @@ const login = async (req, res) => {
     if (email === 'admin@tradenxt.com' && password === 'tradenxt123') {
       const { accessToken, refreshToken } = generateTokens('admin');
       return res.json({
+        success: true,
         message: 'Login successful',
+        token: accessToken,
         user: {
           id: 'admin',
           email: 'admin@tradenxt.com',
           firstName: 'TradeNXT',
           lastName: 'Admin',
+          name: 'TradeNXT Admin',
           role: 'super_admin',
           displayRole: 'Super Admin',
-          userType: 'super_admin'
+          userType: 'super_admin',
+          companyId: null
         },
         accessToken,
         refreshToken
@@ -41,11 +45,20 @@ const login = async (req, res) => {
     console.log(`[Login] email=${email}, userFound=${!!user}, role=${user?.role}, isActive=${user?.isActive}, vendorId=${user?.vendorId}`);
     
     if (!user || !user.isActive) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     if (user.isLocked()) {
       return res.status(401).json({ error: 'Account temporarily locked' });
+    }
+
+    // Validate loginType matches user's actual role from DB
+    if (loginType) {
+      const expectedRole = loginType === 'central' ? 'central_admin' : 'branch_admin';
+      if (user.role !== expectedRole) {
+        const label = loginType === 'central' ? 'Central Admin' : 'Branch Admin';
+        return res.status(401).json({ success: false, message: `This account is not a ${label}. Please use the correct login type.` });
+      }
     }
 
     const isMatch = await user.comparePassword(password);
@@ -59,7 +72,7 @@ const login = async (req, res) => {
       }
       
       await user.save();
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     // Reset login attempts on successful login
@@ -83,22 +96,25 @@ const login = async (req, res) => {
     }
 
     const responseData = {
+      success: true,
       message: 'Login successful',
+      token: accessToken,
       user: {
         id: user._id,
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        name: `${user.firstName} ${user.lastName}`.trim(),
         role: user.role,
         displayRole: displayRole,
         userType: user.userType,
         branchId: user.branchId,
         customerId: user.customerId?._id || user.customerId,
+        companyId: user.customerId?._id || user.customerId || null,
         canApproveOrders: user.canApproveOrders || false,
         canCreateBranches: user.canCreateBranches || false,
         byvEnabled: user.customerId?.settings?.byvEnabled || false
       },
-      token: accessToken, // Add token field for vendor portal compatibility
       accessToken,
       refreshToken
     };
