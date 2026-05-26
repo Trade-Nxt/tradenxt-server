@@ -1,17 +1,23 @@
 const Vendor = require('../models/Vendor');
 const User = require('../models/User');
+const Customer = require('../models/Customer');
 const VendorMapping = require('../models/VendorMapping');
 const { uploadToAzure } = require('../services/fileUpload');
-const { generateSecurePassword } = require('../utils/generatePassword');
-const { sendEmail } = require('../services/emailService');
 const { USER_ROLES } = require('../config/constants');
 
-// Create new vendor (onboarding)
+// Generate client-scoped vendor username: clientFirstName-Ven000N
+const generateVendorUsername = async (clientId) => {
+  const client = await Customer.findById(clientId).select('companyName');
+  const prefix = (client?.companyName || 'vendor').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+  const count = await User.countDocuments({ vendorClientId: clientId, userType: 'vendor' });
+  return `${prefix}-Ven000${count + 1}`;
+};
+
+// Create new vendor (onboarding) — no password created here
 exports.createVendor = async (req, res) => {
   try {
     const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, categories, settings } = req.body;
 
-    // Map frontend payload to Vendor model shape
     const vendorPayload = {
       companyName,
       gstin: gstNumber || undefined,
@@ -58,7 +64,7 @@ exports.createVendor = async (req, res) => {
     const vendor = new Vendor(vendorPayload);
     await vendor.save();
 
-    // Auto-create VendorMapping so this vendor is eligible for order routing
+    // Auto-create VendorMapping
     try {
       const mappingCategories = (categories || []).map(c => c.categoryId).filter(Boolean).map(id => ({ categoryId: id, isActive: true }));
       await VendorMapping.create({
@@ -68,91 +74,125 @@ exports.createVendor = async (req, res) => {
         isActive: true,
         leadTimeDays: vendorPayload.leadTimeDays || 7,
       });
-      console.log(`[VendorMapping] Created for vendor ${vendor._id}`);
     } catch (mappingErr) {
       console.error('[VendorMapping] Failed to create (non-fatal):', mappingErr.message);
     }
 
-    let credentialsSent = false;
-    let userCreationError = null;
-
-    // If portal access enabled, create user and send credentials
-    if (settings?.portalAccess && contactDetails?.email) {
-      try {
-        // Check if user already exists
-        const vendorEmail = contactDetails.email.toLowerCase().trim();
-        const existingUser = await User.findOne({ email: vendorEmail });
-        if (existingUser) {
-          userCreationError = 'A user with this email already exists. Vendor created but portal login was not set up.';
-        } else {
-          // Use admin-provided password, or fall back to auto-generated
-          const vendorPassword = settings.password || generateSecurePassword(10);
-          console.log(`[Vendor Portal] Creating user for ${contactDetails.email}, password provided: ${!!settings.password}`);
-          const nameParts = (contactDetails.primaryContact || 'Vendor User').split(' ');
-
-          const user = new User({
-            email: vendorEmail,
-            password: vendorPassword,
-            firstName: nameParts[0] || 'Vendor',
-            lastName: nameParts.slice(1).join(' ') || 'User',
-            phone: contactDetails.phone || '',
-            role: USER_ROLES.VENDOR,
-            userType: 'vendor',
-            vendorId: vendor._id,
-            isActive: true,
-          });
-          await user.save();
-          console.log(`[Vendor Portal] User created successfully for ${contactDetails.email}, userId: ${user._id}`);
-          credentialsSent = true;
-
-          // Send credentials email — non-blocking, failure won't affect user creation
-          try {
-            const portalUrl = process.env.VENDOR_PORTAL_URL || 'https://vendor.tradenxt.com';
-            const passwordDisplay = settings.password ? '(the password set by your admin)' : vendorPassword;
-            await sendEmail(
-              contactDetails.email,
-              'Welcome to TradeNXT Vendor Portal - Your Login Credentials',
-              `<h2>Welcome to TradeNXT Vendor Portal!</h2>
-              <p>Dear ${contactDetails.primaryContact},</p>
-              <p>Your vendor account for <strong>${companyName}</strong> has been created.</p>
-              <h3>Login Credentials:</h3>
-              <p><strong>Portal URL:</strong> <a href="${portalUrl}">${portalUrl}</a></p>
-              <p><strong>Email:</strong> ${contactDetails.email}</p>
-              <p><strong>Password:</strong> ${passwordDisplay}</p>
-              <p><strong>Vendor Code:</strong> ${vendor.vendorCode}</p>
-              <br/>
-              <p>Please log in and change your password at your earliest convenience.</p>
-              <p>Best regards,<br/>TradeNXT Team</p>`
-            );
-          } catch (emailError) {
-            console.error('Email sending failed (non-critical):', emailError.message);
-          }
-        }
-      } catch (userError) {
-        console.error('Failed to create vendor user or send email:', userError.message);
-        userCreationError = `Vendor created but portal user setup failed: ${userError.message}`;
+    // Create vendor User record (no password yet — pending credential setup)
+    // Super admin vendors are scoped to a pseudo "tradenxt" client — use a fixed clientId placeholder
+    // We use vendor._id as vendorClientId sentinel for super-admin-created vendors
+    let username = null;
+    try {
+      // Use a loop to guarantee a unique username even if prior creations failed
+      let count = await User.countDocuments({ vendorClientId: null, userType: 'vendor' });
+      let candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
+      while (await User.exists({ username: candidate })) {
+        count++;
+        candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
       }
+      username = candidate;
+      const nameParts = (contactDetails?.primaryContact || 'Vendor User').split(' ');
+      const user = new User({
+        username,
+        email: contactDetails?.email ? contactDetails.email.toLowerCase().trim() : undefined,
+        firstName: nameParts[0] || 'Vendor',
+        lastName: nameParts.slice(1).join(' ') || 'User',
+        phone: contactDetails?.phone || '',
+        role: USER_ROLES.VENDOR,
+        userType: 'vendor',
+        vendorId: vendor._id,
+        vendorClientId: null, // tradenxt-managed
+        isActive: true,
+      });
+      await user.save();
+    } catch (userErr) {
+      console.error('[Vendor] Failed to create user record (non-fatal):', userErr.message);
     }
 
     res.status(201).json({
       success: true,
-      message: userCreationError || 'Vendor created successfully',
+      message: 'Vendor created successfully. Set credentials from Vendor Configurations.',
       data: {
-        vendor: {
-          id: vendor._id,
-          vendorCode: vendor.vendorCode,
-          companyName: vendor.companyName,
-        },
-        credentialsSent,
-        userCreationError: userCreationError || null,
+        vendor: { id: vendor._id, vendorCode: vendor.vendorCode, companyName: vendor.companyName },
+        username,
+        credentialsPending: true,
       }
     });
   } catch (error) {
     console.error('Error creating vendor:', error);
-    res.status(400).json({
-      success: false,
-      error: error.message
+    res.status(400).json({ success: false, error: error.message });
+  }
+};
+
+// Set vendor password (super admin only) — locked for 90 days after setting
+// Works for both super-admin-created vendors (vendorClientId: null) and BYV vendors
+exports.setVendorPassword = async (req, res) => {
+  try {
+    const { password } = req.body;
+    if (!password || password.length < 6) {
+      return res.status(400).json({ success: false, error: 'Password must be at least 6 characters' });
+    }
+
+    const vendor = await Vendor.findById(req.params.id);
+    if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found' });
+
+    // Find the vendor user regardless of vendorClientId — super admin manages all
+    const user = await User.findOne({ vendorId: req.params.id, userType: 'vendor' });
+    if (!user) return res.status(404).json({ success: false, error: 'Vendor user account not found' });
+
+    // Enforce 90-day lock
+    if (user.passwordSetAt) {
+      const daysSinceSet = (Date.now() - user.passwordSetAt.getTime()) / (1000 * 60 * 60 * 24);
+      if (daysSinceSet < 90) {
+        const daysLeft = Math.ceil(90 - daysSinceSet);
+        return res.status(400).json({ success: false, error: `Password cannot be changed for ${daysLeft} more day(s). It was last set ${Math.floor(daysSinceSet)} day(s) ago.` });
+      }
+    }
+
+    user.password = password;
+    user.passwordSetAt = new Date();
+    user.passwordSetBy = req.user._id;
+    user.isActive = true; // ensure account is active when password is set
+    await user.save();
+
+    res.json({ success: true, message: 'Vendor password set successfully', data: { username: user.username } });
+  } catch (error) {
+    console.error('Error setting vendor password:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+// Get vendor credentials info — works for both super-admin and BYV vendors
+exports.getVendorCredentials = async (req, res) => {
+  try {
+    const user = await User.findOne({ vendorId: req.params.id, userType: 'vendor' }).select('username passwordSetAt passwordSetBy vendorClientId isActive loginAttempts lockUntil');
+    if (!user) return res.status(404).json({ success: false, error: 'Vendor user account not found' });
+
+    const passwordPending = !user.passwordSetAt;
+    let canChangePassword = true;
+    let daysUntilChangeable = 0;
+    if (user.passwordSetAt) {
+      const daysSinceSet = (Date.now() - user.passwordSetAt.getTime()) / (1000 * 60 * 60 * 24);
+      if (daysSinceSet < 90) {
+        canChangePassword = false;
+        daysUntilChangeable = Math.ceil(90 - daysSinceSet);
+      }
+    }
+
+    res.json({
+      success: true,
+      data: {
+        username: user.username,
+        passwordPending,
+        canChangePassword,
+        daysUntilChangeable,
+        passwordSetAt: user.passwordSetAt,
+        isActive: user.isActive,
+        isLocked: !!(user.lockUntil && user.lockUntil > new Date()),
+      }
     });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
   }
 };
 
@@ -464,6 +504,22 @@ exports.uploadVendorDocument = async (req, res) => {
       success: false,
       error: error.message
     });
+  }
+};
+
+// Unlock vendor account (reset login attempts and lock)
+exports.unlockVendorAccount = async (req, res) => {
+  try {
+    const user = await User.findOne({ vendorId: req.params.id, userType: 'vendor' });
+    if (!user) return res.status(404).json({ success: false, error: 'Vendor user account not found' });
+
+    user.loginAttempts = 0;
+    user.lockUntil = undefined;
+    await user.save();
+
+    res.json({ success: true, message: 'Vendor account unlocked successfully' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
   }
 };
 

@@ -5,15 +5,40 @@ const { USER_ROLES } = require('../config/constants');
 const userSchema = new mongoose.Schema({
   email: {
     type: String,
-    required: true,
+    required: false,
     unique: true,
+    sparse: true,
     lowercase: true,
     trim: true
   },
+  // Vendor-specific username login (client-scoped)
+  username: {
+    type: String,
+    unique: true,
+    sparse: true,
+    lowercase: true,
+    trim: true
+  },
+  // Which client this vendor login belongs to (for client-scoped vendor logins)
+  vendorClientId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer',
+    default: null
+  },
   password: {
     type: String,
-    required: true,
+    required: false,
     minlength: 6
+  },
+  // Password management
+  passwordSetAt: {
+    type: Date,
+    default: null
+  },
+  passwordSetBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
   },
   firstName: {
     type: String,
@@ -92,11 +117,13 @@ const userSchema = new mongoose.Schema({
 
 userSchema.pre('save', async function(next) {
   if (!this.isModified('password')) return next();
+  if (!this.password) return next(); // skip hashing if no password set yet
   this.password = await bcrypt.hash(this.password, 12);
   next();
 });
 
 userSchema.methods.comparePassword = async function(password) {
+  if (!this.password) return false;
   return bcrypt.compare(password, this.password);
 };
 
@@ -108,6 +135,7 @@ userSchema.methods.isLocked = function() {
 userSchema.index({ customerId: 1 });
 userSchema.index({ branchId: 1 });
 userSchema.index({ userType: 1 });
-// Email index is already defined as unique in schema, no need to add here
+userSchema.index({ username: 1 });
+userSchema.index({ vendorClientId: 1 });
 
 module.exports = mongoose.model('User', userSchema);

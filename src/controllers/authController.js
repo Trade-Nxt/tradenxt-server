@@ -4,15 +4,16 @@ const { generateTokens } = require('../config/auth');
 
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, username, password } = req.body;
+    const identifier = username || email;
 
     // Validate input
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required' });
+    if (!identifier || !password) {
+      return res.status(400).json({ error: 'Username/email and password are required' });
     }
 
     // Hardcoded super admin login for dashboard access only
-    if (email === 'admin@tradenxt.com' && password === 'tradenxt123') {
+    if (identifier === 'admin@tradenxt.com' && password === 'tradenxt123') {
       const { accessToken, refreshToken } = generateTokens('admin');
       return res.json({
         message: 'Login successful',
@@ -32,16 +33,25 @@ const login = async (req, res) => {
 
     let user;
     try {
-      user = await User.findOne({ email: email.toLowerCase().trim() }).populate('customerId').populate('vendorId');
+      // Try username first (vendor login), then email
+      const query = identifier.includes('@')
+        ? { email: identifier.toLowerCase().trim() }
+        : { username: identifier.toLowerCase().trim() };
+      user = await User.findOne(query).populate('customerId').populate('vendorId');
     } catch (dbError) {
       console.error('Database error during login:', dbError);
       return res.status(500).json({ error: 'Database connection error. Please try again.' });
     }
 
-    console.log(`[Login] email=${email}, userFound=${!!user}, role=${user?.role}, isActive=${user?.isActive}, vendorId=${user?.vendorId}`);
-    
+    console.log(`[Login] identifier=${identifier}, userFound=${!!user}, role=${user?.role}, isActive=${user?.isActive}, vendorId=${user?.vendorId}`);
+
     if (!user || !user.isActive) {
       return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    // Vendor users must have a password set
+    if (user.userType === 'vendor' && !user.password) {
+      return res.status(401).json({ error: 'Credentials not yet configured. Please contact your admin.' });
     }
 
     if (user.isLocked()) {
@@ -107,6 +117,8 @@ const login = async (req, res) => {
     if (user.role === 'vendor' && user.vendorId) {
       responseData.user.vendorId = user.vendorId._id || user.vendorId;
       responseData.user.isActive = user.isActive;
+      responseData.user.username = user.username;
+      responseData.user.vendorClientId = user.vendorClientId;
     }
 
     res.json(responseData);

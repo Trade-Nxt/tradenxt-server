@@ -1,9 +1,8 @@
 const Vendor = require('../models/Vendor');
 const User = require('../models/User');
+const Customer = require('../models/Customer');
 const VendorMapping = require('../models/VendorMapping');
 const VendorCatalogRequest = require('../models/VendorCatalogRequest');
-const { generateSecurePassword } = require('../utils/generatePassword');
-const { sendEmail } = require('../services/emailService');
 const { USER_ROLES } = require('../config/constants');
 
 // Central Admin onboards a private vendor under their company
@@ -73,80 +72,112 @@ exports.onboardVendor = async (req, res) => {
       console.error('[BYV VendorMapping] Failed to create (non-fatal):', mappingErr.message);
     }
 
-    let credentialsSent = false;
-    let userCreationError = null;
-    let generatedPassword = null;
-
-    if (settings?.portalAccess && contactDetails?.email) {
-      try {
-        const vendorEmail = contactDetails.email.toLowerCase().trim();
-        const existingUser = await User.findOne({ email: vendorEmail });
-        if (existingUser) {
-          userCreationError = 'A user with this email already exists. Vendor created but portal login was not set up.';
-        } else {
-          const vendorPassword = settings.password || generateSecurePassword(10);
-          const nameParts = (contactDetails.primaryContact || 'Vendor User').split(' ');
-          const user = new User({
-            email: vendorEmail,
-            password: vendorPassword,
-            firstName: nameParts[0] || 'Vendor',
-            lastName: nameParts.slice(1).join(' ') || 'User',
-            phone: contactDetails.phone || '',
-            role: USER_ROLES.VENDOR,
-            userType: 'vendor',
-            vendorId: vendor._id,
-            isActive: true,
-          });
-          await user.save();
-          credentialsSent = true;
-          // Store plain-text password for response (only returned in non-production)
-          generatedPassword = vendorPassword;
-
-          try {
-            const portalUrl = process.env.VENDOR_PORTAL_URL || 'https://vendor.tradenxt.com';
-            const passwordDisplay = settings.password ? '(the password set by your admin)' : vendorPassword;
-            await sendEmail(
-              contactDetails.email,
-              'Welcome to TradeNXT Vendor Portal - Your Login Credentials',
-              `<h2>Welcome to TradeNXT Vendor Portal!</h2>
-              <p>Dear ${contactDetails.primaryContact},</p>
-              <p>Your vendor account for <strong>${companyName}</strong> has been created.</p>
-              <h3>Login Credentials:</h3>
-              <p><strong>Portal URL:</strong> <a href="${portalUrl}">${portalUrl}</a></p>
-              <p><strong>Email:</strong> ${contactDetails.email}</p>
-              <p><strong>Password:</strong> ${passwordDisplay}</p>
-              <p><strong>Vendor Code:</strong> ${vendor.vendorCode}</p>
-              <br/>
-              <p>Please log in and change your password at your earliest convenience.</p>
-              <p>Best regards,<br/>TradeNXT Team</p>`
-            );
-          } catch (emailError) {
-            console.error('[BYV] Email sending failed (non-critical):', emailError.message);
-          }
-        }
-      } catch (userError) {
-        userCreationError = `Vendor created but portal user setup failed: ${userError.message}`;
+    // Create vendor User record with generated username (no password yet)
+    let username = null;
+    try {
+      const client = await Customer.findById(ownerClientId).select('companyName');
+      const prefix = (client?.companyName || 'vendor').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+      // Use a loop to guarantee a unique username even if prior creations failed
+      let count = await User.countDocuments({ vendorClientId: ownerClientId, userType: 'vendor' });
+      let candidate = `${prefix}-ven${String(count + 1).padStart(4, '0')}`;
+      while (await User.exists({ username: candidate })) {
+        count++;
+        candidate = `${prefix}-ven${String(count + 1).padStart(4, '0')}`;
       }
+      username = candidate;
+      const nameParts = (contactDetails?.primaryContact || 'Vendor User').split(' ');
+      const user = new User({
+        username,
+        email: contactDetails?.email ? contactDetails.email.toLowerCase().trim() : undefined,
+        firstName: nameParts[0] || 'Vendor',
+        lastName: nameParts.slice(1).join(' ') || 'User',
+        phone: contactDetails?.phone || '',
+        role: USER_ROLES.VENDOR,
+        userType: 'vendor',
+        vendorId: vendor._id,
+        vendorClientId: ownerClientId,
+        isActive: true,
+      });
+      await user.save();
+    } catch (userErr) {
+      console.error('[BYV] Failed to create user record (non-fatal):', userErr.message);
     }
 
     res.status(201).json({
       success: true,
-      message: userCreationError || 'Vendor onboarded successfully',
+      message: 'Vendor onboarded successfully. Set credentials from Vendor Configurations.',
       data: {
         vendor: { id: vendor._id, vendorCode: vendor.vendorCode, companyName: vendor.companyName },
-        credentialsSent,
-        userCreationError: userCreationError || null,
-        // Only returned outside production — use this to log in to the vendor portal
-        portalCredentials: credentialsSent && process.env.NODE_ENV !== 'production' ? {
-          email: contactDetails.email,
-          password: generatedPassword,
-          portalUrl: process.env.VENDOR_PORTAL_URL || 'http://localhost:5174'
-        } : null
+        username,
+        credentialsPending: true,
       }
     });
   } catch (error) {
     console.error('[BYV] Error onboarding vendor:', error);
     res.status(400).json({ success: false, error: error.message });
+  }
+};
+
+// Set vendor password (BYV central admin) — locked for 90 days
+exports.setVendorPassword = async (req, res) => {
+  try {
+    const { password } = req.body;
+    if (!password || password.length < 6) {
+      return res.status(400).json({ success: false, error: 'Password must be at least 6 characters' });
+    }
+
+    const vendor = await Vendor.findOne({ _id: req.params.id, ownerClientId: req.byvCustomerId });
+    if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found or access denied' });
+
+    const user = await User.findOne({ vendorId: req.params.id, vendorClientId: req.byvCustomerId, userType: 'vendor' });
+    if (!user) return res.status(404).json({ success: false, error: 'Vendor user account not found' });
+
+    if (user.passwordSetAt) {
+      const daysSinceSet = (Date.now() - user.passwordSetAt.getTime()) / (1000 * 60 * 60 * 24);
+      if (daysSinceSet < 90) {
+        const daysLeft = Math.ceil(90 - daysSinceSet);
+        return res.status(400).json({ success: false, error: `Password cannot be changed for ${daysLeft} more day(s).` });
+      }
+    }
+
+    user.password = password;
+    user.passwordSetAt = new Date();
+    user.passwordSetBy = req.user._id;
+    user.isActive = true; // ensure account is active when password is set
+    await user.save();
+
+    res.json({ success: true, message: 'Vendor password set successfully', data: { username: user.username } });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+// Get vendor credentials info (BYV central admin)
+exports.getVendorCredentials = async (req, res) => {
+  try {
+    const vendor = await Vendor.findOne({ _id: req.params.id, ownerClientId: req.byvCustomerId });
+    if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found or access denied' });
+
+    const user = await User.findOne({ vendorId: req.params.id, vendorClientId: req.byvCustomerId, userType: 'vendor' }).select('username passwordSetAt');
+    if (!user) return res.status(404).json({ success: false, error: 'Vendor user account not found' });
+
+    const passwordPending = !user.passwordSetAt;
+    let canChangePassword = true;
+    let daysUntilChangeable = 0;
+    if (user.passwordSetAt) {
+      const daysSinceSet = (Date.now() - user.passwordSetAt.getTime()) / (1000 * 60 * 60 * 24);
+      if (daysSinceSet < 90) {
+        canChangePassword = false;
+        daysUntilChangeable = Math.ceil(90 - daysSinceSet);
+      }
+    }
+
+    res.json({
+      success: true,
+      data: { username: user.username, passwordPending, canChangePassword, daysUntilChangeable, passwordSetAt: user.passwordSetAt }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
   }
 };
 
