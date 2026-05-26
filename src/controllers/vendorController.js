@@ -151,7 +151,7 @@ exports.setVendorPassword = async (req, res) => {
 
     user.password = password;
     user.passwordSetAt = new Date();
-    user.passwordSetBy = req.user._id;
+    user.passwordSetBy = req.user._id === 'admin' ? null : req.user._id;
     user.isActive = true; // ensure account is active when password is set
     await user.save();
 

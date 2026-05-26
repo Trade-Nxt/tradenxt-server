@@ -47,7 +47,7 @@ const login = async (req, res) => {
       return res.status(500).json({ error: 'Database connection error. Please try again.' });
     }
 
-    console.log(`[Login] identifier=${identifier}, userFound=${!!user}, role=${user?.role}, isActive=${user?.isActive}, vendorId=${user?.vendorId}`);
+    console.log(`[Login] identifier=${identifier}, userFound=${!!user}, role=${user?.role}, isActive=${user?.isActive}, vendorId=${user?.vendorId}, hasPassword=${!!user?.password}, isLocked=${user?.isLocked?.()}, loginAttempts=${user?.loginAttempts}`);
 
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
@@ -63,7 +63,7 @@ const login = async (req, res) => {
     }
 
     // Validate loginType matches user's actual role from DB
-    if (loginType) {
+    if (loginType && loginType !== 'vendor') {
       const expectedRole = loginType === 'central' ? 'central_admin' : 'branch_admin';
       if (user.role !== expectedRole) {
         const label = loginType === 'central' ? 'Central Admin' : 'Branch Admin';
