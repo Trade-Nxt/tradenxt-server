@@ -4,7 +4,7 @@ const { generateTokens } = require('../config/auth');
 
 const login = async (req, res) => {
   try {
-    const { email, username, password } = req.body;
+    const { email, username, password, loginType } = req.body;
     const identifier = username || email;
 
     // Validate input
