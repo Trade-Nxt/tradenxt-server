@@ -73,9 +73,19 @@ const productSchema = new mongoose.Schema({
   inventory: {
     unit: {
       type: String,
-      enum: ['piece', 'kg', 'meter', 'liter', 'box', 'set'],
+      enum: [
+        'mg', 'gram', 'kg', 'quintal', 'ton',
+        'ml', 'cl', 'liter', 'gallon', 'barrel', 'cubic_meter',
+        'mm', 'cm', 'meter', 'foot', 'yard', 'inch', 'sqft', 'sqmeter',
+        'piece', 'dozen', 'gross', 'pair', 'set', 'kit',
+        'box', 'carton', 'bundle', 'roll', 'bag', 'sack',
+        'tin', 'can', 'bottle', 'drum', 'pallet', 'strip', 'pack',
+        'kwh', 'unit'
+      ],
       required: true
     },
+    packSize:  { type: Number, default: 1,  min: 0.001 },
+    packLabel: { type: String, default: '', maxlength: 50 },
     minOrderQty: {
       type: Number,
       default: 1,

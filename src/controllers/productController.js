@@ -304,8 +304,16 @@ const bulkUpload = async (req, res) => {
 };
 
 const REQUIRED_COLUMNS = ['Name', 'Category ID', 'Base Price', 'GST Rate', 'HSN Code', 'Unit'];
-const VALID_UNITS = ['piece', 'kg', 'meter', 'liter', 'box', 'set'];
-const TEMPLATE_COLUMNS = ['SKU', 'Name', 'Description', 'Category ID', 'Brand', 'Base Price', 'MRP', 'GST Rate', 'HSN Code', 'Unit'];
+const VALID_UNITS = [
+  'mg', 'gram', 'kg', 'quintal', 'ton',
+  'ml', 'cl', 'liter', 'gallon', 'barrel', 'cubic_meter',
+  'mm', 'cm', 'meter', 'foot', 'yard', 'inch', 'sqft', 'sqmeter',
+  'piece', 'dozen', 'gross', 'pair', 'set', 'kit',
+  'box', 'carton', 'bundle', 'roll', 'bag', 'sack',
+  'tin', 'can', 'bottle', 'drum', 'pallet', 'strip', 'pack',
+  'kwh', 'unit'
+];
+const TEMPLATE_COLUMNS = ['SKU', 'Name', 'Description', 'Category ID', 'Brand', 'Base Price', 'MRP', 'GST Rate', 'HSN Code', 'Unit', 'Pack Size', 'Pack Label'];
 
 const excelBulkUpload = async (req, res) => {
   try {
@@ -369,7 +377,7 @@ const excelBulkUpload = async (req, res) => {
             gstRate: Number(row['GST Rate']),
             hsnCode: String(row['HSN Code']).trim()
           },
-          inventory: { unit }
+          inventory: { unit, packSize: row['Pack Size'] ? Number(row['Pack Size']) : 1, packLabel: row['Pack Label'] ? String(row['Pack Label']).trim() : '' }
         });
         await product.save();
 
@@ -400,7 +408,12 @@ const excelBulkUpload = async (req, res) => {
 
 const downloadTemplate = (req, res) => {
   const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_COLUMNS]);
+  const exampleRow = [
+    'PRD-001', 'Sample Product', 'Product description', 'IT-0001', 'BrandName',
+    100, 120, 18, '8471', 'piece', 1, ''
+  ];
+  const unitNote = [`Valid units: ${VALID_UNITS.join(', ')}`];
+  const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_COLUMNS, exampleRow, unitNote]);
   XLSX.utils.book_append_sheet(wb, ws, 'Products');
   const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
   res.setHeader('Content-Disposition', 'attachment; filename=product_upload_template.xlsx');

@@ -195,9 +195,20 @@ const productCreateSchema = z.object({
     hsnCode: z.string().min(1, 'HSN code is required')
   }),
   inventory: z.object({
-    unit: z.enum(['piece', 'kg', 'meter', 'liter', 'box', 'set']),
+    unit: z.enum([
+      'mg', 'gram', 'kg', 'quintal', 'ton',
+      'ml', 'cl', 'liter', 'gallon', 'barrel', 'cubic_meter',
+      'mm', 'cm', 'meter', 'foot', 'yard', 'inch', 'sqft', 'sqmeter',
+      'piece', 'dozen', 'gross', 'pair', 'set', 'kit',
+      'box', 'carton', 'bundle', 'roll', 'bag', 'sack',
+      'tin', 'can', 'bottle', 'drum', 'pallet', 'strip', 'pack',
+      'kwh', 'unit'
+    ]),
     minOrderQty: z.number().min(1).default(1),
     maxOrderQty: z.number().min(1).optional(),
+    packSize: z.number().min(0.001).optional(),
+    packLabel: z.string().max(50).optional(),
+    packUom: z.string().optional(),
     stockStatus: z.enum(['in_stock', 'low_stock', 'out_of_stock']).default('in_stock')
   }),
   tags: z.array(z.string()).optional()
