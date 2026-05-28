@@ -1,6 +1,5 @@
 const express = require('express');
 const {
-  createProduct,
   getProducts,
   getProduct,
   updateProduct,
@@ -16,8 +15,8 @@ const { authenticate, authorize, hidePricingForBranchAdmin } = require('../middl
 const { upload } = require('../services/azureStorage');
 const multer = require('multer');
 const excelUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
-const { validate, productCreateSchema } = require('../middleware/validation');
 const { USER_ROLES } = require('../config/constants');
+const productImageRoute = require('./product.routes');
 
 const router = express.Router();
 
@@ -27,12 +26,8 @@ router.use(authenticate);
 // Apply pricing filter middleware to all product routes
 router.use(hidePricingForBranchAdmin);
 
-// Product CRUD
-router.post('/', 
-  authorize([USER_ROLES.SUPER_ADMIN]),
-  validate(productCreateSchema),
-  createProduct
-);
+// POST / — multipart product creation with image upload (handled by product.routes.js)
+router.use('/', productImageRoute);
 
 router.get('/', getProducts);
 
@@ -52,7 +47,7 @@ router.get('/excel-template',
 );
 
 // Bulk operations
-router.post('/bulk-upload', 
+router.post('/bulk-upload',
   authorize([USER_ROLES.SUPER_ADMIN]),
   bulkUpload
 );
@@ -60,25 +55,25 @@ router.post('/bulk-upload',
 // Parameterized routes AFTER static routes
 router.get('/:id', getProduct);
 
-router.put('/:id', 
+router.put('/:id',
   authorize([USER_ROLES.SUPER_ADMIN]),
   updateProduct
 );
 
-router.delete('/:id', 
+router.delete('/:id',
   authorize([USER_ROLES.SUPER_ADMIN]),
   deleteProduct
 );
 
-// Image upload
-router.post('/:id/images', 
+// Image upload to existing product
+router.post('/:id/images',
   authorize([USER_ROLES.SUPER_ADMIN]),
   upload.array('images', 5),
   uploadProductImages
 );
 
 // Delete image
-router.delete('/:id/images/:imageIndex', 
+router.delete('/:id/images/:imageIndex',
   authorize([USER_ROLES.SUPER_ADMIN]),
   deleteProductImage
 );

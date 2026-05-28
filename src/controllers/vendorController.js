@@ -475,8 +475,9 @@ exports.uploadVendorDocument = async (req, res) => {
       });
     }
     
-    const fileUrl = await uploadToAzure(req.file, 'vendor-documents');
-    
+    const uploadResult = await uploadToAzure(req.file, 'vendor-documents');
+    const fileUrl = uploadResult.url;
+
     const vendor = await Vendor.findById(req.params.id);
     if (!vendor) {
       return res.status(404).json({
@@ -488,7 +489,8 @@ exports.uploadVendorDocument = async (req, res) => {
     vendor.documents.push({
       type,
       fileName: req.file.originalname,
-      filePath: fileUrl
+      filePath: fileUrl,
+      url: fileUrl
     });
     
     await vendor.save();

@@ -5,14 +5,14 @@ const fs = require('fs');
 const { compressImage } = require('./imageCompressor');
 
 // Check if Azure Storage is configured
-const useAzure = process.env.AZURE_STORAGE_ACCOUNT_NAME && process.env.AZURE_STORAGE_ACCOUNT_KEY;
+const useAzure = !!process.env.AZURE_STORAGE_CONNECTION_STRING;
 
 // Configure Azure Blob Storage
-const blobServiceClient = useAzure ? BlobServiceClient.fromConnectionString(
-  `DefaultEndpointsProtocol=https;AccountName=${process.env.AZURE_STORAGE_ACCOUNT_NAME};AccountKey=${process.env.AZURE_STORAGE_ACCOUNT_KEY};EndpointSuffix=core.windows.net`
-) : null;
+const blobServiceClient = useAzure
+  ? BlobServiceClient.fromConnectionString(process.env.AZURE_STORAGE_CONNECTION_STRING)
+  : null;
 
-const containerName = process.env.AZURE_STORAGE_CONTAINER_NAME || 'tradenxtstorage';
+const containerName = process.env.AZURE_CONTAINER_NAME || 'tradenxt-images';
 
 // Multer configuration for memory storage
 const storage = multer.memoryStorage();

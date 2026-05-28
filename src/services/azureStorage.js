@@ -62,7 +62,7 @@ const uploadToAzure = async (file, folder = 'documents') => {
   }
 
   // Use Azure Blob Storage if configured
-  const containerName = process.env.AZURE_STORAGE_CONTAINER || 'tradenxt';
+  const containerName = process.env.AZURE_CONTAINER_NAME || 'tradenxt-images';
   const containerClient = blobServiceClient.getContainerClient(containerName);
   
   // Create container if it doesn't exist
@@ -99,7 +99,7 @@ const deleteFromAzure = async (filePath) => {
     return true;
   }
 
-  const containerName = process.env.AZURE_STORAGE_CONTAINER || 'tradenxt';
+  const containerName = process.env.AZURE_CONTAINER_NAME || 'tradenxt-images';
   const containerClient = blobServiceClient.getContainerClient(containerName);
   const blockBlobClient = containerClient.getBlockBlobClient(filePath);
 

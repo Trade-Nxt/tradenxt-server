@@ -432,5 +432,6 @@ module.exports = {
   searchProducts,
   bulkUpload,
   excelBulkUpload,
-  downloadTemplate
+  downloadTemplate,
+  assignToAllCustomers
 };

@@ -134,6 +134,7 @@ const vendorSchema = new mongoose.Schema({
     },
     fileName: String,
     filePath: String,
+    url: String,
     uploadedAt: {
       type: Date,
       default: Date.now
