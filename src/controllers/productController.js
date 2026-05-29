@@ -313,7 +313,7 @@ const VALID_UNITS = [
   'tin', 'can', 'bottle', 'drum', 'pallet', 'strip', 'pack',
   'kwh', 'unit'
 ];
-const TEMPLATE_COLUMNS = ['SKU', 'Name', 'Description', 'Category ID', 'Brand', 'Base Price', 'MRP', 'GST Rate', 'HSN Code', 'Unit', 'Pack Size', 'Pack Label'];
+const TEMPLATE_COLUMNS = ['Name', 'Category ID', 'Brand', 'Unit', 'Pack Size', 'Pack Label', 'Pack UOM', 'Base Price', 'MRP', 'GST Rate', 'HSN Code', 'Min Order Qty', 'Description', 'Is Active'];
 
 const excelBulkUpload = async (req, res) => {
   try {
@@ -336,7 +336,6 @@ const excelBulkUpload = async (req, res) => {
       categoryMap[cat.categoryId] = cat._id;
     });
 
-    const customerId = req.user.customerId?._id || req.user.customerId || null;
     const results = { success: [], errors: [] };
 
     for (let i = 0; i < rows.length; i++) {
@@ -366,7 +365,6 @@ const excelBulkUpload = async (req, res) => {
       try {
         const basePrice = Number(row['Base Price']);
         const product = new Product({
-          sku: row['SKU'] || undefined,
           name: String(row['Name']).trim(),
           description: row['Description'] ? String(row['Description']).trim() : undefined,
           categoryId: resolvedCategoryId,
@@ -377,18 +375,17 @@ const excelBulkUpload = async (req, res) => {
             gstRate: Number(row['GST Rate']),
             hsnCode: String(row['HSN Code']).trim()
           },
-          inventory: { unit, packSize: row['Pack Size'] ? Number(row['Pack Size']) : 1, packLabel: row['Pack Label'] ? String(row['Pack Label']).trim() : '' }
+          inventory: {
+            unit,
+            minOrderQty: row['Min Order Qty'] ? parseInt(row['Min Order Qty']) : 1,
+            packSize: row['Pack Size'] ? Number(row['Pack Size']) : 1,
+            packLabel: row['Pack Label'] ? String(row['Pack Label']).trim() : '',
+            packUom: row['Pack UOM'] ? String(row['Pack UOM']).trim() : ''
+          },
+          isActive: row['Is Active'] !== undefined && row['Is Active'] !== '' ? String(row['Is Active']).toLowerCase() !== 'false' && row['Is Active'] !== '0' : true
         });
         await product.save();
-
-        // Auto-assign to customer's catalog so it shows up on the products page
-        if (customerId) {
-          await CustomerProductCatalog.create({
-            customerId,
-            productId: product._id,
-            customPrice: basePrice
-          }).catch(() => {}); // ignore duplicate
-        }
+        await assignToAllCustomers(product._id, basePrice);
 
         results.success.push({ row: rowNum, sku: product.sku, name: product.name });
       } catch (err) {
@@ -408,12 +405,7 @@ const excelBulkUpload = async (req, res) => {
 
 const downloadTemplate = (req, res) => {
   const wb = XLSX.utils.book_new();
-  const exampleRow = [
-    'PRD-001', 'Sample Product', 'Product description', 'IT-0001', 'BrandName',
-    100, 120, 18, '8471', 'piece', 1, ''
-  ];
-  const unitNote = [`Valid units: ${VALID_UNITS.join(', ')}`];
-  const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_COLUMNS, exampleRow, unitNote]);
+  const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_COLUMNS]);
   XLSX.utils.book_append_sheet(wb, ws, 'Products');
   const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
   res.setHeader('Content-Disposition', 'attachment; filename=product_upload_template.xlsx');

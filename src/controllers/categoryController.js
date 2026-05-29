@@ -174,7 +174,7 @@ const getCategoryHierarchy = async (req, res) => {
   }
 };
 
-const CATEGORY_TEMPLATE_COLUMNS = ['Category_ID', 'Level_1_Main_Category', 'Level_2_Sub_Category', 'Level_3_Product_Type', 'HSN_Code'];
+const CATEGORY_TEMPLATE_COLUMNS = ['Category ID', 'Main Category', 'Sub Category', 'Product Type', 'HSN Code', 'Is Active'];
 
 // Normalize categoryId: XX-001 → XX-0001, XX-0001 stays as-is
 const normalizeCategoryId = (id) => {
@@ -201,15 +201,15 @@ const excelCategoryUpload = async (req, res) => {
     const cols = Object.keys(rows[0]);
     const colMap = {
       categoryId: cols.find(c => /category.?id/i.test(c)),
-      level1: cols.find(c => /level.?1/i.test(c)),
-      level2: cols.find(c => /level.?2/i.test(c)),
-      level3: cols.find(c => /level.?3/i.test(c)),
+      level1: cols.find(c => /main.?category/i.test(c)),
+      level2: cols.find(c => /sub.?category/i.test(c)),
+      level3: cols.find(c => /product.?type/i.test(c)),
       hsnCode: cols.find(c => /hsn/i.test(c))
     };
 
     const missingCols = Object.entries(colMap).filter(([, v]) => !v).map(([k]) => k);
     if (missingCols.length > 0) {
-      return res.status(400).json({ error: `Could not detect required columns: ${missingCols.join(', ')}. Expected columns containing: Category_ID, Level_1, Level_2, Level_3, HSN_Code` });
+      return res.status(400).json({ error: `Could not detect required columns: ${missingCols.join(', ')}. Expected columns: Category ID, Main Category, Sub Category, Product Type, HSN Code` });
     }
 
     // Pre-load existing categoryIds for duplicate check
@@ -228,7 +228,7 @@ const excelCategoryUpload = async (req, res) => {
       const rawHsn = String(row[colMap.hsnCode] || '').trim();
 
       if (!rawId || !level1 || !level2 || !level3 || !rawHsn) {
-        results.errors.push({ row: rowNum, error: 'Missing required fields (Category ID, Level 1, Level 2, Level 3, HSN Code)', data: row });
+        results.errors.push({ row: rowNum, error: 'Missing required fields (Category ID, Main Category, Sub Category, Product Type, HSN Code)', data: row });
         continue;
       }
 
@@ -251,8 +251,10 @@ const excelCategoryUpload = async (req, res) => {
         continue;
       }
 
+      const isActive = row['Is Active'] !== undefined && row['Is Active'] !== '' ? String(row['Is Active']).toLowerCase() !== 'false' && row['Is Active'] !== '0' : true;
+
       try {
-        const category = new Category({ categoryId, level1MainCategory: level1, level2SubCategory: level2, level3ProductType: level3, hsnCode });
+        const category = new Category({ categoryId, level1MainCategory: level1, level2SubCategory: level2, level3ProductType: level3, hsnCode, isActive });
         await category.save();
         existing.add(categoryId);
         results.success.push({ row: rowNum, categoryId, path: `${level1} > ${level2} > ${level3}` });
