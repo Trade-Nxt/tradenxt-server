@@ -13,6 +13,9 @@ services:
       - JWT_EXPIRES_IN=7d
       - CORS_ORIGIN=http://localhost:3000
       - DISABLE_AUTO_SEED=true
+      - AZURE_STORAGE_ACCOUNT_NAME=${AZURE_STORAGE_ACCOUNT_NAME:-}
+      - AZURE_STORAGE_ACCOUNT_KEY=${AZURE_STORAGE_ACCOUNT_KEY:-}
+      - AZURE_STORAGE_CONTAINER_NAME=${AZURE_STORAGE_CONTAINER_NAME:-tradenxt-images}
     volumes:
       - uploads_data:/app/uploads
     depends_on:
