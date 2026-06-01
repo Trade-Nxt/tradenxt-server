@@ -4,13 +4,18 @@ const path = require('path');
 const fs = require('fs');
 const { compressImage } = require('./imageCompressor');
 
-// Check if Azure is configured
-const useAzure = process.env.AZURE_STORAGE_CONNECTION_STRING;
+// Check if Azure is configured (support both connection string and account key)
+const azureConnectionString = process.env.AZURE_STORAGE_CONNECTION_STRING ||
+  (process.env.AZURE_STORAGE_ACCOUNT_NAME && process.env.AZURE_STORAGE_ACCOUNT_KEY
+    ? `DefaultEndpointsProtocol=https;AccountName=${process.env.AZURE_STORAGE_ACCOUNT_NAME};AccountKey=${process.env.AZURE_STORAGE_ACCOUNT_KEY};EndpointSuffix=core.windows.net`
+    : null);
+
+const useAzure = !!azureConnectionString;
 
 // Configure Azure Blob Storage
 let blobServiceClient;
 if (useAzure) {
-  blobServiceClient = BlobServiceClient.fromConnectionString(process.env.AZURE_STORAGE_CONNECTION_STRING);
+  blobServiceClient = BlobServiceClient.fromConnectionString(azureConnectionString);
 }
 
 // Multer configuration for memory storage
@@ -46,8 +51,10 @@ const uploadToAzure = async (file, folder = 'documents') => {
       fs.mkdirSync(uploadDir, { recursive: true });
     }
     
-    const fileName = `${Date.now()}-${file.originalname}`;
+    const safeName = path.basename(file.originalname).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const fileName = `${Date.now()}-${safeName}`;
     const filePath = path.join(uploadDir, fileName);
+    if (!filePath.startsWith(uploadDir)) throw new Error('Invalid file path');
     
     fs.writeFileSync(filePath, file.buffer);
     
@@ -62,13 +69,14 @@ const uploadToAzure = async (file, folder = 'documents') => {
   }
 
   // Use Azure Blob Storage if configured
-  const containerName = process.env.AZURE_CONTAINER_NAME || 'tradenxt-images';
+  const containerName = process.env.AZURE_CONTAINER_NAME || process.env.AZURE_STORAGE_CONTAINER_NAME || 'tradenxt-images';
   const containerClient = blobServiceClient.getContainerClient(containerName);
   
   // Create container if it doesn't exist
   await containerClient.createIfNotExists({ access: 'blob' });
   
-  const fileName = `${folder}/${Date.now()}-${file.originalname}`;
+  const safeName = path.basename(file.originalname).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const fileName = `${folder}/${Date.now()}-${safeName}`;
   const blockBlobClient = containerClient.getBlockBlobClient(fileName);
   
   try {
@@ -99,7 +107,7 @@ const deleteFromAzure = async (filePath) => {
     return true;
   }
 
-  const containerName = process.env.AZURE_CONTAINER_NAME || 'tradenxt-images';
+  const containerName = process.env.AZURE_CONTAINER_NAME || process.env.AZURE_STORAGE_CONTAINER_NAME || 'tradenxt-images';
   const containerClient = blobServiceClient.getContainerClient(containerName);
   const blockBlobClient = containerClient.getBlockBlobClient(filePath);
 
