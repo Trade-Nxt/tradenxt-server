@@ -96,6 +96,10 @@ const productSchema = new mongoose.Schema({
       type: Number,
       min: 1
     },
+    inStock: {
+      type: Boolean,
+      default: true
+    },
     stockStatus: {
       type: String,
       enum: ['in_stock', 'low_stock', 'out_of_stock'],

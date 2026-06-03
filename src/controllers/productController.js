@@ -69,7 +69,7 @@ const getProducts = async (req, res) => {
       tags
     } = req.query;
 
-    const query = { isActive: true };
+    const query = {}; // Dashboard sees all products regardless of isActive
 
     if (search) {
       query.$text = { $search: search };
@@ -132,9 +132,24 @@ const getProduct = async (req, res) => {
 
 const updateProduct = async (req, res) => {
   try {
+    // Flatten nested objects into dot-notation $set paths to avoid overwriting
+    // fields not included in the request (e.g. inventory.stockStatus / inStock)
+    const flatUpdate = {};
+    const body = req.body;
+
+    for (const [key, value] of Object.entries(body)) {
+      if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        for (const [subKey, subValue] of Object.entries(value)) {
+          flatUpdate[`${key}.${subKey}`] = subValue;
+        }
+      } else {
+        flatUpdate[key] = value;
+      }
+    }
+
     const product = await Product.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      { $set: flatUpdate },
       { new: true, runValidators: true }
     ).populate('categoryId', 'name code path').lean();
 

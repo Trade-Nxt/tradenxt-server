@@ -57,8 +57,7 @@ const getCustomerCatalog = async (req, res) => {
         hsnCode: product.pricing?.hsnCode || '',
         unit: product.inventory?.unit || '',
         minOrderQty: product.inventory?.minOrderQty || 1,
-        stockStatus: product.inventory?.stockStatus || 'out_of_stock',
-        inStock: product.inventory?.stockStatus === 'in_stock',
+        inStock: product.inventory?.inStock !== false,
         isActive: product.isActive,
         tags: product.tags || []
       }));
@@ -106,8 +105,9 @@ const getCustomerCatalog = async (req, res) => {
     }
 
     // Map products with custom pricing (rate card > catalog > base)
+    // Only include products where the product itself is active (visible on site)
     let products = customerCatalog
-      .filter(item => item.productId)
+      .filter(item => item.productId && item.productId.isActive === true)
       .map(item => {
         const product = item.productId;
         const rc = rateCardMap.get(product._id.toString());
@@ -144,8 +144,7 @@ const getCustomerCatalog = async (req, res) => {
           hsnCode: product.pricing?.hsnCode || '',
           unit: product.inventory?.unit || '',
           minOrderQty: rc?.moq || product.inventory?.minOrderQty || 1,
-          stockStatus: product.inventory?.stockStatus || 'out_of_stock',
-          inStock: product.inventory?.stockStatus === 'in_stock',
+          inStock: product.inventory?.inStock !== false,
           isActive: item.isActive,
           tags: product.tags || []
         };
@@ -184,8 +183,7 @@ const getCustomerCatalog = async (req, res) => {
           hsnCode: product.pricing?.hsnCode || '',
           unit: product.inventory?.unit || '',
           minOrderQty: rc.moq || product.inventory?.minOrderQty || 1,
-          stockStatus: product.inventory?.stockStatus || 'out_of_stock',
-          inStock: product.inventory?.stockStatus === 'in_stock',
+          inStock: product.inventory?.inStock !== false,
           isActive: true,
           tags: product.tags || []
         });

@@ -40,14 +40,14 @@ async function generateChallanForOrder(order, generatedByUserId) {
   let items = [];
 
   if (order.orderType === 'catalogue') {
-    await order.populate('items.productId', 'name description hsnCode unit');
+    await order.populate('items.productId', 'name description pricing inventory');
     items = order.items.map((item, index) => ({
       srNo:        index + 1,
       itemName:    item.productId?.name || item.name || 'Item',
       description: item.productId?.description || '',
-      hsnCode:     item.hsnCode || item.productId?.hsnCode || '',
+      hsnCode:     item.hsnCode || item.productId?.pricing?.hsnCode || '',
       quantity:    item.quantity,
-      unit:        item.unit || item.productId?.unit || 'pcs'
+      unit:        item.unit || item.productId?.inventory?.unit || 'pcs'
     }));
   }
 

@@ -9,6 +9,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "seed": "node scripts/seedData.js",
+    "seeddata": "node scripts/seedData.js",
     "seed:vendors": "node scripts/seedVendors.js",
     "seed:vendor-orders": "node scripts/seedVendorOrdersComplete.js",
     "migrate:branch": "node scripts/migrateToBranchSystem.js",
