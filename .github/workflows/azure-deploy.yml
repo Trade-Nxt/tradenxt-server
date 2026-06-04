@@ -29,7 +29,7 @@ jobs:
     - name: Build and push Docker image
       run: |
         docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} .
-        docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest .
+        docker tag ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
         docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
         docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
 
@@ -48,7 +48,18 @@ jobs:
             --name ${{ env.AZURE_WEBAPP_NAME }} \
             --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
             --settings \
+              NODE_ENV="development" \
+              MONGODB_URI="${{ secrets.MONGODB_URI }}" \
+              JWT_SECRET="${{ secrets.JWT_SECRET }}" \
+              JWT_REFRESH_SECRET="${{ secrets.JWT_REFRESH_SECRET }}" \
+              JWT_EXPIRES_IN="7d" \
+              ADMIN_EMAIL="admin@tradenxt.com" \
+              ADMIN_PASSWORD="${{ secrets.ADMIN_PASSWORD }}" \
+              DISABLE_AUTO_SEED="true" \
+              SERVER_BASE_URL="https://tradenxt-server.azurewebsites.net" \
               AZURE_STORAGE_ACCOUNT_NAME="tradenxtstorage" \
               AZURE_STORAGE_ACCOUNT_KEY="${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}" \
               AZURE_STORAGE_CONTAINER_NAME="tradenxt-images" \
-              ALLOWED_ORIGINS="https://tradenxt-server-tradenxt-dashboard.azurewebsites.net,https://tradenxt-server-tradenxt-web.azurewebsites.net,https://tradenxt-server-tradenxt-vendor.azurewebsites.net,https://tradenxt-server-tradenxt-login.azurewebsites.net"
+              ALLOWED_ORIGINS="https://tradenxt-server-tradenxt-web.azurewebsites.net,https://tradenxt-server-vendor.azurewebsites.net,https://tradenxt-server-tradenxt-dashboard.azurewebsites.net,https://tradenxt-server-login.azurewebsites.net" \
+              RATE_LIMIT_WINDOW_MS="900000" \
+              RATE_LIMIT_MAX_REQUESTS="1000"

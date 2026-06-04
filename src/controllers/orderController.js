@@ -780,6 +780,19 @@ const updateOrderStatus = async (req, res) => {
       }
     }
 
+    // Sync VendorOrder status when dashboard marks order as delivered
+    if (status === ORDER_STATUS.DELIVERED) {
+      try {
+        const VendorOrder = require('../models/VendorOrder');
+        await VendorOrder.updateMany(
+          { orderId: order._id, vendorStatus: { $in: ['accepted', 'packing', 'dispatched'] } },
+          { $set: { vendorStatus: 'delivered', actualDeliveryDate: new Date() } }
+        );
+      } catch (voErr) {
+        console.error('VendorOrder sync on delivered failed (non-fatal):', voErr.message);
+      }
+    }
+
     // Auto-generate delivery challan when order is marked as shipped
     if (status === 'shipped') {
       try {

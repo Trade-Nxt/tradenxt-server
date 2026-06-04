@@ -161,6 +161,34 @@ router.put('/orders/:id/status', async (req, res) => {
 });
 
 /**
+ * POST /api/v1/vendor/orders/:id/delivery-proof
+ * Upload delivery proof (POD) — stored in VendorOrder.documents
+ */
+router.post('/orders/:id/delivery-proof', upload.single('image'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, error: 'No file uploaded' });
+    const vendorId = req.user.vendorId;
+
+    const vendorOrder = await VendorOrder.findOne({ _id: req.params.id, vendorId });
+    if (!vendorOrder) return res.status(404).json({ success: false, error: 'Vendor order not found' });
+
+    const fileUrl = await uploadToAzure(req.file, 'vendor-order-documents');
+    vendorOrder.documents.push({
+      type: 'pod',
+      fileName: req.file.originalname,
+      filePath: typeof fileUrl === 'string' ? fileUrl : fileUrl.url,
+      uploadedBy: req.user._id,
+      uploadedAt: new Date()
+    });
+    await vendorOrder.save();
+
+    res.json({ success: true, message: 'Delivery proof uploaded successfully', data: vendorOrder });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
  * POST /api/v1/vendor/orders/:id/documents
  */
 router.post('/orders/:id/documents', upload.single('document'), async (req, res) => {

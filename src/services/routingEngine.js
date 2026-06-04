@@ -264,10 +264,12 @@ async function routeOrder(orderId) {
     const order = await Order.findById(orderId);
     if (!order) throw new Error('Order not found');
 
-    // Clear any prior assignments before auto-routing to avoid stacking
-  order.vendors = [];
-  order.routingStatus = 'pending';
+    // If vendor(s) were manually assigned, skip auto-routing
+    if (order.vendors && order.vendors.length > 0) {
+      return { success: false, message: 'Vendor already manually assigned — skipping auto-routing' };
+    }
 
+  order.routingStatus = 'pending';
   order.routingAttempts = (order.routingAttempts || 0) + 1;
 
     const eligibleVendors = await findEligibleVendors(order);
