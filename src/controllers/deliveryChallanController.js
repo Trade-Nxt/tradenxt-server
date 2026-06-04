@@ -101,16 +101,25 @@ exports.cancelChallan = async (req, res) => {
 // Manually generate challan for an already-shipped order (super_admin only)
 exports.generateChallanManually = async (req, res) => {
   try {
+    const mongoose = require('mongoose');
     const Order = require('../models/Order');
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.orderId)) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID format' });
+    }
+
     const order = await Order.findById(req.params.orderId);
     if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
-    if (!['shipped', 'delivered'].includes(order.status)) {
-      return res.status(400).json({ success: false, message: 'Challan can only be generated for shipped or delivered orders' });
+
+    if (!['shipped', 'delivered', 'approved', 'processing', 'placed'].includes(order.status)) {
+      return res.status(400).json({ success: false, message: `Challan cannot be generated for orders with status: ${order.status}` });
     }
+
     const { generateChallanForOrder } = require('../services/deliveryChallanService');
     const challan = await generateChallanForOrder(order, req.user._id);
     res.json({ success: true, data: challan });
   } catch (err) {
+    console.error('generateChallanManually error:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 };
