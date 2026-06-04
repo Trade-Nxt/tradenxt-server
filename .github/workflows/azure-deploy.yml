@@ -39,27 +39,21 @@ jobs:
         app-name: ${{ env.AZURE_WEBAPP_NAME }}
         publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_SERVER }}
         images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-
-    - name: Set Azure Web App environment variables
-      uses: azure/CLI@v1
-      with:
-        inlineScript: |
-          az webapp config appsettings set \
-            --name ${{ env.AZURE_WEBAPP_NAME }} \
-            --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
-            --settings \
-              NODE_ENV="development" \
-              MONGODB_URI="${{ secrets.MONGODB_URI }}" \
-              JWT_SECRET="${{ secrets.JWT_SECRET }}" \
-              JWT_REFRESH_SECRET="${{ secrets.JWT_REFRESH_SECRET }}" \
-              JWT_EXPIRES_IN="7d" \
-              ADMIN_EMAIL="admin@tradenxt.com" \
-              ADMIN_PASSWORD="${{ secrets.ADMIN_PASSWORD }}" \
-              DISABLE_AUTO_SEED="true" \
-              SERVER_BASE_URL="https://tradenxt-server.azurewebsites.net" \
-              AZURE_STORAGE_ACCOUNT_NAME="tradenxtstorage" \
-              AZURE_STORAGE_ACCOUNT_KEY="${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}" \
-              AZURE_STORAGE_CONTAINER_NAME="tradenxt-images" \
-              ALLOWED_ORIGINS="https://tradenxt-server-tradenxt-web.azurewebsites.net,https://tradenxt-server-vendor.azurewebsites.net,https://tradenxt-server-tradenxt-dashboard.azurewebsites.net,https://tradenxt-server-login.azurewebsites.net" \
-              RATE_LIMIT_WINDOW_MS="900000" \
-              RATE_LIMIT_MAX_REQUESTS="1000"
+        app-settings-json: |
+          [
+            { "name": "NODE_ENV", "value": "development" },
+            { "name": "MONGODB_URI", "value": "${{ secrets.MONGODB_URI }}" },
+            { "name": "JWT_SECRET", "value": "${{ secrets.JWT_SECRET }}" },
+            { "name": "JWT_REFRESH_SECRET", "value": "${{ secrets.JWT_REFRESH_SECRET }}" },
+            { "name": "JWT_EXPIRES_IN", "value": "7d" },
+            { "name": "ADMIN_EMAIL", "value": "admin@tradenxt.com" },
+            { "name": "ADMIN_PASSWORD", "value": "${{ secrets.ADMIN_PASSWORD }}" },
+            { "name": "DISABLE_AUTO_SEED", "value": "true" },
+            { "name": "SERVER_BASE_URL", "value": "https://tradenxt-server.azurewebsites.net" },
+            { "name": "AZURE_STORAGE_ACCOUNT_NAME", "value": "tradenxtstorage" },
+            { "name": "AZURE_STORAGE_ACCOUNT_KEY", "value": "${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}" },
+            { "name": "AZURE_STORAGE_CONTAINER_NAME", "value": "tradenxt-images" },
+            { "name": "ALLOWED_ORIGINS", "value": "https://tradenxt-server-tradenxt-web.azurewebsites.net,https://tradenxt-server-vendor.azurewebsites.net,https://tradenxt-server-tradenxt-dashboard.azurewebsites.net,https://tradenxt-server-login.azurewebsites.net" },
+            { "name": "RATE_LIMIT_WINDOW_MS", "value": "900000" },
+            { "name": "RATE_LIMIT_MAX_REQUESTS", "value": "1000" }
+          ]
