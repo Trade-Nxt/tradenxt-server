@@ -1,13 +1,4 @@
 require('dotenv').config();
-
-// ── Fail fast on missing critical environment variables ──────────────
-const REQUIRED_ENV = ['JWT_SECRET', 'JWT_REFRESH_SECRET', 'MONGODB_URI'];
-const missing = REQUIRED_ENV.filter(k => !process.env[k]);
-if (missing.length > 0) {
-  console.error(`[Startup] Missing required environment variables: ${missing.join(', ')}`);
-  process.exit(1);
-}
-
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -56,7 +47,10 @@ const clientVendorRoutes = require('./routes/clientVendor');
 const app = express();
 
 // Connect to database
-connectDB().then(() => {
+connectDB().then(async () => {
+  const { autoSeedDatabase } = require('./utils/autoSeed');
+  await autoSeedDatabase();
+
   // Start SLA monitoring cron job
   startSLAMonitoring();
 });
@@ -72,19 +66,7 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 app.use(cors({
-  origin: (origin, callback) => {
-    // Allow all localhost origins in development
-    if (!origin || process.env.NODE_ENV !== 'production') {
-      return callback(null, true);
-    }
-    const allowed = (process.env.ALLOWED_ORIGINS || '')
-      .split(',').map(o => o.trim()).filter(Boolean);
-    if (allowed.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error('CORS: origin not allowed'));
-    }
-  },
+  origin: '*',
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
@@ -99,8 +81,8 @@ const limiter = rateLimit({
 app.use(limiter);
 
 // Body parsing middleware
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Serve static files
 app.use('/uploads', express.static('uploads'));
