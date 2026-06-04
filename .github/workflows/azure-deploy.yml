@@ -51,4 +51,4 @@ jobs:
               AZURE_STORAGE_ACCOUNT_NAME="tradenxtstorage" \
               AZURE_STORAGE_ACCOUNT_KEY="${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}" \
               AZURE_STORAGE_CONTAINER_NAME="tradenxt-images" \
-              ALLOWED_ORIGINS="https://tradenxt-dashboard.azurewebsites.net,https://tradenxt-web.azurewebsites.net,https://tradenxt-vendor.azurewebsites.net,https://tradenxt-login.azurewebsites.net"
+              ALLOWED_ORIGINS="https://tradenxt-server-tradenxt-dashboard.azurewebsites.net,https://tradenxt-server-tradenxt-web.azurewebsites.net,https://tradenxt-server-tradenxt-vendor.azurewebsites.net,https://tradenxt-server-tradenxt-login.azurewebsites.net"
