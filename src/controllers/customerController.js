@@ -70,7 +70,7 @@ const createCustomer = async (req, res) => {
 
 const getCustomers = async (req, res) => {
   try {
-    const { page = 1, limit = 10, search, status } = req.query;
+    const { page = 1, limit = 10, search, status, customerType } = req.query;
     const query = {};
 
     if (search) {
@@ -85,7 +85,12 @@ const getCustomers = async (req, res) => {
       query.isActive = status === 'active';
     }
 
+    if (customerType) {
+      query.customerType = customerType;
+    }
+
     const customers = await Customer.find(query)
+      .populate('parentCustomerId', 'companyName')
       .limit(limit * 1)
       .skip((page - 1) * limit)
       .sort({ createdAt: -1 });

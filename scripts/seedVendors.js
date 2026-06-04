@@ -86,9 +86,6 @@ const seedVendors = async () => {
       }
     ];
 
-    // Count existing tradenxt-managed vendor users to generate sequential usernames
-    const existingCount = await User.countDocuments({ vendorClientId: null, userType: 'vendor' });
-
     const createdVendors = [];
     for (const vendorData of vendorsData) {
       const vendor = new Vendor(vendorData);
@@ -100,9 +97,9 @@ const seedVendors = async () => {
     // Vendor users — username format: tradenxt-venNNNN
     // ABC Suppliers: with password
     const user1 = new User({
-      username: `tradenxt-ven${String(existingCount + 1).padStart(4, '0')}`,
+      username: 'tradenxt-ven0001',
       email: 'vendor1@tradenxt.com',
-      password: 'Vendor@123',
+      password: 'password123',
       passwordSetAt: new Date(),
       firstName: 'Rajesh',
       lastName: 'Kumar',
@@ -114,13 +111,13 @@ const seedVendors = async () => {
       isActive: true
     });
     await user1.save();
-    console.log(`✅ Vendor user: username=${user1.username} / Vendor@123`);
+    console.log(`✅ Vendor user: username=tradenxt-ven0001 / password123`);
 
     // XYZ Trading: with password
     const user2 = new User({
-      username: `tradenxt-ven${String(existingCount + 2).padStart(4, '0')}`,
+      username: 'tradenxt-ven0002',
       email: 'vendor2@tradenxt.com',
-      password: 'Vendor@123',
+      password: 'password123',
       passwordSetAt: new Date(),
       firstName: 'Priya',
       lastName: 'Sharma',
@@ -132,11 +129,11 @@ const seedVendors = async () => {
       isActive: true
     });
     await user2.save();
-    console.log(`✅ Vendor user: username=${user2.username} / Vendor@123`);
+    console.log(`✅ Vendor user: username=tradenxt-ven0002 / password123`);
 
     // PQR Enterprises: no password (credential pending)
     const user3 = new User({
-      username: `tradenxt-ven${String(existingCount + 3).padStart(4, '0')}`,
+      username: 'tradenxt-ven0003',
       email: 'vendor3@tradenxt.com',
       // no password
       firstName: 'Amit',
@@ -245,9 +242,9 @@ const seedVendors = async () => {
 
     console.log('\n✅ Vendor seeding completed!\n');
     console.log('📋 Vendor Portal Login Credentials:\n');
-    console.log(`  ABC Suppliers:    username=${user1.username}  password=Vendor@123`);
-    console.log(`  XYZ Trading:      username=${user2.username}  password=Vendor@123`);
-    console.log(`  PQR Enterprises:  username=${user3.username}  password=(pending — set from dashboard Vendor Configurations)`);
+    console.log('  ABC Suppliers:    username=tradenxt-ven0001  password=password123');
+    console.log('  XYZ Trading:      username=tradenxt-ven0002  password=password123');
+    console.log('  PQR Enterprises:  username=tradenxt-ven0003  password=(pending — set from dashboard Vendor Configurations)');
 
   } catch (error) {
     console.error('❌ Error seeding vendors:', error);

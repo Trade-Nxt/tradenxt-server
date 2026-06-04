@@ -10,7 +10,8 @@ const authenticate = async (req, res, next) => {
       return res.status(401).json({ error: 'Access denied. No token provided.' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'TradeNXTSecretKeyForJWTTokenGeneration!@#$%');
+    if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET environment variable is not set');
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
     // Handle hardcoded admin
     if (decoded.id === 'admin') {
@@ -72,7 +73,7 @@ const checkLocationAccess = (req, res, next) => {
   
   if (!locationId) return next();
 
-  const hasAccess = req.user.locationAccess.some(
+  const hasAccess = (req.user.locationAccess || []).some(
     loc => loc.locationId.toString() === locationId
   );
 

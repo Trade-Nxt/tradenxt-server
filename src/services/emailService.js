@@ -12,9 +12,9 @@ try {
 
 const sendEmail = async (to, subject, html, text = null) => {
   if (!emailClient) {
-    console.log(`Email would be sent to: ${to}`);
-    console.log(`Subject: ${subject}`);
-    console.log(`Content: ${html}`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[Email] To: ${to} | Subject: ${subject}`);
+    }
     return { status: 'logged' };
   }
 

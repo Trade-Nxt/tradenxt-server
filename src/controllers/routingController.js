@@ -63,15 +63,21 @@ exports.manualAssignVendor = async (req, res) => {
       await mapping.reserveCapacity(order.totals.grandTotal);
     }
     
-    // Add vendor assignment
+    // Replace existing assignment for this vendor if present, otherwise append
     order.vendors = order.vendors || [];
-    order.vendors.push({
+    const existingIdx = order.vendors.findIndex(v => v.vendorId.toString() === vendor._id.toString());
+    const assignment = {
       vendorId: vendor._id,
       vendorName: vendor.companyName,
       assignedItems: items || order.items.map(item => item._id),
       status: 'assigned',
       expectedDelivery: new Date(Date.now() + (vendor.leadTimeDays || 7) * 24 * 60 * 60 * 1000)
-    });
+    };
+    if (existingIdx >= 0) {
+      order.vendors[existingIdx] = assignment;
+    } else {
+      order.vendors.push(assignment);
+    }
     
     order.routingStatus = 'assigned';
     order.routingLog = order.routingLog || [];
@@ -199,6 +205,15 @@ exports.splitOrder = async (req, res) => {
     });
     
     await order.save();
+    
+    // Create a VendorOrder for each vendor with only their assigned items
+    try {
+      const vendorOrderService = require('../services/vendorOrderService');
+      const freshOrder = await Order.findById(orderId);
+      await vendorOrderService.createFromApprovedOrder(freshOrder);
+    } catch (voErr) {
+      console.error('VendorOrder creation after split assignment failed:', voErr.message);
+    }
     
     res.json({
       success: true,

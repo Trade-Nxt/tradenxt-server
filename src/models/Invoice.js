@@ -155,14 +155,14 @@ const invoiceSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Auto-generate invoice number
+// Auto-generate invoice number using a collision-safe random suffix
 invoiceSchema.pre('save', async function(next) {
   if (!this.invoiceNumber) {
     const year = new Date().getFullYear();
     const month = String(new Date().getMonth() + 1).padStart(2, '0');
-    const count = await mongoose.model('Invoice').countDocuments();
-    const sequence = String(count + 1).padStart(5, '0');
-    this.invoiceNumber = `INV-${year}-${month}-${sequence}`;
+    const random = Math.random().toString(36).substring(2, 7).toUpperCase();
+    const ts = Date.now().toString().slice(-5);
+    this.invoiceNumber = `INV-${year}-${month}-${ts}${random}`;
   }
   next();
 });

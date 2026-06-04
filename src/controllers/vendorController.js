@@ -16,7 +16,7 @@ const generateVendorUsername = async (clientId) => {
 // Create new vendor (onboarding) — no password created here
 exports.createVendor = async (req, res) => {
   try {
-    const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, categories, settings } = req.body;
+    const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, categories, settings, ownerType, ownerClientId } = req.body;
 
     const vendorPayload = {
       companyName,
@@ -59,6 +59,8 @@ exports.createVendor = async (req, res) => {
       status: settings?.isActive !== false ? 'active' : 'created',
       portalAccess: settings?.portalAccess || false,
       leadTimeDays: (categories || []).length > 0 ? categories[0].leadTimeDays || 7 : 7,
+      ownerType: ownerType || 'tradenxt',
+      ownerClientId: ownerClientId || null,
     };
 
     const vendor = new Vendor(vendorPayload);
@@ -79,18 +81,20 @@ exports.createVendor = async (req, res) => {
     }
 
     // Create vendor User record (no password yet — pending credential setup)
-    // Super admin vendors are scoped to a pseudo "tradenxt" client — use a fixed clientId placeholder
-    // We use vendor._id as vendorClientId sentinel for super-admin-created vendors
     let username = null;
     try {
-      // Use a loop to guarantee a unique username even if prior creations failed
-      let count = await User.countDocuments({ vendorClientId: null, userType: 'vendor' });
-      let candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
-      while (await User.exists({ username: candidate })) {
-        count++;
-        candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
+      const resolvedClientId = ownerClientId || null;
+      if (resolvedClientId) {
+        username = await generateVendorUsername(resolvedClientId);
+      } else {
+        let count = await User.countDocuments({ vendorClientId: null, userType: 'vendor' });
+        let candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
+        while (await User.exists({ username: candidate })) {
+          count++;
+          candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
+        }
+        username = candidate;
       }
-      username = candidate;
       const nameParts = (contactDetails?.primaryContact || 'Vendor User').split(' ');
       const user = new User({
         username,
@@ -101,7 +105,7 @@ exports.createVendor = async (req, res) => {
         role: USER_ROLES.VENDOR,
         userType: 'vendor',
         vendorId: vendor._id,
-        vendorClientId: null, // tradenxt-managed
+        vendorClientId: resolvedClientId,
         isActive: true,
       });
       await user.save();

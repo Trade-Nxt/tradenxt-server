@@ -4,75 +4,82 @@ const Vendor = require('../models/Vendor');
 const { sendNotification } = require('./notificationService');
 
 /**
- * Create VendorOrder automatically when an order is fully approved
- * Finds the assigned vendor from order.vendors[] or falls back to routing
+ * Create VendorOrder(s) from order.vendors[] assignments.
+ * Handles both single-vendor and split-order scenarios.
+ * Each vendor only sees the items assigned to them.
+ * Returns array of created VendorOrders.
  */
 exports.createFromApprovedOrder = async (order) => {
   try {
-    // Skip if VendorOrder already exists for this order
-    const existing = await VendorOrder.findOne({ orderId: order._id });
-    if (existing) return existing;
+    if (!order.vendors || order.vendors.length === 0) return [];
 
-    // Need a vendor assignment on the order
-    if (!order.vendors || order.vendors.length === 0) {
-      return null; // No vendor assigned yet, skip auto-creation
+    const created = [];
+
+    for (const assignment of order.vendors) {
+      // Skip if a VendorOrder already exists for this vendor+order pair
+      const existing = await VendorOrder.findOne({ orderId: order._id, vendorId: assignment.vendorId });
+      if (existing) { created.push(existing); continue; }
+
+      const vendor = await Vendor.findById(assignment.vendorId);
+      if (!vendor) continue;
+
+      // Only include items explicitly assigned to this vendor
+      const assignedItemIds = (assignment.assignedItems || []).map(id => id.toString());
+      const assignedOrderItems = assignedItemIds.length > 0
+        ? order.items.filter(item => assignedItemIds.includes(item._id.toString()))
+        : order.items; // fallback: single vendor gets all items
+
+      const items = assignedOrderItems.map(item => ({
+        productId: item.productId,
+        productName: item.name,
+        sku: item.sku,
+        quantity: item.quantity,
+        unit: 'pcs',
+        unitPrice: item.unitPrice,
+        totalPrice: item.totalAmount
+      }));
+
+      const totalAmount = items.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
+
+      const vendorOrder = new VendorOrder({
+        orderId: order._id,
+        vendorId: vendor._id,
+        items,
+        totalAmount,
+        deliveryAddress: {
+          branchName: '',
+          addressLine1: order.shippingAddress?.addressLine1 || '',
+          addressLine2: order.shippingAddress?.addressLine2 || '',
+          city: order.shippingAddress?.city || '',
+          state: order.shippingAddress?.state || '',
+          pincode: order.shippingAddress?.pincode || '',
+          contactPerson: '',
+          contactPhone: ''
+        },
+        vendorStatus: 'pending',
+        assignedAt: new Date()
+      });
+
+      await vendorOrder.save();
+
+      vendor.performance.totalOrders += 1;
+      await vendor.save();
+
+      await sendNotification({
+        userId: vendor.contactPerson?.userId,
+        type: 'vendor_order_assigned',
+        title: 'New Order Assigned',
+        message: `Order ${vendorOrder.vendorOrderNumber} has been assigned to you`,
+        data: { vendorOrderId: vendorOrder._id, vendorOrderNumber: vendorOrder.vendorOrderNumber }
+      });
+
+      created.push(vendorOrder);
     }
 
-    const vendorAssignment = order.vendors[0];
-    const vendor = await Vendor.findById(vendorAssignment.vendorId);
-    if (!vendor) return null;
-
-    // Map order items to vendor order items
-    const items = order.items.map(item => ({
-      productId: item.productId,
-      productName: item.name,
-      sku: item.sku,
-      quantity: item.quantity,
-      unit: 'pcs',
-      unitPrice: item.unitPrice,
-      totalPrice: item.totalAmount
-    }));
-
-    const totalAmount = items.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
-
-    const vendorOrder = new VendorOrder({
-      orderId: order._id,
-      vendorId: vendor._id,
-      items,
-      totalAmount,
-      deliveryAddress: {
-        branchName: '',
-        addressLine1: order.shippingAddress?.addressLine1 || '',
-        addressLine2: order.shippingAddress?.addressLine2 || '',
-        city: order.shippingAddress?.city || '',
-        state: order.shippingAddress?.state || '',
-        pincode: order.shippingAddress?.pincode || '',
-        contactPerson: '',
-        contactPhone: ''
-      },
-      vendorStatus: 'pending',
-      assignedAt: new Date()
-    });
-
-    await vendorOrder.save();
-
-    // Update vendor performance
-    vendor.performance.totalOrders += 1;
-    await vendor.save();
-
-    // Notify vendor
-    await sendNotification({
-      userId: vendor.contactPerson?.userId,
-      type: 'vendor_order_assigned',
-      title: 'New Order Assigned',
-      message: `Order ${vendorOrder.vendorOrderNumber} has been assigned to you`,
-      data: { vendorOrderId: vendorOrder._id, vendorOrderNumber: vendorOrder.vendorOrderNumber }
-    });
-
-    return vendorOrder;
+    return created;
   } catch (error) {
-    console.error('Failed to create vendor order from approved order:', error.message);
-    return null;
+    console.error('Failed to create vendor order(s) from approved order:', error.message);
+    return [];
   }
 };
 
@@ -213,14 +220,21 @@ exports.acceptOrder = async (vendorOrderId, vendorId, expectedDate, notes) => {
     }
     
     await vendorOrder.save();
-    
-    // Update main order status
+
+    // Update main order to 'processing' only when ALL vendor orders are accepted
     const order = await Order.findById(vendorOrder.orderId);
     if (order) {
-      order.status = 'processing';
-      await order.save();
+      const allVendorOrders = await VendorOrder.find({ orderId: order._id });
+      const allAccepted = allVendorOrders.every(vo =>
+        ['accepted', 'packing', 'dispatched', 'delivered'].includes(vo.vendorStatus)
+      );
+      if (allAccepted && order.status !== 'processing') {
+        order.status = 'processing';
+        order._statusComment = 'All vendors accepted — moved to processing';
+        await order.save();
+      }
     }
-    
+
     // Notify admin
     await sendNotification({
       type: 'vendor_order_accepted',
@@ -327,51 +341,50 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
     
     vendorOrder.vendorStatus = status;
     vendorOrder.vendorNotes = notes;
-    
-    // Sync status back to main Order
+
+    // Save first so the all-vendors query below sees the updated status
+    await vendorOrder.save();
+
+    // Sync status back to main Order only when ALL vendor orders reach that stage
     const order = await Order.findById(vendorOrder.orderId);
     if (order) {
       const statusMap = { packing: 'processing', dispatched: 'shipped', delivered: 'delivered' };
       const mainStatus = statusMap[status];
-      if (mainStatus && order.status !== mainStatus) {
-        order.status = mainStatus;
-        order._updatedBy = updatedBy;
-        order._statusComment = `Status updated to ${mainStatus} by vendor`;
-        await order.save();
+      if (mainStatus) {
+        const allVendorOrders = await VendorOrder.find({ orderId: order._id });
+        const reached = { packing: ['packing','dispatched','delivered'], dispatched: ['dispatched','delivered'], delivered: ['delivered'] };
+        const allReached = allVendorOrders.every(vo => reached[status]?.includes(vo.vendorStatus));
+        if (allReached && order.status !== mainStatus) {
+          order.status = mainStatus;
+          order._updatedBy = updatedBy;
+          order._statusComment = `Status updated to ${mainStatus} by vendor`;
+          await order.save();
+        }
       }
     }
-    
-    // Update delivery date if delivered
+
+    // Update delivery date and performance metrics if delivered
     if (status === 'delivered') {
       vendorOrder.actualDeliveryDate = new Date();
-      
-      // Calculate fulfillment time
       const fulfillmentTime = Math.floor(
         (vendorOrder.actualDeliveryDate - vendorOrder.acceptedAt) / (1000 * 60 * 60 * 24)
       );
       vendorOrder.performanceMetrics.fulfillmentTime = fulfillmentTime;
-      
-      // Check on-time delivery
-      vendorOrder.performanceMetrics.onTimeDelivery = 
+      vendorOrder.performanceMetrics.onTimeDelivery =
         vendorOrder.actualDeliveryDate <= vendorOrder.expectedDeliveryDate;
-      
-      // Update vendor performance
+      await vendorOrder.save();
+
       const vendor = await Vendor.findById(vendorId);
       if (vendor) {
         vendor.performance.completedOrders += 1;
-        
-        // Recalculate on-time delivery rate
         const totalCompleted = vendor.performance.completedOrders;
         const onTimeCount = vendorOrder.performanceMetrics.onTimeDelivery ? 1 : 0;
-        vendor.performance.onTimeDeliveryRate = 
+        vendor.performance.onTimeDeliveryRate =
           ((vendor.performance.onTimeDeliveryRate * (totalCompleted - 1)) + (onTimeCount * 100)) / totalCompleted;
-        
         await vendor.save();
       }
     }
-    
-    await vendorOrder.save();
-    
+
     // Notify admin
     await sendNotification({
       type: 'vendor_order_status_updated',

@@ -5,13 +5,15 @@ services:
     ports:
       - "5000:5000"
     environment:
-      - NODE_ENV=production
+      - NODE_ENV=development
       - PORT=5000
       - MONGODB_URI=mongodb://mongodb:27017/tradenxt
       - JWT_SECRET=${JWT_SECRET:-TradeNXTSecretKeyForJWTTokenGeneration!@#$%}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-TradeNXTRefreshTokenSecretKeyForRefreshTokens!@#$%}
       - JWT_EXPIRES_IN=7d
-      - CORS_ORIGIN=http://localhost:3000
+      - ALLOWED_ORIGINS=http://localhost:3001,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176
+      - ADMIN_EMAIL=admin@tradenxt.com
+      - ADMIN_PASSWORD=tradenxt123
       - DISABLE_AUTO_SEED=true
       - AZURE_STORAGE_ACCOUNT_NAME=${AZURE_STORAGE_ACCOUNT_NAME:-}
       - AZURE_STORAGE_ACCOUNT_KEY=${AZURE_STORAGE_ACCOUNT_KEY:-}

@@ -1,6 +1,7 @@
 const VendorRequest = require('../models/VendorRequest');
 const Vendor = require('../models/Vendor');
 const User = require('../models/User');
+const Customer = require('../models/Customer');
 const mongoose = require('mongoose');
 const { sendEmail } = require('../services/emailService');
 const { generateSecurePassword } = require('../utils/generatePassword');
@@ -37,7 +38,8 @@ exports.createRequest = async (req, res) => {
       return res.status(409).json({ success: false, error: 'A request from this email is already under review' });
     }
 
-    const request = await VendorRequest.create({ companyInfo, contactDetails, warehouseAddress, categories: categories || [], customCategories, additionalInfo });
+    const { ownerClientId } = req.body;
+    const request = await VendorRequest.create({ companyInfo, contactDetails, warehouseAddress, categories: categories || [], customCategories, additionalInfo, ownerClientId: ownerClientId || null });
 
     try {
       await sendEmail(
@@ -74,7 +76,8 @@ exports.getRequests = async (req, res) => {
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const [requests, total] = await Promise.all([
       VendorRequest.find(filter)
-        .select('requestCode companyInfo.companyName contactDetails.email contactDetails.phone categories status submittedAt reviewedAt')
+        .select('requestCode companyInfo.companyName contactDetails.email contactDetails.phone categories status submittedAt reviewedAt ownerClientId')
+        .populate('ownerClientId', 'companyName')
         .sort({ submittedAt: -1 })
         .skip(skip)
         .limit(parseInt(limit))
@@ -96,6 +99,7 @@ exports.getRequests = async (req, res) => {
       status: r.status,
       submittedAt: r.submittedAt,
       reviewedAt: r.reviewedAt,
+      clientName: r.ownerClientId?.companyName || null,
     }));
 
     res.json({
@@ -113,7 +117,8 @@ exports.getRequest = async (req, res) => {
     const request = await VendorRequest.findById(req.params.id)
       .populate('categories.categoryId', 'name')
       .populate('reviewedBy', 'firstName lastName email')
-      .populate('vendorId', 'vendorCode companyName');
+      .populate('vendorId', 'vendorCode companyName')
+      .populate('ownerClientId', 'companyName');
     if (!request) return res.status(404).json({ success: false, error: 'Request not found' });
     res.json({ success: true, data: request });
   } catch (error) {
@@ -219,11 +224,33 @@ exports.updateStatus = async (req, res) => {
         portalAccess: true,
         isActive: true,
         status: 'approved',
+        ownerType: request.ownerClientId ? 'client' : 'tradenxt',
+        ownerClientId: request.ownerClientId || null,
       });
 
       const tempPassword = generateSecurePassword(10);
       const nameParts = request.contactDetails.primaryContact.split(' ');
+
+      // Generate username scoped to client (BYV) or tradenxt
+      let username;
+      let vendorClientId = null;
+      if (request.ownerClientId) {
+        vendorClientId = request.ownerClientId;
+        const client = await Customer.findById(vendorClientId).select('companyName');
+        const prefix = (client?.companyName || 'vendor').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+        const count = await User.countDocuments({ vendorClientId, userType: 'vendor' });
+        username = `${prefix}-ven${String(count + 1).padStart(4, '0')}`;
+      } else {
+        let count = await User.countDocuments({ vendorClientId: null, userType: 'vendor' });
+        username = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
+        while (await User.exists({ username })) {
+          count++;
+          username = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
+        }
+      }
+
       const user = new User({
+        username,
         email: request.contactDetails.email,
         password: tempPassword,
         firstName: nameParts[0] || 'Vendor',
@@ -232,6 +259,7 @@ exports.updateStatus = async (req, res) => {
         role: USER_ROLES.VENDOR,
         userType: 'vendor',
         vendorId: vendor._id,
+        vendorClientId,
         isActive: true,
       });
       await user.save();

@@ -618,11 +618,11 @@ const seedDatabase = async () => {
     });
     console.log('✅ Created vendor 1: TradeNXT Supplies Pvt Ltd');
 
-    // Username: tradenxt-Ven0001 (first tradenxt-managed vendor)
+    // Username: tradenxt-ven0001 (first tradenxt-managed vendor)
     await User.create({
       username: 'tradenxt-ven0001',
       email: 'vendor1@tradenext.com',
-      password: 'Vendor@123',
+      password: 'password123',
       passwordSetAt: new Date(),
       firstName: 'TradeNXT',
       lastName: 'Vendor',
@@ -632,7 +632,7 @@ const seedDatabase = async () => {
       vendorClientId: null,
       isActive: true
     });
-    console.log('✅ Created vendor user: username=tradenxt-ven0001 / Vendor@123');
+    console.log('✅ Created vendor user: username=tradenxt-ven0001 / password123');
 
     // ── Vendor 2: Sharma Industrial Supplies ── linked to Precision + Industrial Solutions
     const vendor2 = await Vendor.create({
@@ -718,11 +718,11 @@ const seedDatabase = async () => {
       isActive: true,
       portalAccess: true
     });
-    // Username: techcorp-Ven0001 (first vendor under TechCorp)
+    // Username: techcorp-ven0001 (first vendor under TechCorp)
     await User.create({
       username: 'techcorp-ven0001',
       email: 'suresh@tcpsupplies.com',
-      password: 'Vendor@123',
+      password: 'password123',
       passwordSetAt: new Date(),
       firstName: 'Suresh',
       lastName: 'Nair',
@@ -732,7 +732,7 @@ const seedDatabase = async () => {
       vendorClientId: techcorp._id,
       isActive: true
     });
-    console.log('✅ Created BYV vendor: TechCorp Preferred Supplies | username=techcorp-ven0001 / Vendor@123');
+    console.log('✅ Created BYV vendor: TechCorp Preferred Supplies | username=techcorp-ven0001 / password123');
 
     // TechCorp BYV Vendor 2 — no password yet
     const byvVendor2 = await Vendor.create({
@@ -777,11 +777,11 @@ const seedDatabase = async () => {
       isActive: true,
       portalAccess: true
     });
-    // Username: global-Ven0001 (first vendor under Global Manufacturing)
+    // Username: global-ven0001 (first vendor under Global Manufacturing)
     await User.create({
       username: 'global-ven0001',
       email: 'ravi@gmexclusive.com',
-      password: 'Vendor@123',
+      password: 'password123',
       passwordSetAt: new Date(),
       firstName: 'Ravi',
       lastName: 'Desai',
@@ -791,7 +791,7 @@ const seedDatabase = async () => {
       vendorClientId: globalManuf._id,
       isActive: true
     });
-    console.log('✅ Created BYV vendor: Global Mfg Exclusive Vendor | username=global-ven0001 / Vendor@123');
+    console.log('✅ Created BYV vendor: Global Mfg Exclusive Vendor | username=global-ven0001 / password123');
 
     // Create VendorMappings for all BYV vendors
     for (const byvV of [byvVendor1, byvVendor2, byvVendor3]) {
@@ -1171,13 +1171,13 @@ const seedDatabase = async () => {
     console.log('   Super Admin (dashboard): admin@tradenxt.com / Admin@123');
     console.log('');
     console.log('   TradeNXT Vendors (vendor portal):');
-    console.log('     username: tradenxt-ven0001  password: Vendor@123');
+    console.log('     username: tradenxt-ven0001  password: password123');
     console.log('     username: tradenxt-ven0002  password: (pending — set from dashboard Vendor Configurations)');
     console.log('');
     console.log('   BYV Vendors (vendor portal):');
-    console.log('     username: techcorp-ven0001  password: Vendor@123  (TechCorp Preferred Supplies)');
+    console.log('     username: techcorp-ven0001  password: password123  (TechCorp Preferred Supplies)');
     console.log('     username: techcorp-ven0002  password: (pending — set from TechCorp web Vendor Configurations)');
-    console.log('     username: global-ven0001    password: Vendor@123  (Global Mfg Exclusive Vendor)');
+    console.log('     username: global-ven0001    password: password123  (Global Mfg Exclusive Vendor)');
     console.log('');
     console.log('   Central Admins (web):');
     companies.forEach(company => {

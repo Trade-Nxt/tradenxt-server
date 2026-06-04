@@ -450,6 +450,9 @@ const createOrder = async (req, res) => {
 
 const getOrders = async (req, res) => {
   try {
+    if (req.user.role === 'vendor' || req.user.userType === 'vendor') {
+      return res.status(403).json({ error: 'Vendors must use the vendor portal to view orders' });
+    }
     const { page = 1, limit = 10, status, customerId, locationId, startDate, endDate } = req.query;
     
     let query = {};
@@ -537,6 +540,16 @@ const getOrder = async (req, res) => {
 
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
+    }
+
+    // Scope check: central_admin and branch_admin can only see their own customer's orders
+    const role = req.user.role || req.user.userType;
+    if (role === 'central_admin' || role === 'branch_admin') {
+      const orderCustomerId = (order.customerId?._id || order.customerId)?.toString();
+      const userCustomerId = (req.user.customerId?._id || req.user.customerId)?.toString();
+      if (orderCustomerId && userCustomerId && orderCustomerId !== userCustomerId) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
     }
 
     // Hide orders pending central admin approval from super admin
@@ -756,27 +769,11 @@ const updateOrderStatus = async (req, res) => {
     if (status === ORDER_STATUS.PROCESSING) {
       try {
         const VendorOrder = require('../models/VendorOrder');
-        const existing = await VendorOrder.findOne({ orderId: order._id });
-        if (!existing) {
-          // If no vendor assigned yet, assign first active vendor
-          if (!order.vendors || order.vendors.length === 0) {
-            const Vendor = require('../models/Vendor');
-            const anyVendor = await Vendor.findOne({ isActive: true, status: { $in: ['active', 'approved'] } });
-            if (anyVendor) {
-              order.vendors = order.vendors || [];
-              order.vendors.push({
-                vendorId: anyVendor._id,
-                vendorName: anyVendor.companyName,
-                assignedItems: order.items.map(item => item._id),
-                status: 'assigned',
-                expectedDelivery: new Date(Date.now() + (anyVendor.leadTimeDays || 7) * 86400000)
-              });
-              order.routingStatus = 'assigned';
-              await order.save();
-            }
-          }
-          const vendorOrderService = require('../services/vendorOrderService');
+        const vendorOrderService = require('../services/vendorOrderService');
+        if (order.vendors && order.vendors.length > 0) {
           await vendorOrderService.createFromApprovedOrder(order);
+        } else {
+          console.log(`[OrderController] No vendors assigned to order ${order._id} — cannot create VendorOrder`);
         }
       } catch (voErr) {
         console.error('VendorOrder creation on processing failed (non-fatal):', voErr.message);

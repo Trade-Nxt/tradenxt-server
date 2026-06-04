@@ -8,6 +8,7 @@
     "dev": "nodemon src/app.js",
     "test": "jest",
     "test:watch": "jest --watch",
+    "clear": "node scripts/clearData.js",
     "seed": "node scripts/seedData.js",
     "seeddata": "node scripts/seedData.js",
     "seed:vendors": "node scripts/seedVendors.js",

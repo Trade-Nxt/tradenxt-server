@@ -157,11 +157,12 @@ const vendorOrderSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-// Auto-generate vendor order number
+// Auto-generate vendor order number using collision-safe timestamp+random
 vendorOrderSchema.pre('save', async function(next) {
   if (!this.vendorOrderNumber) {
-    const count = await mongoose.model('VendorOrder').countDocuments();
-    this.vendorOrderNumber = `VO${String(count + 1).padStart(6, '0')}`;
+    const ts = Date.now().toString().slice(-6);
+    const random = Math.random().toString(36).substring(2, 5).toUpperCase();
+    this.vendorOrderNumber = `VO-${ts}${random}`;
   }
   
   // Calculate SLA deadlines on creation

@@ -36,6 +36,20 @@ const { USER_ROLES } = require('../config/constants');
 
 const router = express.Router();
 
+// Public route — no auth (for vendor onboarding form)
+router.get('/public-list', async (req, res) => {
+  try {
+    const Customer = require('../models/Customer');
+    const clients = await Customer.find({ customerType: 'main_admin' })
+      .select('_id companyName isActive')
+      .sort({ companyName: 1 })
+      .lean();
+    res.json({ success: true, data: clients });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
 // All routes require authentication
 router.use(authenticate);
 

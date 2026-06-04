@@ -264,8 +264,11 @@ async function routeOrder(orderId) {
     const order = await Order.findById(orderId);
     if (!order) throw new Error('Order not found');
 
-    // Increment routing attempts
-    order.routingAttempts = (order.routingAttempts || 0) + 1;
+    // Clear any prior assignments before auto-routing to avoid stacking
+  order.vendors = [];
+  order.routingStatus = 'pending';
+
+  order.routingAttempts = (order.routingAttempts || 0) + 1;
 
     const eligibleVendors = await findEligibleVendors(order);
 

@@ -47,6 +47,8 @@ const vendorRequestSchema = new mongoose.Schema({
 
   customCategories: { type: String, trim: true },
 
+  ownerClientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', default: null },
+
   status: {
     type: String,
     enum: ['pending', 'under_review', 'approved', 'rejected'],

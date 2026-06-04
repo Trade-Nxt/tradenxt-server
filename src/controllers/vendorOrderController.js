@@ -8,7 +8,10 @@ const { uploadToAzure } = require('../services/fileUpload');
  */
 exports.getVendorOrders = async (req, res) => {
   try {
-    const vendorId = req.user.vendorId || req.query.vendorId;
+    const isVendor = req.user.role === 'vendor' || req.user.userType === 'vendor';
+    const vendorId = isVendor
+      ? req.user.vendorId
+      : (req.user.role === 'super_admin' ? req.query.vendorId : null);
     
     if (!vendorId) {
       return res.status(400).json({
@@ -409,7 +412,10 @@ exports.markDelivered = async (req, res) => {
  */
 exports.getVendorOrderStats = async (req, res) => {
   try {
-    const vendorId = req.user.vendorId || req.query.vendorId;
+    const isVendor = req.user.role === 'vendor' || req.user.userType === 'vendor';
+    const vendorId = isVendor
+      ? req.user.vendorId
+      : (req.user.role === 'super_admin' ? req.query.vendorId : null);
     
     if (!vendorId) {
       return res.status(400).json({

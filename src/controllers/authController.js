@@ -12,8 +12,10 @@ const login = async (req, res) => {
       return res.status(400).json({ error: 'Username/email and password are required' });
     }
 
-    // Hardcoded super admin login for dashboard access only
-    if (identifier === 'admin@tradenxt.com' && password === 'tradenxt123') {
+    // Hardcoded super admin login — credentials from env vars
+    const adminEmail = process.env.ADMIN_EMAIL || 'admin@tradenxt.com';
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    if (identifier === adminEmail && adminPassword && password === adminPassword) {
       const { accessToken, refreshToken } = generateTokens('admin');
       return res.json({
         success: true,
@@ -47,7 +49,7 @@ const login = async (req, res) => {
       return res.status(500).json({ error: 'Database connection error. Please try again.' });
     }
 
-    console.log(`[Login] identifier=${identifier}, userFound=${!!user}, role=${user?.role}, isActive=${user?.isActive}, vendorId=${user?.vendorId}, hasPassword=${!!user?.password}, isLocked=${user?.isLocked?.()}, loginAttempts=${user?.loginAttempts}`);
+    console.log(`[Login] identifier=${identifier}, role=${user?.role}, isActive=${user?.isActive}`);
 
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
@@ -72,8 +74,7 @@ const login = async (req, res) => {
     }
 
     const isMatch = await user.comparePassword(password);
-    console.log(`[Login] passwordMatch=${isMatch} for email=${email}`);
-    
+
     if (!isMatch) {
       user.loginAttempts += 1;
       
@@ -123,6 +124,7 @@ const login = async (req, res) => {
         companyId: user.customerId?._id || user.customerId || null,
         canApproveOrders: user.canApproveOrders || false,
         canCreateBranches: user.canCreateBranches || false,
+        mustChangePassword: user.mustChangePassword || false,
         byvEnabled: user.customerId?.settings?.byvEnabled || false
       },
       accessToken,
@@ -216,9 +218,38 @@ const getMe = async (req, res) => {
   });
 };
 
+const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'currentPassword and newPassword are required' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: 'New password must be at least 8 characters' });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    const isMatch = await user.comparePassword(currentPassword);
+    if (!isMatch) return res.status(401).json({ error: 'Current password is incorrect' });
+
+    user.password = newPassword;
+    user.mustChangePassword = false;
+    user.passwordSetAt = new Date();
+    user.passwordSetBy = req.user._id;
+    await user.save();
+
+    res.json({ success: true, message: 'Password changed successfully' });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to change password' });
+  }
+};
+
 module.exports = {
   login,
   refreshToken,
   logout,
-  getMe
+  getMe,
+  changePassword
 };

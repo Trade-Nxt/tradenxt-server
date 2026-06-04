@@ -195,10 +195,15 @@ router.get('/profile', async (req, res) => {
     const vendorId = req.user.vendorId;
     if (!vendorId) return res.status(400).json({ success: false, error: 'Vendor ID not found in user profile' });
 
-    const vendor = await Vendor.findById(vendorId).populate('categories', 'name description');
+    const VendorMapping = require('../models/VendorMapping');
+
+    const [vendor, mapping] = await Promise.all([
+      Vendor.findById(vendorId).populate('categories', 'name level1MainCategory level2SubCategory level3ProductType'),
+      VendorMapping.findOne({ vendorId }).populate('categories.categoryId', 'name level1MainCategory level2SubCategory level3ProductType'),
+    ]);
     if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found' });
 
-    res.json({ success: true, data: vendor });
+    res.json({ success: true, data: { ...vendor.toObject(), mapping: mapping || null } });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -295,20 +300,25 @@ router.post('/orders/:id/invoice', async (req, res) => {
     const dueDate = new Date();
     dueDate.setDate(dueDate.getDate() + days);
 
-    const items = vendorOrder.items.map(item => ({
-      name:          item.productName || 'Item',
-      sku:           item.sku         || item.hsnCode || '',
-      quantity:      item.quantity,
-      unitPrice:     item.unitPrice,
-      discountAmount: 0,
-      taxableAmount: item.unitPrice * item.quantity,
-      gstRate:       18,
-      gstAmount:     parseFloat((item.unitPrice * item.quantity * 0.18).toFixed(2)),
-      totalAmount:   item.totalPrice || (item.unitPrice * item.quantity)
-    }));
+    const items = vendorOrder.items.map(item => {
+      const gstRate = item.gstRate ?? 18;
+      const taxableAmount = item.unitPrice * item.quantity;
+      const gstAmount = parseFloat((taxableAmount * gstRate / 100).toFixed(2));
+      return {
+        name:          item.productName || 'Item',
+        sku:           item.sku         || item.hsnCode || '',
+        quantity:      item.quantity,
+        unitPrice:     item.unitPrice,
+        discountAmount: 0,
+        taxableAmount,
+        gstRate,
+        gstAmount,
+        totalAmount:   item.totalPrice || (item.unitPrice * item.quantity)
+      };
+    });
 
-    const subtotal  = items.reduce((s, i) => s + (i.unitPrice * i.quantity), 0);
-    const gstTotal  = parseFloat((subtotal * 0.18).toFixed(2));
+    const subtotal   = items.reduce((s, i) => s + (i.unitPrice * i.quantity), 0);
+    const gstTotal   = parseFloat(items.reduce((s, i) => s + i.gstAmount, 0).toFixed(2));
     const grandTotal = parseFloat((subtotal + gstTotal).toFixed(2));
 
     const invoice = await Invoice.create({

@@ -92,7 +92,8 @@ const createUser = async (req, res) => {
     }
 
     // Use provided password or generate temporary password
-    const userPassword = password || Math.random().toString(36).slice(-8);
+    const userPassword = password || Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8).toUpperCase();
+    const mustChangePassword = !password; // temp passwords must be changed
 
     // Determine role and userType
     const userRole = role || 'central_admin';
@@ -111,6 +112,7 @@ const createUser = async (req, res) => {
       branchId: branchId || null,
       canApproveOrders: canApproveOrders || false,
       canCreateBranches: canCreateBranches || false,
+      mustChangePassword,
       isActive: true
     });
 
