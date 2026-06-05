@@ -70,6 +70,7 @@ exports.generateInvoice = async (req, res) => {
       invoiceData.items = order.items.map(item => ({
         name:          item.name || item.productId?.name || 'Item',
         sku:           item.sku  || item.productId?.sku  || '',
+        hsnCode:       item.productId?.pricing?.hsnCode || item.hsnCode || '',
         quantity:      item.quantity,
         unitPrice:     item.unitPrice,
         discountAmount: item.discountAmount || 0,
@@ -178,6 +179,17 @@ exports.getInvoiceById = async (req, res) => {
         lastName: 'Admin',
         email: 'admin@tradenxt.com'
       };
+    }
+
+    // Enrich items with hsnCode from product if missing
+    if (populatedInvoice.items?.length > 0) {
+      const Product = require('../models/Product');
+      for (const item of populatedInvoice.items) {
+        if (!item.hsnCode && item.sku) {
+          const prod = await Product.findOne({ sku: item.sku }).select('pricing.hsnCode');
+          if (prod?.pricing?.hsnCode) item.hsnCode = prod.pricing.hsnCode;
+        }
+      }
     }
 
     res.json({ invoice: populatedInvoice });
