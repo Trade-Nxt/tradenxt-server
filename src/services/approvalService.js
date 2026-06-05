@@ -110,9 +110,12 @@ class ApprovalService {
 
   static async processApproval(order, approverId, action, comments = '') {
     try {
+      // Ensure comments is always a string
+      comments = comments || '';
+
       // First check if order is in a state that can be approved/rejected
       if (order.status !== ORDER_STATUS.PENDING_APPROVAL && order.approvalStatus !== 'pending') {
-        throw new Error(`Order is not pending approval. Current status: ${order.status}`);
+        throw new Error(`Order is not pending approval. Current status: ${order.status}, approvalStatus: ${order.approvalStatus}`);
       }
 
       // Get the approver user to check their role
@@ -133,7 +136,7 @@ class ApprovalService {
         if (!approver) {
           throw new Error('Approver not found');
         }
-        approverRole = approver.userType || approver.role;
+        approverRole = approver.role || approver.userType;
       }
 
       // Find if there's a specific approval for this user or role
@@ -223,7 +226,7 @@ class ApprovalService {
         }
       }
 
-      await order.save();
+      await order.save({ validateModifiedOnly: true });
 
       // Auto-route and create VendorOrder when fully approved
       if (order.status === ORDER_STATUS.APPROVED) {

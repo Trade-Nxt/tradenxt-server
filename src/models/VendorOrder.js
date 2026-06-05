@@ -121,7 +121,7 @@ const vendorOrderSchema = new mongoose.Schema({
   // SLA Status
   slaStatus: {
     type: String,
-    enum: ['on_time', 'at_risk', 'breached'],
+    enum: ['on_time', 'at_risk', 'breached', 'high_priority', 'auto_accepted'],
     default: 'on_time'
   },
   
@@ -167,8 +167,8 @@ vendorOrderSchema.pre('save', async function(next) {
   
   // Calculate SLA deadlines on creation
   if (this.isNew) {
-    this.acknowledgmentDeadline = new Date(this.assignedAt.getTime() + 2 * 60 * 60 * 1000); // 2 hours
-    this.acceptanceDeadline = new Date(this.assignedAt.getTime() + 4 * 60 * 60 * 1000); // 4 hours
+    this.acknowledgmentDeadline = new Date(this.assignedAt.getTime() + 2 * 60 * 60 * 1000); // 2 hours (Level 1 breach)
+    this.acceptanceDeadline = new Date(this.assignedAt.getTime() + 24 * 60 * 60 * 1000); // 24 hours (Level 3 auto-accept)
   }
   
   next();

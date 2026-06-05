@@ -5,14 +5,17 @@ const logger = require('../middleware/errorHandler').logger;
 /**
  * SLA Monitoring Cron Job
  * Runs every 5 minutes to check SLA status for all active vendor orders
+ * 
+ * SLA Levels:
+ * Level 1: 2 hours  → breached
+ * Level 2: 12 hours → high_priority  
+ * Level 3: 24 hours → auto-acknowledge & auto-accept
  */
 const startSLAMonitoring = () => {
   // Run every 5 minutes
   cron.schedule('*/5 * * * *', async () => {
     try {
-      logger.info('Starting SLA batch check...');
       await slaService.batchCheckSLA();
-      logger.info('SLA batch check completed successfully');
     } catch (error) {
       logger.error(`SLA batch check failed: ${error.message}`);
     }

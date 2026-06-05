@@ -333,9 +333,9 @@ const orderSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Validate adhocDetails is complete when orderType is adhoc
+// Validate adhocDetails is complete when orderType is adhoc (only on creation)
 orderSchema.pre('validate', function(next) {
-  if (this.orderType === 'adhoc') {
+  if (this.orderType === 'adhoc' && this.isNew) {
     const d = this.adhocDetails;
     if (!d || !d.itemName || !d.itemDescription || !d.quantity || !d.unit || !d.justification || !d.urgency) {
       return next(new Error('adhocDetails is required and must be complete for adhoc orders'));

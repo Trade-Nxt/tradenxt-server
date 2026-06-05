@@ -648,12 +648,20 @@ const approveOrder = async (req, res) => {
       return res.status(404).json({ error: 'Order not found' });
     }
 
+    // Check if order is in approvable state before proceeding
+    if (order.status !== ORDER_STATUS.PENDING_APPROVAL && order.approvalStatus !== 'pending') {
+      return res.status(400).json({
+        error: `Order is not pending approval. Current status: ${order.status}, approval status: ${order.approvalStatus}`
+      });
+    }
+
     // For adhoc orders being approved by central_admin, targetPrice is required
-    const approverRole = req.user.userType || req.user.role;
+    const approverRole = req.user.role || req.user.userType;
     if (order.orderType === 'adhoc' && approverRole === 'central_admin') {
       if (!targetPrice || Number(targetPrice) <= 0) {
         return res.status(400).json({
-          error: 'Target price is required when approving an ad-hoc request'
+          error: 'Target price is required when approving an ad-hoc request',
+          code: 'TARGET_PRICE_REQUIRED'
         });
       }
       // Store target price and update totals so super_admin sees it as reference
@@ -665,16 +673,34 @@ const approveOrder = async (req, res) => {
       order.totals.grandTotal    = Number(targetPrice) * qty;
     }
 
+    // Verify approver has a valid pending approval in the chain
+    const hasPendingForRole = order.approvals.some(
+      a => a.status === APPROVAL_STATUS.PENDING && (
+        a.approverRole === approverRole ||
+        (a.approverId && a.approverId.toString() === req.user._id.toString())
+      )
+    );
+    // Super admin can always approve any pending
+    const hasPendingAny = order.approvals.some(a => a.status === APPROVAL_STATUS.PENDING);
+
+    if (!hasPendingForRole && !(approverRole === 'super_admin' && hasPendingAny)) {
+      return res.status(400).json({
+        error: 'No pending approval found for your role. This order may have already been approved or requires a different approver.',
+        code: 'NO_PENDING_APPROVAL'
+      });
+    }
+
     const result = await ApprovalService.processApproval(
       order,
       req.user._id,
       APPROVAL_STATUS.APPROVED,
-      comments
+      comments || ''
     );
 
     res.json(result);
 
   } catch (error) {
+    console.error('[approveOrder] Error:', error.message);
     res.status(400).json({ error: error.message });
   }
 };
@@ -772,6 +798,11 @@ const updateOrderStatus = async (req, res) => {
         const vendorOrderService = require('../services/vendorOrderService');
         if (order.vendors && order.vendors.length > 0) {
           await vendorOrderService.createFromApprovedOrder(order);
+          // Also sync vendor orders to accepted when main order moves to processing
+          await VendorOrder.updateMany(
+            { orderId: order._id, vendorStatus: { $in: ['pending', 'acknowledged'] } },
+            { $set: { vendorStatus: 'accepted', acceptedAt: new Date(), acknowledgedAt: new Date() } }
+          );
         } else {
           console.log(`[OrderController] No vendors assigned to order ${order._id} — cannot create VendorOrder`);
         }
@@ -780,12 +811,25 @@ const updateOrderStatus = async (req, res) => {
       }
     }
 
+    // Sync VendorOrder status when dashboard marks order as shipped
+    if (status === ORDER_STATUS.SHIPPED) {
+      try {
+        const VendorOrder = require('../models/VendorOrder');
+        await VendorOrder.updateMany(
+          { orderId: order._id, vendorStatus: { $in: ['pending', 'acknowledged', 'accepted', 'packing'] } },
+          { $set: { vendorStatus: 'dispatched' } }
+        );
+      } catch (voErr) {
+        console.error('VendorOrder sync on shipped failed (non-fatal):', voErr.message);
+      }
+    }
+
     // Sync VendorOrder status when dashboard marks order as delivered
     if (status === ORDER_STATUS.DELIVERED) {
       try {
         const VendorOrder = require('../models/VendorOrder');
         await VendorOrder.updateMany(
-          { orderId: order._id, vendorStatus: { $in: ['accepted', 'packing', 'dispatched'] } },
+          { orderId: order._id, vendorStatus: { $in: ['pending', 'acknowledged', 'accepted', 'packing', 'dispatched'] } },
           { $set: { vendorStatus: 'delivered', actualDeliveryDate: new Date() } }
         );
       } catch (voErr) {
