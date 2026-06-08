@@ -271,6 +271,33 @@ const orderSchema = new mongoose.Schema({
       default: true
     }
   }],
+  // Vendor rejection tracking
+  vendorRejections: [{
+    vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor' },
+    vendorName: String,
+    reason: String,
+    details: String,
+    rejectedAt: { type: Date, default: Date.now }
+  }],
+  // Parent/child split order fields
+  parentOrderId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Order',
+    default: null
+  },
+  childOrderIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Order'
+  }],
+  assignedVendorId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Vendor',
+    default: null
+  },
+  assignedVendorName: {
+    type: String,
+    default: null
+  },
   // Vendor Routing Fields
   routingStatus: {
     type: String,

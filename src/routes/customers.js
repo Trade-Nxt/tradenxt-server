@@ -41,10 +41,11 @@ router.get('/public-list', async (req, res) => {
   try {
     const Customer = require('../models/Customer');
     const clients = await Customer.find({ customerType: 'main_admin' })
-      .select('_id companyName isActive')
+      .select('_id companyName isActive settings.byvEnabled')
       .sort({ companyName: 1 })
       .lean();
-    res.json({ success: true, data: clients });
+    const data = clients.map(c => ({ _id: c._id, companyName: c.companyName, isActive: c.isActive, byvEnabled: !!c.settings?.byvEnabled }));
+    res.json({ success: true, data });
   } catch (e) {
     res.status(500).json({ success: false, error: e.message });
   }

@@ -178,14 +178,12 @@ const getBudgetOverview = async (req, res) => {
 const updateBranchBudget = async (req, res) => {
   try {
     const { branchId } = req.params;
-    const { allocatedAmount, notes } = req.body;
+    const { allocatedAmount, period, startDate, endDate, notes } = req.body;
 
     const budget = await Budget.findOne({
       branchId,
-      isActive: true,
-      startDate: { $lte: new Date() },
-      endDate: { $gte: new Date() }
-    });
+      isActive: true
+    }).sort({ endDate: -1 });
 
     if (!budget) {
       return res.status(404).json({ error: 'No active budget found' });
@@ -200,6 +198,9 @@ const updateBranchBudget = async (req, res) => {
     }
 
     budget.allocatedAmount = allocatedAmount;
+    if (period) budget.period = period;
+    if (startDate) budget.startDate = new Date(startDate);
+    if (endDate) budget.endDate = new Date(endDate);
     if (notes) {
       budget.metadata.notes = notes;
     }

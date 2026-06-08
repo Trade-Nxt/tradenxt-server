@@ -48,6 +48,10 @@ const app = express();
 
 // Connect to database
 connectDB().then(async () => {
+  // Drop old global unique email index (replaced by compound email+vendorClientId)
+  const dropOldEmailIndex = require('./migrations/dropOldEmailIndex');
+  await dropOldEmailIndex();
+
   const { autoSeedDatabase } = require('./utils/autoSeed');
   await autoSeedDatabase();
 

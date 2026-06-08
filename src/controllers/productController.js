@@ -91,7 +91,7 @@ const getProducts = async (req, res) => {
     }
 
     const products = await Product.find(query)
-      .populate('categoryId', 'name code path')
+      .populate('categoryId', 'categoryId level1MainCategory level2SubCategory level3ProductType')
       .select('-specifications') // Exclude detailed specs for list view
       .limit(limit * 1)
       .skip((page - 1) * limit)
@@ -351,7 +351,7 @@ const excelBulkUpload = async (req, res) => {
       categoryMap[cat.categoryId] = cat._id;
     });
 
-    const results = { success: [], errors: [] };
+    const results = { success: [], skipped: [], errors: [] };
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
@@ -377,10 +377,19 @@ const excelBulkUpload = async (req, res) => {
         continue;
       }
 
+      const productName = String(row['Name']).trim();
+
+      // Skip duplicate: same name + same category
+      const existing = await Product.findOne({ name: productName, categoryId: resolvedCategoryId });
+      if (existing) {
+        results.skipped.push({ row: rowNum, name: productName, sku: existing.sku, reason: 'Product already exists' });
+        continue;
+      }
+
       try {
         const basePrice = Number(row['Base Price']);
         const product = new Product({
-          name: String(row['Name']).trim(),
+          name: productName,
           description: row['Description'] ? String(row['Description']).trim() : undefined,
           categoryId: resolvedCategoryId,
           brand: row['Brand'] ? String(row['Brand']).trim() : undefined,
@@ -409,7 +418,7 @@ const excelBulkUpload = async (req, res) => {
     }
 
     res.json({
-      message: `Bulk upload completed. ${results.success.length} succeeded, ${results.errors.length} failed.`,
+      message: `Bulk upload completed. ${results.success.length} created, ${results.skipped.length} skipped (duplicates), ${results.errors.length} failed.`,
       totalRows: rows.length,
       results
     });

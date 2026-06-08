@@ -6,8 +6,6 @@ const userSchema = new mongoose.Schema({
   email: {
     type: String,
     required: false,
-    unique: true,
-    sparse: true,
     lowercase: true,
     trim: true
   },
@@ -141,5 +139,7 @@ userSchema.index({ branchId: 1 });
 userSchema.index({ userType: 1 });
 userSchema.index({ username: 1 });
 userSchema.index({ vendorClientId: 1 });
+// Same email allowed under different clients; unique within same client
+userSchema.index({ email: 1, vendorClientId: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model('User', userSchema);

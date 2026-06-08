@@ -3,7 +3,10 @@ const User = require('../models/User');
 const Customer = require('../models/Customer');
 const VendorMapping = require('../models/VendorMapping');
 const VendorCatalogRequest = require('../models/VendorCatalogRequest');
+const VendorRequest = require('../models/VendorRequest');
 const { USER_ROLES } = require('../config/constants');
+const { sendEmail } = require('../services/emailService');
+const { generateSecurePassword } = require('../utils/generatePassword');
 
 // Central Admin onboards a private vendor under their company
 exports.onboardVendor = async (req, res) => {
@@ -290,6 +293,174 @@ exports.rejectRequest = async (req, res) => {
     await request.save();
 
     res.json({ success: true, message: 'Catalog rejected', data: request });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+// ── Vendor Onboarding Request Approval (BYV Central Admin) ──
+
+// List pending vendor onboarding requests targeted at this client's central admin
+exports.getOnboardingRequests = async (req, res) => {
+  try {
+    const { status, page = 1, limit = 10 } = req.query;
+    const filter = {
+      ownerClientId: req.byvCustomerId,
+      targetApprover: 'client_central_admin',
+    };
+    if (status) filter.status = status;
+    else filter.status = { $in: ['pending', 'under_review'] };
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const [requests, total] = await Promise.all([
+      VendorRequest.find(filter)
+        .select('requestCode companyInfo.companyName contactDetails.email contactDetails.phone categories status submittedAt')
+        .sort({ submittedAt: -1 })
+        .skip(skip)
+        .limit(parseInt(limit))
+        .lean(),
+      VendorRequest.countDocuments(filter),
+    ]);
+
+    const data = requests.map(r => ({
+      _id: r._id,
+      requestCode: r.requestCode,
+      companyName: r.companyInfo?.companyName,
+      email: r.contactDetails?.email,
+      phone: r.contactDetails?.phone,
+      categoriesCount: r.categories?.length || 0,
+      status: r.status,
+      submittedAt: r.submittedAt,
+    }));
+
+    res.json({ success: true, data, pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) } });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+// Get single onboarding request detail
+exports.getOnboardingRequest = async (req, res) => {
+  try {
+    const request = await VendorRequest.findOne({ _id: req.params.id, ownerClientId: req.byvCustomerId, targetApprover: 'client_central_admin' })
+      .populate('categories.categoryId', 'name');
+    if (!request) return res.status(404).json({ success: false, error: 'Request not found' });
+    res.json({ success: true, data: request });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+// Central admin approves a vendor onboarding request — creates vendor as client-owned
+exports.approveOnboardingRequest = async (req, res) => {
+  try {
+    const request = await VendorRequest.findOne({ _id: req.params.id, ownerClientId: req.byvCustomerId, targetApprover: 'client_central_admin' });
+    if (!request) return res.status(404).json({ success: false, error: 'Request not found' });
+    if (request.status === 'approved') return res.status(400).json({ success: false, error: 'Request already approved' });
+
+    // Check for duplicate email user under this client
+    const existingUser = await User.findOne({ email: request.contactDetails.email, vendorClientId: req.byvCustomerId });
+    if (existingUser) return res.status(409).json({ success: false, error: `A portal user with email ${request.contactDetails.email} already exists for this client` });
+
+    // Create vendor as client-owned (read-only on admin dashboard)
+    const vendor = await Vendor.create({
+      companyName: request.companyInfo.companyName,
+      gstin: request.companyInfo.gstNumber || undefined,
+      pan: request.companyInfo.panNumber || undefined,
+      contactPerson: { name: request.contactDetails.primaryContact, email: request.contactDetails.email, phone: request.contactDetails.phone, designation: request.contactDetails.designation || '' },
+      address: { addressLine1: request.warehouseAddress.street, city: request.warehouseAddress.city, state: request.warehouseAddress.state, pincode: request.warehouseAddress.pincode, country: request.warehouseAddress.country || 'India' },
+      warehouseAddress: { addressLine1: request.warehouseAddress.street, city: request.warehouseAddress.city, state: request.warehouseAddress.state, pincode: request.warehouseAddress.pincode, country: request.warehouseAddress.country || 'India' },
+      categories: request.categories.map(c => c.categoryId).filter(Boolean),
+      leadTimeDays: request.categories[0]?.leadTimeDays || 7,
+      portalAccess: true,
+      isActive: true,
+      status: 'approved',
+      ownerType: 'client',
+      ownerClientId: req.byvCustomerId,
+    });
+
+    // Generate username and create user
+    const client = await Customer.findById(req.byvCustomerId).select('companyName');
+    const prefix = (client?.companyName || 'vendor').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+    let count = await User.countDocuments({ vendorClientId: req.byvCustomerId, userType: 'vendor' });
+    let username = `${prefix}-ven${String(count + 1).padStart(4, '0')}`;
+    while (await User.exists({ username })) { count++; username = `${prefix}-ven${String(count + 1).padStart(4, '0')}`; }
+
+    const tempPassword = generateSecurePassword(10);
+    const nameParts = request.contactDetails.primaryContact.split(' ');
+    await new User({
+      username,
+      email: request.contactDetails.email,
+      password: tempPassword,
+      firstName: nameParts[0] || 'Vendor',
+      lastName: nameParts.slice(1).join(' ') || 'User',
+      phone: request.contactDetails.phone,
+      role: USER_ROLES.VENDOR,
+      userType: 'vendor',
+      vendorId: vendor._id,
+      vendorClientId: req.byvCustomerId,
+      isActive: true,
+    }).save();
+
+    request.status = 'approved';
+    request.vendorId = vendor._id;
+    request.reviewedAt = new Date();
+    request.reviewedBy = req.user._id;
+    await request.save();
+
+    // Send credentials email
+    const portalUrl = process.env.VENDOR_PORTAL_URL || 'https://vendor.tradenxt.com';
+    try {
+      await sendEmail(
+        request.contactDetails.email,
+        `Your Vendor Portal Access — ${request.companyInfo.companyName}`,
+        `<h2>Welcome to TradeNXT Vendor Portal!</h2>
+        <p>Dear ${request.contactDetails.primaryContact},</p>
+        <p>Your vendor onboarding request has been <strong>approved</strong> by ${client?.companyName || 'your client'}!</p>
+        <p><strong>Portal URL:</strong> <a href="${portalUrl}">${portalUrl}</a></p>
+        <p><strong>Email:</strong> ${request.contactDetails.email}</p>
+        <p><strong>Temporary Password:</strong> ${tempPassword}</p>
+        <p><strong>Vendor Code:</strong> ${vendor.vendorCode}</p>
+        <p>Please log in and change your password on first login.</p>
+        <p>Best regards,<br/>TradeNXT Team</p>`
+      );
+    } catch (e) { console.error('Approval email failed:', e.message); }
+
+    res.json({ success: true, message: 'Vendor approved and credentials sent', vendor: { id: vendor._id, vendorCode: vendor.vendorCode } });
+  } catch (error) {
+    console.error('[BYV] approveOnboardingRequest error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+// Central admin rejects a vendor onboarding request
+exports.rejectOnboardingRequest = async (req, res) => {
+  try {
+    const { reason } = req.body;
+    if (!reason?.trim()) return res.status(400).json({ success: false, error: 'Rejection reason is required' });
+
+    const request = await VendorRequest.findOne({ _id: req.params.id, ownerClientId: req.byvCustomerId, targetApprover: 'client_central_admin' });
+    if (!request) return res.status(404).json({ success: false, error: 'Request not found' });
+
+    request.status = 'rejected';
+    request.rejectionReason = reason;
+    request.reviewedAt = new Date();
+    request.reviewedBy = req.user._id;
+    await request.save();
+
+    try {
+      await sendEmail(
+        request.contactDetails.email,
+        `Update on your Vendor Onboarding Request — ${request.requestCode}`,
+        `<p>Dear ${request.contactDetails.primaryContact},</p>
+        <p>Unfortunately, your onboarding request <strong>${request.requestCode}</strong> was not approved.</p>
+        <p><strong>Reason:</strong> ${reason}</p>
+        <p>You may reapply after 30 days.</p>
+        <p>Best regards,<br/>TradeNXT Team</p>`
+      );
+    } catch (e) { console.error('Rejection email failed:', e.message); }
+
+    res.json({ success: true, message: 'Request rejected and vendor notified' });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }

@@ -40,10 +40,20 @@ const login = async (req, res) => {
     let user;
     try {
       // Try username first (vendor login), then email
-      const query = identifier.includes('@')
-        ? { email: identifier.toLowerCase().trim() }
-        : { username: identifier.toLowerCase().trim() };
-      user = await User.findOne(query).populate('customerId').populate('vendorId');
+      if (identifier.includes('@')) {
+        // Email login: check if multiple vendor accounts exist with this email
+        const users = await User.find({ email: identifier.toLowerCase().trim() }).populate('customerId').populate('vendorId');
+        if (users.length > 1) {
+          // Multiple accounts with same email (different clients) — must use username
+          const vendorUsers = users.filter(u => u.userType === 'vendor');
+          if (vendorUsers.length > 1) {
+            return res.status(400).json({ error: 'Multiple accounts exist with this email. Please login using your username instead.' });
+          }
+        }
+        user = users[0] || null;
+      } else {
+        user = await User.findOne({ username: identifier.toLowerCase().trim() }).populate('customerId').populate('vendorId');
+      }
     } catch (dbError) {
       console.error('Database error during login:', dbError);
       return res.status(500).json({ error: 'Database connection error. Please try again.' });

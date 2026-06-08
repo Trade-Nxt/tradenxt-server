@@ -11,7 +11,8 @@ const {
   getVendorStats,
   setVendorPassword,
   getVendorCredentials,
-  unlockVendorAccount
+  unlockVendorAccount,
+  retryCreateVendorUser
 } = require('../controllers/vendorController');
 const VendorMapping = require('../models/VendorMapping');
 const { authenticate, authorize } = require('../middleware/auth');
@@ -28,6 +29,7 @@ router.post('/', authorize([USER_ROLES.SUPER_ADMIN]), createVendor);
 router.get('/stats', authorize([USER_ROLES.SUPER_ADMIN]), getVendorStats);
 router.get('/', authorize([USER_ROLES.SUPER_ADMIN]), getVendors);
 router.get('/:id/credentials', authorize([USER_ROLES.SUPER_ADMIN]), getVendorCredentials);
+router.post('/:id/retry-user', authorize([USER_ROLES.SUPER_ADMIN]), retryCreateVendorUser);
 router.post('/:id/set-password', authorize([USER_ROLES.SUPER_ADMIN]), setVendorPassword);
 router.post('/:id/unlock', authorize([USER_ROLES.SUPER_ADMIN]), unlockVendorAccount);
 router.post('/:id/verify', authorize([USER_ROLES.SUPER_ADMIN]), verifyVendor);

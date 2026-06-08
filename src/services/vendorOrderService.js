@@ -25,9 +25,16 @@ exports.createFromApprovedOrder = async (order) => {
 
       // Only include items explicitly assigned to this vendor
       const assignedItemIds = (assignment.assignedItems || []).map(id => id.toString());
-      const assignedOrderItems = assignedItemIds.length > 0
-        ? order.items.filter(item => assignedItemIds.includes(item._id.toString()))
-        : order.items; // fallback: single vendor gets all items
+      let assignedOrderItems;
+      if (assignedItemIds.length > 0) {
+        assignedOrderItems = order.items.filter(item => assignedItemIds.includes(item._id.toString()));
+        // Fallback: if IDs don't match (e.g. child order with new item IDs), use all items
+        if (assignedOrderItems.length === 0) {
+          assignedOrderItems = order.items;
+        }
+      } else {
+        assignedOrderItems = order.items; // single vendor gets all items
+      }
 
       const items = assignedOrderItems.map(item => ({
         productId: item.productId,
@@ -145,8 +152,8 @@ exports.acknowledgeOrder = async (vendorOrderId, vendorId) => {
       throw new Error('Vendor order not found or access denied');
     }
     
-    if (vendorOrder.vendorStatus !== 'pending') {
-      throw new Error('Order has already been acknowledged');
+    if (!['pending'].includes(vendorOrder.vendorStatus)) {
+      throw new Error(`Cannot acknowledge order — current status is '${vendorOrder.vendorStatus}'`);
     }
     
     const now = new Date();
@@ -154,10 +161,11 @@ exports.acknowledgeOrder = async (vendorOrderId, vendorId) => {
     
     vendorOrder.vendorStatus = 'acknowledged';
     vendorOrder.acknowledgedAt = now;
+    vendorOrder.performanceMetrics = vendorOrder.performanceMetrics || {};
     vendorOrder.performanceMetrics.acknowledgmentTime = acknowledgmentTime;
     
     // Check SLA
-    if (now > vendorOrder.acknowledgmentDeadline) {
+    if (vendorOrder.acknowledgmentDeadline && now > vendorOrder.acknowledgmentDeadline) {
       vendorOrder.slaStatus = 'breached';
       vendorOrder.slaBreaches.push({
         type: 'acknowledgment',
@@ -196,21 +204,31 @@ exports.acceptOrder = async (vendorOrderId, vendorId, expectedDate, notes) => {
       throw new Error('Vendor order not found or access denied');
     }
     
-    if (vendorOrder.vendorStatus !== 'acknowledged') {
-      throw new Error('Order must be acknowledged before acceptance');
+    // Allow accept from pending (skip acknowledge) or acknowledged
+    if (!['pending', 'acknowledged'].includes(vendorOrder.vendorStatus)) {
+      throw new Error(`Cannot accept order — current status is '${vendorOrder.vendorStatus}'`);
     }
     
     const now = new Date();
-    const acceptanceTime = Math.floor((now - vendorOrder.acknowledgedAt) / 60000); // in minutes
+    
+    // Auto-acknowledge if still pending
+    if (vendorOrder.vendorStatus === 'pending') {
+      vendorOrder.acknowledgedAt = now;
+      vendorOrder.performanceMetrics = vendorOrder.performanceMetrics || {};
+      vendorOrder.performanceMetrics.acknowledgmentTime = Math.floor((now - vendorOrder.assignedAt) / 60000);
+    }
+    
+    const acceptanceTime = Math.floor((now - (vendorOrder.acknowledgedAt || vendorOrder.assignedAt)) / 60000);
     
     vendorOrder.vendorStatus = 'accepted';
     vendorOrder.acceptedAt = now;
     vendorOrder.expectedDeliveryDate = new Date(expectedDate);
     vendorOrder.vendorNotes = notes;
+    vendorOrder.performanceMetrics = vendorOrder.performanceMetrics || {};
     vendorOrder.performanceMetrics.acceptanceTime = acceptanceTime;
     
     // Check SLA
-    if (now > vendorOrder.acceptanceDeadline) {
+    if (vendorOrder.acceptanceDeadline && now > vendorOrder.acceptanceDeadline) {
       vendorOrder.slaStatus = 'breached';
       vendorOrder.slaBreaches.push({
         type: 'acceptance',
@@ -221,10 +239,10 @@ exports.acceptOrder = async (vendorOrderId, vendorId, expectedDate, notes) => {
     
     await vendorOrder.save();
 
-    // Update main order to 'processing' only when ALL vendor orders are accepted
+    // Update main order to 'processing' only when ALL active vendor orders are accepted
     const order = await Order.findById(vendorOrder.orderId);
     if (order) {
-      const allVendorOrders = await VendorOrder.find({ orderId: order._id });
+      const allVendorOrders = await VendorOrder.find({ orderId: order._id, isActive: true });
       const allAccepted = allVendorOrders.every(vo =>
         ['accepted', 'packing', 'dispatched', 'delivered'].includes(vo.vendorStatus)
       );
@@ -233,6 +251,8 @@ exports.acceptOrder = async (vendorOrderId, vendorId, expectedDate, notes) => {
         order._statusComment = 'All vendors accepted — moved to processing';
         await order.save();
       }
+      // Sync parent order status if this is a child order
+      await syncParentOrderStatus(order);
     }
 
     // Notify admin
@@ -253,7 +273,7 @@ exports.acceptOrder = async (vendorOrderId, vendorId, expectedDate, notes) => {
 };
 
 /**
- * Vendor rejects order with reason
+ * Vendor rejects order with reason — resets the order for vendor re-selection
  */
 exports.rejectOrder = async (vendorOrderId, vendorId, reason, details) => {
   try {
@@ -274,6 +294,7 @@ exports.rejectOrder = async (vendorOrderId, vendorId, reason, details) => {
     vendorOrder.rejectedAt = new Date();
     vendorOrder.rejectionReason = reason;
     vendorOrder.rejectionDetails = details;
+    vendorOrder.isActive = false;
     
     await vendorOrder.save();
     
@@ -284,22 +305,55 @@ exports.rejectOrder = async (vendorOrderId, vendorId, reason, details) => {
       await vendor.save();
     }
     
-    // Notify admin for re-routing
+    // Reset the associated order for vendor re-selection
+    const order = await Order.findById(vendorOrder.orderId._id || vendorOrder.orderId);
+    if (order) {
+      // Remove the rejected vendor from order.vendors
+      order.vendors = (order.vendors || []).filter(
+        v => v.vendorId.toString() !== vendorId.toString()
+      );
+      // Reset routing status so admin can re-assign
+      order.routingStatus = 'pending';
+      // Track the rejection
+      if (!order.vendorRejections) order.vendorRejections = [];
+      order.vendorRejections.push({
+        vendorId: vendorId,
+        vendorName: vendor?.companyName || 'Unknown',
+        reason: reason,
+        details: details,
+        rejectedAt: new Date()
+      });
+      // Store rejection info in routing log
+      if (!order.routingLog) order.routingLog = [];
+      order.routingLog.push({
+        timestamp: new Date(),
+        action: 'vendor_rejected',
+        vendorId: vendorId,
+        vendorName: vendor?.companyName || 'Unknown',
+        reason: `${reason}${details ? ': ' + details : ''}`
+      });
+      order.timeline.push({
+        status: 'vendor_rejected',
+        timestamp: new Date(),
+        comments: `Vendor ${vendor?.companyName || 'Unknown'} rejected this order. Reason: ${reason}${details ? ' — ' + details : ''}. Awaiting vendor re-selection.`
+      });
+      await order.save();
+    }
+    
+    // Notify admin for re-routing with rejection details
     await sendNotification({
+      recipientRole: 'super_admin',
       type: 'vendor_order_rejected',
-      title: 'Order Rejected',
-      message: `Vendor has rejected order ${vendorOrder.vendorOrderNumber}`,
+      title: 'Vendor Rejected Order — Re-selection Required',
+      message: `Vendor ${vendor?.companyName || 'Unknown'} rejected order ${vendorOrder.vendorOrderNumber}. Reason: ${reason}${details ? ' — ' + details : ''}. Please re-assign a vendor.`,
       data: {
         vendorOrderId: vendorOrder._id,
         reason: reason,
         details: details,
-        orderId: vendorOrder.orderId._id
+        orderId: vendorOrder.orderId._id || vendorOrder.orderId
       },
       priority: 'high'
     });
-    
-    // TODO: Trigger re-routing engine
-    // This will be implemented when routing service is integrated
     
     return vendorOrder;
   } catch (error) {
@@ -345,13 +399,13 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
     // Save first so the all-vendors query below sees the updated status
     await vendorOrder.save();
 
-    // Sync status back to main Order only when ALL vendor orders reach that stage
+    // Sync status back to main Order only when ALL active vendor orders reach that stage
     const order = await Order.findById(vendorOrder.orderId);
     if (order) {
       const statusMap = { packing: 'processing', dispatched: 'shipped', delivered: 'delivered' };
       const mainStatus = statusMap[status];
       if (mainStatus) {
-        const allVendorOrders = await VendorOrder.find({ orderId: order._id });
+        const allVendorOrders = await VendorOrder.find({ orderId: order._id, isActive: true });
         const reached = { packing: ['packing','dispatched','delivered'], dispatched: ['dispatched','delivered'], delivered: ['delivered'] };
         const allReached = allVendorOrders.every(vo => reached[status]?.includes(vo.vendorStatus));
         if (allReached && order.status !== mainStatus) {
@@ -361,6 +415,8 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
           await order.save();
         }
       }
+      // Sync parent order status if this is a child order
+      await syncParentOrderStatus(order);
     }
 
     // Update delivery date and performance metrics if delivered
@@ -401,6 +457,40 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
     throw new Error(`Failed to update status: ${error.message}`);
   }
 };
+
+/**
+ * Sync parent order status when all child orders reach a common stage
+ */
+async function syncParentOrderStatus(childOrder) {
+  if (!childOrder.parentOrderId) return;
+  try {
+    const parentOrder = await Order.findById(childOrder.parentOrderId);
+    if (!parentOrder || !parentOrder.childOrderIds || parentOrder.childOrderIds.length === 0) return;
+
+    const childOrders = await Order.find({ _id: { $in: parentOrder.childOrderIds } });
+    if (childOrders.length === 0) return;
+
+    // Define status progression order
+    const statusRank = { approved: 1, processing: 2, shipped: 3, delivered: 4 };
+
+    // Find the minimum stage all children have reached
+    const childStatuses = childOrders.map(c => statusRank[c.status]).filter(r => r != null);
+    if (childStatuses.length === 0) return;
+
+    const minRank = Math.min(...childStatuses);
+    const rankToStatus = { 1: 'approved', 2: 'processing', 3: 'shipped', 4: 'delivered' };
+    const targetStatus = rankToStatus[minRank];
+
+    const parentRank = statusRank[parentOrder.status] || 0;
+    if (targetStatus && minRank > parentRank) {
+      parentOrder.status = targetStatus;
+      parentOrder._statusComment = `All split orders reached ${targetStatus}`;
+      await parentOrder.save();
+    }
+  } catch (err) {
+    console.error('syncParentOrderStatus error:', err.message);
+  }
+}
 
 /**
  * Upload document for vendor order

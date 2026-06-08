@@ -32,14 +32,36 @@ exports.createRequest = async (req, res) => {
 
     const existing = await VendorRequest.findOne({
       'contactDetails.email': contactDetails.email.toLowerCase().trim(),
+      ownerClientId: ownerClientId || null,
       status: { $in: ['pending', 'under_review'] },
     });
     if (existing) {
-      return res.status(409).json({ success: false, error: 'A request from this email is already under review' });
+      return res.status(409).json({ success: false, error: 'A request from this email is already under review for this client' });
+    }
+
+    // Check if a vendor with same email already exists under the same client
+    if (ownerClientId) {
+      const existingVendor = await Vendor.findOne({
+        'contactPerson.email': contactDetails.email.toLowerCase().trim(),
+        ownerClientId,
+      });
+      if (existingVendor) {
+        return res.status(409).json({ success: false, error: `A vendor with this email already exists for the selected client (${existingVendor.companyName})` });
+      }
     }
 
     const { ownerClientId } = req.body;
-    const request = await VendorRequest.create({ companyInfo, contactDetails, warehouseAddress, categories: categories || [], customCategories, additionalInfo, ownerClientId: ownerClientId || null });
+
+    // Determine target approver based on client's BYV status
+    let targetApprover = 'admin';
+    if (ownerClientId) {
+      const client = await Customer.findById(ownerClientId).select('settings.byvEnabled');
+      if (client?.settings?.byvEnabled) {
+        targetApprover = 'client_central_admin';
+      }
+    }
+
+    const request = await VendorRequest.create({ companyInfo, contactDetails, warehouseAddress, categories: categories || [], customCategories, additionalInfo, ownerClientId: ownerClientId || null, targetApprover });
 
     try {
       await sendEmail(
@@ -64,7 +86,7 @@ exports.createRequest = async (req, res) => {
 exports.getRequests = async (req, res) => {
   try {
     const { status, search, page = 1, limit = 10 } = req.query;
-    const filter = {};
+    const filter = { targetApprover: { $ne: 'client_central_admin' } };
     if (status) filter.status = status;
     if (search) {
       filter.$or = [
@@ -175,23 +197,23 @@ exports.updateStatus = async (req, res) => {
 
     // ── APPROVED ──
     if (status === 'approved') {
-      // Check for duplicate email user
-      const existingUser = await User.findOne({ email: request.contactDetails.email });
+      // Check for duplicate email user under the same client
+      const existingUser = await User.findOne({ email: request.contactDetails.email, vendorClientId: request.ownerClientId || null });
       if (existingUser) {
-        return res.status(409).json({ success: false, error: `A portal user with email ${request.contactDetails.email} already exists` });
+        return res.status(409).json({ success: false, error: `A portal user with email ${request.contactDetails.email} already exists for this client` });
       }
 
-      // Check for duplicate GST/PAN
+      // Check for duplicate GST/PAN under same client
       if (request.companyInfo.gstNumber) {
-        const gstExists = await Vendor.findOne({ gstin: request.companyInfo.gstNumber.toUpperCase() });
+        const gstExists = await Vendor.findOne({ gstin: request.companyInfo.gstNumber.toUpperCase(), ownerClientId: request.ownerClientId || null });
         if (gstExists) {
-          return res.status(409).json({ success: false, error: `A vendor with GST number ${request.companyInfo.gstNumber} already exists (${gstExists.companyName} - ${gstExists.vendorCode})` });
+          return res.status(409).json({ success: false, error: `A vendor with GST number ${request.companyInfo.gstNumber} already exists for this client (${gstExists.companyName} - ${gstExists.vendorCode})` });
         }
       }
       if (request.companyInfo.panNumber) {
-        const panExists = await Vendor.findOne({ pan: request.companyInfo.panNumber.toUpperCase() });
+        const panExists = await Vendor.findOne({ pan: request.companyInfo.panNumber.toUpperCase(), ownerClientId: request.ownerClientId || null });
         if (panExists) {
-          return res.status(409).json({ success: false, error: `A vendor with PAN ${request.companyInfo.panNumber} already exists (${panExists.companyName} - ${panExists.vendorCode})` });
+          return res.status(409).json({ success: false, error: `A vendor with PAN ${request.companyInfo.panNumber} already exists for this client (${panExists.companyName} - ${panExists.vendorCode})` });
         }
       }
 
@@ -224,7 +246,7 @@ exports.updateStatus = async (req, res) => {
         portalAccess: true,
         isActive: true,
         status: 'approved',
-        ownerType: request.ownerClientId ? 'client' : 'tradenxt',
+        ownerType: request.targetApprover === 'client_central_admin' ? 'client' : 'tradenxt',
         ownerClientId: request.ownerClientId || null,
       });
 

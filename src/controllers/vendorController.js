@@ -18,6 +18,24 @@ exports.createVendor = async (req, res) => {
   try {
     const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, categories, settings, ownerType, ownerClientId } = req.body;
 
+    // Determine ownerType based on client's BYV status
+    let resolvedOwnerType = 'tradenxt';
+    if (ownerClientId) {
+      const client = await Customer.findById(ownerClientId).select('settings.byvEnabled');
+      resolvedOwnerType = client?.settings?.byvEnabled ? 'client' : 'tradenxt';
+    }
+
+    // Duplicate check: same email + same client = reject
+    if (contactDetails?.email && ownerClientId) {
+      const existingVendor = await Vendor.findOne({
+        'contactPerson.email': contactDetails.email.toLowerCase().trim(),
+        ownerClientId,
+      });
+      if (existingVendor) {
+        return res.status(409).json({ success: false, error: `A vendor with email ${contactDetails.email} already exists for this client (${existingVendor.companyName} - ${existingVendor.vendorCode})` });
+      }
+    }
+
     const vendorPayload = {
       companyName,
       gstin: gstNumber || undefined,
@@ -59,7 +77,7 @@ exports.createVendor = async (req, res) => {
       status: settings?.isActive !== false ? 'active' : 'created',
       portalAccess: settings?.portalAccess || false,
       leadTimeDays: (categories || []).length > 0 ? categories[0].leadTimeDays || 7 : 7,
-      ownerType: ownerType || 'tradenxt',
+      ownerType: resolvedOwnerType,
       ownerClientId: ownerClientId || null,
     };
 
@@ -170,7 +188,11 @@ exports.setVendorPassword = async (req, res) => {
 exports.getVendorCredentials = async (req, res) => {
   try {
     const user = await User.findOne({ vendorId: req.params.id, userType: 'vendor' }).select('username passwordSetAt passwordSetBy vendorClientId isActive loginAttempts lockUntil');
-    if (!user) return res.status(404).json({ success: false, error: 'Vendor user account not found' });
+    if (!user) {
+      // User record missing — possibly failed during vendor creation
+      // Return a response that allows the admin to trigger user creation
+      return res.status(404).json({ success: false, error: 'Vendor user account not found', canRetryUserCreation: true });
+    }
 
     const passwordPending = !user.passwordSetAt;
     let canChangePassword = true;
@@ -195,6 +217,51 @@ exports.getVendorCredentials = async (req, res) => {
         isLocked: !!(user.lockUntil && user.lockUntil > new Date()),
       }
     });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+// Retry creating user record for a vendor that has no user
+exports.retryCreateVendorUser = async (req, res) => {
+  try {
+    const vendor = await Vendor.findById(req.params.id);
+    if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found' });
+
+    const existingUser = await User.findOne({ vendorId: req.params.id, userType: 'vendor' });
+    if (existingUser) return res.status(409).json({ success: false, error: 'User account already exists', data: { username: existingUser.username } });
+
+    const clientId = vendor.ownerClientId || null;
+    let username;
+    if (clientId) {
+      username = await generateVendorUsername(clientId);
+    } else {
+      let count = await User.countDocuments({ vendorClientId: null, userType: 'vendor' });
+      let candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
+      while (await User.exists({ username: candidate })) {
+        count++;
+        candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
+      }
+      username = candidate;
+    }
+
+    const email = vendor.contactPerson?.email || undefined;
+    const nameParts = (vendor.contactPerson?.name || 'Vendor User').split(' ');
+    const user = new User({
+      username,
+      email,
+      firstName: nameParts[0] || 'Vendor',
+      lastName: nameParts.slice(1).join(' ') || 'User',
+      phone: vendor.contactPerson?.phone || '',
+      role: USER_ROLES.VENDOR,
+      userType: 'vendor',
+      vendorId: vendor._id,
+      vendorClientId: clientId,
+      isActive: true,
+    });
+    await user.save();
+
+    res.json({ success: true, message: 'Vendor user account created', data: { username } });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }

@@ -49,6 +49,13 @@ const vendorRequestSchema = new mongoose.Schema({
 
   ownerClientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', default: null },
 
+  // Determines who should approve: 'admin' (super admin) or 'client_central_admin'
+  targetApprover: {
+    type: String,
+    enum: ['admin', 'client_central_admin'],
+    default: 'admin',
+  },
+
   status: {
     type: String,
     enum: ['pending', 'under_review', 'approved', 'rejected'],
@@ -74,5 +81,6 @@ vendorRequestSchema.pre('save', async function (next) {
 vendorRequestSchema.index({ 'contactDetails.email': 1 });
 vendorRequestSchema.index({ status: 1 });
 vendorRequestSchema.index({ submittedAt: -1 });
+vendorRequestSchema.index({ targetApprover: 1, ownerClientId: 1 });
 
 module.exports = mongoose.model('VendorRequest', vendorRequestSchema);

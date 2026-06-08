@@ -18,7 +18,8 @@
     "test:branch-api": "node scripts/testBranchAPIs.js",
     "create:test-user": "node scripts/createTestUser.js",
     "seed:categories": "node scripts/seedCategoriesHierarchical.js",
-    "create:admin": "node scripts/createAdminUser.js"
+    "create:admin": "node scripts/createAdminUser.js",
+    "seed:mine": "node scripts/seedMyData.js"
   },
   "dependencies": {
     "@azure/communication-email": "^1.1.0",

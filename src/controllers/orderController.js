@@ -494,6 +494,9 @@ const getOrders = async (req, res) => {
       });
     }
 
+    // Hide child orders (split orders) — they are shown within their parent
+    query.parentOrderId = null;
+
     if (status) query.status = status;
     if (locationId) query.locationId = locationId;
     
@@ -536,7 +539,10 @@ const getOrder = async (req, res) => {
     const order = await Order.findById(req.params.id)
       .populate('customerId', 'companyName customerCode')
       .populate('placedBy', 'firstName lastName email')
-      .populate('items.productId', 'name sku images');
+      .populate('items.productId', 'name sku images')
+      .populate('childOrderIds', 'orderNumber status assignedVendorName totals items createdAt')
+      .populate('parentOrderId', 'orderNumber')
+      .populate('vendorRejections.vendorId', 'companyName vendorCode');
 
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
@@ -791,8 +797,38 @@ const updateOrderStatus = async (req, res) => {
 
     await order.save();
 
+    // Sync parent order status if this is a child order
+    if (order.parentOrderId) {
+      try {
+        const parentOrder = await Order.findById(order.parentOrderId);
+        if (parentOrder && parentOrder.childOrderIds?.length > 0) {
+          const childOrders = await Order.find({ _id: { $in: parentOrder.childOrderIds } });
+          const statusRank = { approved: 1, processing: 2, shipped: 3, delivered: 4 };
+          const childRanks = childOrders.map(c => statusRank[c.status]).filter(r => r != null);
+          if (childRanks.length > 0) {
+            const minRank = Math.min(...childRanks);
+            const rankToStatus = { 1: 'approved', 2: 'processing', 3: 'shipped', 4: 'delivered' };
+            const targetStatus = rankToStatus[minRank];
+            const parentRank = statusRank[parentOrder.status] || 0;
+            if (targetStatus && minRank > parentRank) {
+              parentOrder.status = targetStatus;
+              parentOrder._statusComment = `All split orders reached ${targetStatus}`;
+              await parentOrder.save();
+            }
+          }
+        }
+      } catch (syncErr) {
+        console.error('Parent order sync failed (non-fatal):', syncErr.message);
+      }
+    }
+
+    // Only sync VendorOrder statuses for non-split (non-parent) orders.
+    // Split parent orders must NOT cascade status to child vendor orders.
+    // For split orders, each vendor manages their own status independently.
+    const isSplitParent = order.childOrderIds && order.childOrderIds.length > 0;
+
     // Ensure VendorOrder exists when moving to processing
-    if (status === ORDER_STATUS.PROCESSING) {
+    if (status === ORDER_STATUS.PROCESSING && !isSplitParent) {
       try {
         const VendorOrder = require('../models/VendorOrder');
         const vendorOrderService = require('../services/vendorOrderService');
@@ -811,31 +847,10 @@ const updateOrderStatus = async (req, res) => {
       }
     }
 
-    // Sync VendorOrder status when dashboard marks order as shipped
-    if (status === ORDER_STATUS.SHIPPED) {
-      try {
-        const VendorOrder = require('../models/VendorOrder');
-        await VendorOrder.updateMany(
-          { orderId: order._id, vendorStatus: { $in: ['pending', 'acknowledged', 'accepted', 'packing'] } },
-          { $set: { vendorStatus: 'dispatched' } }
-        );
-      } catch (voErr) {
-        console.error('VendorOrder sync on shipped failed (non-fatal):', voErr.message);
-      }
-    }
-
-    // Sync VendorOrder status when dashboard marks order as delivered
-    if (status === ORDER_STATUS.DELIVERED) {
-      try {
-        const VendorOrder = require('../models/VendorOrder');
-        await VendorOrder.updateMany(
-          { orderId: order._id, vendorStatus: { $in: ['pending', 'acknowledged', 'accepted', 'packing', 'dispatched'] } },
-          { $set: { vendorStatus: 'delivered', actualDeliveryDate: new Date() } }
-        );
-      } catch (voErr) {
-        console.error('VendorOrder sync on delivered failed (non-fatal):', voErr.message);
-      }
-    }
+    // NOTE: We do NOT bulk-update VendorOrder statuses when the dashboard marks
+    // an order as shipped or delivered. Each vendor must update their own status
+    // independently via the vendor portal. The main order status is derived from
+    // ALL vendor orders reaching that stage (handled by vendorOrderService.updateStatus).
 
     // Auto-generate delivery challan when order is marked as shipped
     if (status === 'shipped') {

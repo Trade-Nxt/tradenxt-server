@@ -9,6 +9,10 @@ const {
   rejectRequest,
   setVendorPassword,
   getVendorCredentials,
+  getOnboardingRequests,
+  getOnboardingRequest,
+  approveOnboardingRequest,
+  rejectOnboardingRequest,
 } = require('../controllers/clientVendorController');
 
 const router = express.Router();
@@ -22,6 +26,10 @@ router.use(blockBranchAdmin);
 router.post('/onboard', onboardVendor);
 router.get('/list', listMyVendors);
 router.get('/approval-queue', getApprovalQueue);
+router.get('/onboarding-requests', getOnboardingRequests);
+router.get('/onboarding-requests/:id', getOnboardingRequest);
+router.post('/onboarding-requests/:id/approve', approveOnboardingRequest);
+router.post('/onboarding-requests/:id/reject', rejectOnboardingRequest);
 router.get('/vendor/:id', async (req, res) => {
   try {
     const Vendor = require('../models/Vendor');
