@@ -12,18 +12,19 @@ async function generateChallanForOrder(order, generatedByUserId) {
     return existing;
   }
 
-  // 2. Fetch branch for name and address fallback (only if branchId exists)
-  const branch = order.branchId
-    ? await Customer.findById(order.branchId).select('name gstTradeName companyName shipToAddress gstin')
+  // 2. Fetch branch/customer for name and address fallback
+  const lookupId = order.branchId || order.customerId;
+  const branch = lookupId
+    ? await Customer.findById(lookupId).select('name gstTradeName companyName shipToAddress gstin')
     : null;
 
-  // 3. Build deliverTo from order snapshot, falling back to branch address if order snapshot is empty
+  // 3. Build deliverTo from order snapshot, falling back to branch/customer address if order snapshot is empty
   const shipAddr = order.shippingAddress;
   const hasOrderAddr = shipAddr?.addressLine1 || shipAddr?.city || shipAddr?.state || shipAddr?.pincode;
   const fallback = branch?.shipToAddress;
 
   const deliverTo = {
-    branchName:   branch?.gstTradeName || branch?.name || branch?.companyName || 'N/A',
+    branchName:   branch?.gstTradeName || branch?.name || branch?.companyName || '',
     addressLine1: (hasOrderAddr ? shipAddr.addressLine1 : fallback?.addressLine1) || '',
     addressLine2: (hasOrderAddr ? shipAddr.addressLine2 : fallback?.addressLine2) || '',
     city:         (hasOrderAddr ? shipAddr.city         : fallback?.city)         || '',

@@ -112,6 +112,14 @@ const invoiceSchema = new mongoose.Schema({
     gstin:        { type: String, default: '' },
     gstTradeName: { type: String, default: '' }
   },
+  shippingAddress: {
+    addressLine1: { type: String, default: '' },
+    addressLine2: { type: String, default: '' },
+    city:         { type: String, default: '' },
+    state:        { type: String, default: '' },
+    pincode:      { type: String, default: '' },
+    country:      { type: String, default: 'India' }
+  },
   paidAt: {
     type: Date,
     default: null

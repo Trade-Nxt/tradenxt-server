@@ -61,9 +61,11 @@ const snapshotBranchAddresses = async (order, shippingOverride) => {
       order.markModified('shippingAddress');
     }
 
-    if (!order.branchId) return;
+    // Use branchId if available, otherwise fall back to customerId for billing address
+    const lookupId = order.branchId || order.customerId;
+    if (!lookupId) return;
     const Customer = require('../models/Customer');
-    const branch = await Customer.findById(order.branchId)
+    const branch = await Customer.findById(lookupId)
       .select('billToAddress shipToAddress gstin gstTradeName');
     if (!branch) return;
 
