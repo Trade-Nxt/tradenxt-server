@@ -88,6 +88,50 @@ exports.generateInvoice = async (req, res) => {
       };
     }
     
+    // Copy billing address from order; if empty, fetch from customer/branch
+    const Customer = require('../models/Customer');
+    let billAddr = order.billingAddress;
+    let gstin = order.branchGstin || '';
+    let gstTradeName = order.gstTradeName || '';
+
+    if (!billAddr?.addressLine1) {
+      const lookupId = order.branchId || order.customerId;
+      if (lookupId) {
+        const cust = await Customer.findById(lookupId).select('billToAddress gstin gstTradeName companyName');
+        if (cust?.billToAddress?.addressLine1) {
+          billAddr = cust.billToAddress;
+          gstin = gstin || cust.gstin || '';
+          gstTradeName = gstTradeName || cust.gstTradeName || cust.companyName || '';
+        }
+      }
+    }
+
+    if (billAddr?.addressLine1) {
+      invoiceData.billingAddress = {
+        branchName:   '',
+        addressLine1: billAddr.addressLine1 || '',
+        addressLine2: billAddr.addressLine2 || '',
+        city:         billAddr.city         || '',
+        state:        billAddr.state        || '',
+        pincode:      billAddr.pincode      || '',
+        country:      billAddr.country      || 'India',
+        gstin,
+        gstTradeName
+      };
+    }
+
+    // Copy shipping address from order (selected/entered at order placement)
+    if (order.shippingAddress?.addressLine1) {
+      invoiceData.shippingAddress = {
+        addressLine1: order.shippingAddress.addressLine1 || '',
+        addressLine2: order.shippingAddress.addressLine2 || '',
+        city:         order.shippingAddress.city         || '',
+        state:        order.shippingAddress.state        || '',
+        pincode:      order.shippingAddress.pincode      || '',
+        country:      order.shippingAddress.country      || 'India'
+      };
+    }
+
     // Add customerId only if it exists
     if (order.customerId) {
       invoiceData.customerId = order.customerId;
@@ -106,6 +150,12 @@ exports.generateInvoice = async (req, res) => {
     order.invoiceId = invoice._id;
     order.invoiceStatus = 'generated';
     await order.save();
+
+    // Update associated delivery challan's invoice status
+    await DeliveryChallan.findOneAndUpdate(
+      { orderId: order._id, status: 'generated' },
+      { invoiceStatus: 'invoiced', invoiceId: invoice._id, invoicedAt: new Date() }
+    );
 
     res.status(201).json({ 
       message: 'Invoice generated successfully',

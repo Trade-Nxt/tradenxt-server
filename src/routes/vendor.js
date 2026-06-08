@@ -349,6 +349,23 @@ router.post('/orders/:id/invoice', async (req, res) => {
     const gstTotal   = parseFloat(items.reduce((s, i) => s + i.gstAmount, 0).toFixed(2));
     const grandTotal = parseFloat((subtotal + gstTotal).toFixed(2));
 
+    // Fetch billing address from the parent order (snapshotted from customer onboarding)
+    const Order = require('../models/Order');
+    const parentOrder = await Order.findById(vendorOrder.orderId?._id || vendorOrder.orderId)
+      .select('billingAddress branchGstin gstTradeName');
+
+    const billingAddress = parentOrder?.billingAddress ? {
+      branchName:   '',
+      addressLine1: parentOrder.billingAddress.addressLine1 || '',
+      addressLine2: parentOrder.billingAddress.addressLine2 || '',
+      city:         parentOrder.billingAddress.city         || '',
+      state:        parentOrder.billingAddress.state        || '',
+      pincode:      parentOrder.billingAddress.pincode      || '',
+      country:      parentOrder.billingAddress.country      || 'India',
+      gstin:        parentOrder.branchGstin    || '',
+      gstTradeName: parentOrder.gstTradeName   || ''
+    } : undefined;
+
     const invoice = await Invoice.create({
       vendorOrderId:   vendorOrder._id,
       vendorId,
@@ -356,6 +373,7 @@ router.post('/orders/:id/invoice', async (req, res) => {
       orderId:         vendorOrder.orderId?._id || null,
       customerId:      vendorOrder.orderId?.customerId || null,
       branchId:        vendorOrder.orderId?.branchId   || null,
+      billingAddress,
       invoiceDate,
       dueDate,
       amount:          grandTotal,
