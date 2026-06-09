@@ -75,10 +75,13 @@ const seedDefaultAdmin = async () => {
     }
 
     // Ensure VendorMapping exists for vendor1
-    const existingMapping1 = await VendorMapping.findOne({ vendorId: vendor._id });
-    if (!existingMapping1) {
-      await VendorMapping.create({ vendorId: vendor._id, serviceableLocations: { allIndia: true }, isActive: true });
-      console.log('\u2705 VendorMapping created for vendor1');
+    const vendor1 = await Vendor.findOne({ gstin: '29AABCT1234F1ZP' });
+    if (vendor1) {
+      const existingMapping1 = await VendorMapping.findOne({ vendorId: vendor1._id });
+      if (!existingMapping1) {
+        await VendorMapping.create({ vendorId: vendor1._id, serviceableLocations: { allIndia: true }, isActive: true });
+        console.log('\u2705 VendorMapping created for vendor1');
+      }
     }
 
     // Seed Sharma Suppliers vendor
@@ -134,10 +137,13 @@ const seedDefaultAdmin = async () => {
     }
 
     // Ensure VendorMapping exists for vendor2
-    const existingMapping2 = await VendorMapping.findOne({ vendorId: sharmaVendor._id });
-    if (!existingMapping2) {
-      await VendorMapping.create({ vendorId: sharmaVendor._id, serviceableLocations: { allIndia: true }, isActive: true });
-      console.log('\u2705 VendorMapping created for vendor2');
+    const vendor2 = await Vendor.findOne({ gstin: '27AABCS5678G1ZQ' });
+    if (vendor2) {
+      const existingMapping2 = await VendorMapping.findOne({ vendorId: vendor2._id });
+      if (!existingMapping2) {
+        await VendorMapping.create({ vendorId: vendor2._id, serviceableLocations: { allIndia: true }, isActive: true });
+        console.log('\u2705 VendorMapping created for vendor2');
+      }
     }
   } catch (error) {
     logger.error('Error creating default users:', error);
