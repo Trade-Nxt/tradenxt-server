@@ -7,12 +7,35 @@ const { generateCombinedInvoice } = require('../services/invoiceService');
 exports.generateInvoice = async (req, res) => {
   try {
     const { orderId } = req.params;
-    const { paymentTerms = 'Net 30', notes = '' } = req.body;
+    let { paymentTerms, notes = '' } = req.body;
 
+    // Auto-resolve paymentTerms from InvoiceSetting if not explicitly provided
+    const InvoiceSetting = require('../models/InvoiceSetting');
     const order = await Order.findById(orderId).populate('items.productId');
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
+
+    // Determine the vendor ID from order
+    const resolvedVendorId = order.assignedVendorId || (order.vendors?.length > 0 ? order.vendors[0].vendorId : null);
+
+    if (!paymentTerms && order.customerId && resolvedVendorId) {
+      // Try direct customerId first
+      let setting = await InvoiceSetting.findOne({ customerId: order.customerId, vendorId: resolvedVendorId, isActive: true });
+      // If not found and order has a branchId, try with the main parent customer
+      if (!setting && order.branchId) {
+        const Customer = require('../models/Customer');
+        const branch = await Customer.findById(order.branchId || order.customerId).select('parentCustomerId mainAdminId');
+        const parentId = branch?.parentCustomerId || branch?.mainAdminId;
+        if (parentId) {
+          setting = await InvoiceSetting.findOne({ customerId: parentId, vendorId: resolvedVendorId, isActive: true });
+        }
+      }
+      if (setting) {
+        paymentTerms = setting.paymentTerms;
+      }
+    }
+    if (!paymentTerms) paymentTerms = 'Net 30';
 
     const invoiceableStatuses = ['approved', 'processing', 'placed', 'shipped', 'delivered'];
     if (!invoiceableStatuses.includes(order.status)) {
@@ -28,7 +51,7 @@ exports.generateInvoice = async (req, res) => {
     // Calculate due date based on payment terms
     const invoiceDate = new Date();
     const dueDate = new Date(invoiceDate);
-    const days = parseInt(paymentTerms.split(' ')[1]) || 30;
+    const days = paymentTerms === 'Immediate' ? 0 : (parseInt(paymentTerms.split(' ')[1]) || 30);
     dueDate.setDate(dueDate.getDate() + days);
 
     // Create simplified invoice structure
@@ -144,7 +167,20 @@ exports.generateInvoice = async (req, res) => {
 
     const invoice = new Invoice(invoiceData);
 
+    // Set vendorId on invoice for payment cycle tracking
+    if (resolvedVendorId) {
+      invoice.vendorId = resolvedVendorId;
+    }
+
     await invoice.save();
+
+    // Attach invoice to a payment cycle
+    try {
+      const { attachInvoiceToCycle } = require('../controllers/paymentCycleController');
+      await attachInvoiceToCycle(invoice);
+    } catch (cycleErr) {
+      console.error('PaymentCycle attach failed (non-fatal):', cycleErr.message);
+    }
 
     // Update order with invoice reference
     order.invoiceId = invoice._id;
@@ -366,7 +402,7 @@ exports.generateCombinedInvoice = async (req, res) => {
     if (challanIds.length > 50) {
       return res.status(400).json({ success: false, message: 'Cannot combine more than 50 challans' });
     }
-    const validTerms = ['Net 15', 'Net 30', 'Net 45', 'Net 60'];
+    const validTerms = ['Immediate', 'Net 15', 'Net 30', 'Net 45', 'Net 60'];
     if (!validTerms.includes(paymentTerms)) {
       return res.status(400).json({ success: false, message: 'paymentTerms must be one of: Net 15, Net 30, Net 45, Net 60' });
     }

@@ -65,7 +65,7 @@ const invoiceSchema = new mongoose.Schema({
   },
   paymentTerms: {
     type: String,
-    enum: ['Net 15', 'Net 30', 'Net 45', 'Net 60'],
+    enum: ['Immediate', 'Net 15', 'Net 30', 'Net 45', 'Net 60'],
     default: 'Net 30'
   },
   notes: {

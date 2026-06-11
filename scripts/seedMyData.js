@@ -4,15 +4,21 @@
  */
 require('dotenv').config();
 const mongoose = require('mongoose');
+
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/tradenxt';
 const User = require('../src/models/User');
 const Customer = require('../src/models/Customer');
 const Category = require('../src/models/Category');
 const Product = require('../src/models/Product');
 
 const CustomerProductCatalog = require('../src/models/CustomerProductCatalog');
+const Vendor = require('../src/models/Vendor');
+const VendorMapping = require('../src/models/VendorMapping');
+const InvoiceSetting = require('../src/models/InvoiceSetting');
+const SavedAddress = require('../src/models/SavedAddress');
 
 const run = async () => {
-  await mongoose.connect(process.env.MONGODB_URI);
+  await mongoose.connect(MONGODB_URI);
   console.log('✅ Connected to MongoDB');
 
   // Clear
@@ -21,7 +27,11 @@ const run = async () => {
     Customer.deleteMany({}),
     Category.deleteMany({}),
     Product.deleteMany({}),
-    CustomerProductCatalog.deleteMany({})
+    CustomerProductCatalog.deleteMany({}),
+    Vendor.deleteMany({}),
+    VendorMapping.deleteMany({}),
+    InvoiceSetting.deleteMany({}),
+    SavedAddress.deleteMany({})
   ]);
   console.log('🗑️  Cleared existing data');
 
@@ -227,18 +237,116 @@ const run = async () => {
   await CustomerProductCatalog.create(catalogEntries);
 
 
+  // --- Vendor ---
+  const vendor = await Vendor.create({
+    vendorCode: 'VEN00001',
+    companyName: 'Sharma Suppliers',
+    gstin: 'PA12345678ABCDEF',
+    pan: 'AQUPA5166F',
+    contactPerson: {
+      name: 'Akash',
+      email: 'vendor@pranshu.com',
+      phone: '9912378623'
+    },
+    secondaryContact: { phone: '', designation: '', email: '', name: '' },
+    address: {
+      addressLine1: '3000, Kalani Nagar',
+      city: 'Indore',
+      state: 'Madhya Pradesh',
+      pincode: '452006',
+      country: 'India'
+    },
+    warehouseAddress: {
+      addressLine1: '3000, Kalani Nagar',
+      city: 'Indore',
+      state: 'Madhya Pradesh',
+      pincode: '452006',
+      country: 'India'
+    },
+    bankDetails: {
+      accountName: 'Sharma Industrial Supplies',
+      accountNumber: '432423423434',
+      ifscCode: 'SBIN0005943',
+      bankName: 'State bank of India',
+      accountType: 'current'
+    },
+    categories: [catCables._id, catSensors._id, catPumps._id, catSafety._id, catTools._id],
+    paymentTerms: 'net_45',
+    creditDays: 45,
+    preferredDeliveryDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+    portalAccess: true,
+    status: 'active',
+    ownerType: 'tradenxt',
+    ownerClientId: customer._id,
+    isActive: true,
+    leadTimeDays: 7
+  });
+
+  // --- Vendor User ---
+  await User.create({
+    email: 'vendor@pranshu.com',
+    password: 'password123',
+    username: 'pranshus-ven0001',
+    firstName: 'Akash',
+    lastName: 'User',
+    phone: '9912378623',
+    role: 'vendor',
+    userType: 'vendor',
+    vendorId: vendor._id,
+    vendorClientId: customer._id,
+    isActive: true,
+    passwordSetAt: new Date()
+  });
+
+  // --- Vendor Mapping ---
+  await VendorMapping.create({
+    vendorId: vendor._id,
+    categories: [
+      { categoryId: catCables._id, priority: 5, isActive: true },
+      { categoryId: catSensors._id, priority: 5, isActive: true },
+      { categoryId: catPumps._id, priority: 5, isActive: true },
+      { categoryId: catSafety._id, priority: 5, isActive: true },
+      { categoryId: catTools._id, priority: 5, isActive: true }
+    ],
+    serviceableLocations: { allIndia: true },
+    isActive: true,
+    leadTimeDays: 7
+  });
+
+  // --- Invoice Settings ---
+  await InvoiceSetting.create({
+    vendorId: vendor._id,
+    customerId: customer._id,
+    paymentTerms: 'Net 45',
+    isActive: true
+  });
+
+  // --- Saved Address (default for branch checkout) ---
+  await SavedAddress.create({
+    branchId: branch._id,
+    label: 'Home',
+    addressLine1: '001, Kalani Nagar',
+    addressLine2: '',
+    city: 'Indore',
+    state: 'Madhya Pradesh',
+    pincode: '452006',
+    country: 'India'
+  });
+
   // --- Summary ---
   console.log('\n✅ Seed complete!\n');
   console.log(`  Customers: 1 main + 1 branch`);
   console.log(`  Categories: ${await Category.countDocuments()}`);
   console.log(`  Products: ${await Product.countDocuments()}`);
   console.log(`  Catalog entries: ${await CustomerProductCatalog.countDocuments()}`);
+  console.log(`  Vendors: 1 (Sharma Suppliers)`);
 
   console.log(`  Users: ${await User.countDocuments()}`);
   console.log('\n🔐 All passwords: password123');
   console.log('   Admin: admin@tradenxt.com');
   console.log('   Central: central@pranshu.com');
-  console.log('   Branch: branch@pranshu.com / branch2@pranshu.com / manvir@pranshu.com\n');
+  console.log('   Branch: branch@pranshu.com / branch2@pranshu.com / manvir@pranshu.com');
+  console.log('   Vendor: vendor@pranshu.com (username: pranshus-ven0001)\n');
 
   await mongoose.disconnect();
 };

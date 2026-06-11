@@ -107,7 +107,7 @@ const vendorSchema = new mongoose.Schema({
   // Payment Terms
   paymentTerms: {
     type: String,
-    enum: ['Net 15', 'Net 30', 'Net 45', 'Net 60', 'advance', 'net_15', 'net_30', 'net_45', 'net_60'],
+    enum: ['Net 15', 'Net 30', 'Net 45', 'Net 60', 'advance', 'net_15', 'net_30', 'net_45', 'net_60', 'not_decided', 'immediate'],
     default: 'Net 30'
   },
 

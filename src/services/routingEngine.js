@@ -24,7 +24,41 @@ async function findEligibleVendors(order) {
   const state = order.shippingAddress?.state || '';
   const pincode = order.shippingAddress?.pincode || '';
 
-  const vendorMappings = await VendorMapping.find({ isActive: true }).populate('vendorId');
+  // Determine the main client ID (could be the order's customerId or its parent)
+  const Customer = require('../models/Customer');
+  const InvoiceSetting = require('../models/InvoiceSetting');
+  let clientId = order.customerId;
+  if (order.branchId) {
+    const branch = await Customer.findById(order.branchId || order.customerId).select('parentCustomerId mainAdminId');
+    if (branch?.parentCustomerId) clientId = branch.parentCustomerId;
+    else if (branch?.mainAdminId) clientId = branch.mainAdminId;
+  }
+
+  // Only fetch vendors that belong to this client
+  const clientVendors = await Vendor.find({
+    ownerClientId: clientId,
+    isActive: true,
+    status: { $in: ['active', 'approved'] }
+  }).select('_id');
+  const clientVendorIds = clientVendors.map(v => v._id);
+
+  if (clientVendorIds.length === 0) return eligibleVendors;
+
+  // Only include vendors that have invoice settings configured
+  const invoiceSettings = await InvoiceSetting.find({
+    customerId: clientId,
+    vendorId: { $in: clientVendorIds },
+    isActive: true
+  }).select('vendorId');
+  const configuredVendorIds = new Set(invoiceSettings.map(s => s.vendorId.toString()));
+
+  if (configuredVendorIds.size === 0) return eligibleVendors;
+
+  const vendorMappings = await VendorMapping.find({
+    vendorId: { $in: [...configuredVendorIds].map(id => id) },
+    isActive: true
+  }).populate('vendorId');
+
   const orderCategories = await getOrderCategories(order.items);
 
   for (const mapping of vendorMappings) {

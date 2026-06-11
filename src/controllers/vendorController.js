@@ -98,6 +98,22 @@ exports.createVendor = async (req, res) => {
       console.error('[VendorMapping] Failed to create (non-fatal):', mappingErr.message);
     }
 
+    // Auto-create InvoiceSetting if payment terms are decided
+    if (ownerClientId && settings?.paymentTerms && settings.paymentTerms !== 'not_decided') {
+      try {
+        const InvoiceSetting = require('../models/InvoiceSetting');
+        const termsMap = { advance: 'Immediate', immediate: 'Immediate', net_15: 'Net 15', net_30: 'Net 30', net_45: 'Net 45', net_60: 'Net 60' };
+        const mappedTerms = termsMap[settings.paymentTerms] || 'Net 30';
+        await InvoiceSetting.findOneAndUpdate(
+          { customerId: ownerClientId, vendorId: vendor._id },
+          { customerId: ownerClientId, vendorId: vendor._id, paymentTerms: mappedTerms, isActive: true },
+          { upsert: true, new: true }
+        );
+      } catch (invoiceSettingErr) {
+        console.error('[InvoiceSetting] Failed to create (non-fatal):', invoiceSettingErr.message);
+      }
+    }
+
     // Create vendor User record (no password yet — pending credential setup)
     let username = null;
     try {
@@ -292,15 +308,27 @@ exports.getVendors = async (req, res) => {
     
     const vendors = await Vendor.find(filter)
       .populate('categories', 'name')
+      .populate('ownerClientId', 'companyName')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(parseInt(limit));
     
     const total = await Vendor.countDocuments(filter);
-    
+
+    // Attach vendor usernames
+    const vendorIds = vendors.map(v => v._id);
+    const vendorUsers = await User.find({ vendorId: { $in: vendorIds }, userType: 'vendor' }).select('vendorId username').lean();
+    const usernameMap = {};
+    vendorUsers.forEach(u => { usernameMap[u.vendorId.toString()] = u.username; });
+    const vendorsWithUsername = vendors.map(v => {
+      const obj = v.toObject();
+      obj.username = usernameMap[v._id.toString()] || null;
+      return obj;
+    });
+
     res.json({
       success: true,
-      data: vendors,
+      data: vendorsWithUsername,
       pagination: {
         page: parseInt(page),
         limit: parseInt(limit),
@@ -406,6 +434,20 @@ exports.updateVendor = async (req, res) => {
     
     if (!vendor) {
       return res.status(404).json({ success: false, error: 'Vendor not found' });
+    }
+
+    // Auto-create/update InvoiceSetting if payment terms changed to a decided value
+    if (settings?.paymentTerms && settings.paymentTerms !== 'not_decided' && vendor.ownerClientId) {
+      try {
+        const InvoiceSetting = require('../models/InvoiceSetting');
+        const termsMap = { advance: 'Immediate', immediate: 'Immediate', net_15: 'Net 15', net_30: 'Net 30', net_45: 'Net 45', net_60: 'Net 60' };
+        const mappedTerms = termsMap[settings.paymentTerms] || 'Net 30';
+        await InvoiceSetting.findOneAndUpdate(
+          { customerId: vendor.ownerClientId, vendorId: vendor._id },
+          { customerId: vendor.ownerClientId, vendorId: vendor._id, paymentTerms: mappedTerms, isActive: true },
+          { upsert: true, new: true }
+        );
+      } catch (e) { console.error('[InvoiceSetting] update failed (non-fatal):', e.message); }
     }
     
     res.json({

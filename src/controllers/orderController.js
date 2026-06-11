@@ -829,30 +829,36 @@ const updateOrderStatus = async (req, res) => {
     // For split orders, each vendor manages their own status independently.
     const isSplitParent = order.childOrderIds && order.childOrderIds.length > 0;
 
-    // Ensure VendorOrder exists when moving to processing
-    if (status === ORDER_STATUS.PROCESSING && !isSplitParent) {
+    if (!isSplitParent) {
       try {
         const VendorOrder = require('../models/VendorOrder');
         const vendorOrderService = require('../services/vendorOrderService');
-        if (order.vendors && order.vendors.length > 0) {
-          await vendorOrderService.createFromApprovedOrder(order);
-          // Also sync vendor orders to accepted when main order moves to processing
+
+        // Ensure VendorOrder exists when moving to processing
+        if (status === ORDER_STATUS.PROCESSING) {
+          if (order.vendors && order.vendors.length > 0) {
+            await vendorOrderService.createFromApprovedOrder(order);
+          }
+        }
+
+        // Sync VendorOrder statuses to match admin dashboard status changes
+        const adminStatusToVendorStatus = {
+          [ORDER_STATUS.PROCESSING]: { target: 'accepted', from: ['pending', 'acknowledged'], extras: { acceptedAt: new Date(), acknowledgedAt: new Date() } },
+          [ORDER_STATUS.SHIPPED]: { target: 'dispatched', from: ['pending', 'acknowledged', 'accepted', 'packing'] },
+          [ORDER_STATUS.DELIVERED]: { target: 'delivered', from: ['pending', 'acknowledged', 'accepted', 'packing', 'dispatched'], extras: { actualDeliveryDate: new Date() } }
+        };
+
+        const sync = adminStatusToVendorStatus[status];
+        if (sync) {
           await VendorOrder.updateMany(
-            { orderId: order._id, vendorStatus: { $in: ['pending', 'acknowledged'] } },
-            { $set: { vendorStatus: 'accepted', acceptedAt: new Date(), acknowledgedAt: new Date() } }
+            { orderId: order._id, vendorStatus: { $in: sync.from }, isActive: true },
+            { $set: { vendorStatus: sync.target, ...sync.extras } }
           );
-        } else {
-          console.log(`[OrderController] No vendors assigned to order ${order._id} — cannot create VendorOrder`);
         }
       } catch (voErr) {
-        console.error('VendorOrder creation on processing failed (non-fatal):', voErr.message);
+        console.error('VendorOrder sync on status update failed (non-fatal):', voErr.message);
       }
     }
-
-    // NOTE: We do NOT bulk-update VendorOrder statuses when the dashboard marks
-    // an order as shipped or delivered. Each vendor must update their own status
-    // independently via the vendor portal. The main order status is derived from
-    // ALL vendor orders reaching that stage (handled by vendorOrderService.updateStatus).
 
     // Auto-generate delivery challan when order is marked as shipped
     if (status === 'shipped') {

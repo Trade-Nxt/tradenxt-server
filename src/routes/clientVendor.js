@@ -137,4 +137,55 @@ router.put('/:id/mapping', async (req, res) => {
   }
 });
 
+// Invoice Settings — central admin manages for their vendors
+router.get('/invoice-settings', async (req, res) => {
+  try {
+    const InvoiceSetting = require('../models/InvoiceSetting');
+    const settings = await InvoiceSetting.find({ customerId: req.byvCustomerId })
+      .populate('vendorId', 'companyName vendorCode')
+      .sort({ createdAt: -1 });
+    res.json({ success: true, data: settings });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+router.post('/invoice-settings', async (req, res) => {
+  try {
+    const InvoiceSetting = require('../models/InvoiceSetting');
+    const Vendor = require('../models/Vendor');
+    const { vendorId, paymentTerms } = req.body;
+    if (!vendorId || !paymentTerms) return res.status(400).json({ success: false, error: 'vendorId and paymentTerms are required' });
+    const validTerms = ['Immediate', 'Net 15', 'Net 30', 'Net 45', 'Net 60'];
+    if (!validTerms.includes(paymentTerms)) return res.status(400).json({ success: false, error: 'Invalid paymentTerms' });
+    // Verify vendor belongs to this client
+    const vendor = await Vendor.findOne({ _id: vendorId, ownerClientId: req.byvCustomerId });
+    if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found or not owned by you' });
+    const setting = await InvoiceSetting.findOneAndUpdate(
+      { customerId: req.byvCustomerId, vendorId },
+      { customerId: req.byvCustomerId, vendorId, paymentTerms, isActive: true },
+      { upsert: true, new: true }
+    );
+    // Sync vendor paymentTerms
+    const reverseMap = { 'Immediate': 'immediate', 'Net 15': 'net_15', 'Net 30': 'net_30', 'Net 45': 'net_45', 'Net 60': 'net_60' };
+    await Vendor.findByIdAndUpdate(vendorId, { paymentTerms: reverseMap[paymentTerms] || 'net_30', creditDays: paymentTerms === 'Immediate' ? 0 : parseInt(paymentTerms.split(' ')[1]) || 30 });
+    const populated = await InvoiceSetting.findById(setting._id).populate('vendorId', 'companyName vendorCode');
+    res.json({ success: true, data: populated });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+router.delete('/invoice-settings/:id', async (req, res) => {
+  try {
+    const InvoiceSetting = require('../models/InvoiceSetting');
+    const setting = await InvoiceSetting.findOne({ _id: req.params.id, customerId: req.byvCustomerId });
+    if (!setting) return res.status(404).json({ success: false, error: 'Setting not found' });
+    await InvoiceSetting.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Setting deleted' });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
 module.exports = router;

@@ -75,6 +75,22 @@ exports.onboardVendor = async (req, res) => {
       console.error('[BYV VendorMapping] Failed to create (non-fatal):', mappingErr.message);
     }
 
+    // Auto-create InvoiceSetting if payment terms are decided
+    if (settings?.paymentTerms && settings.paymentTerms !== 'not_decided') {
+      try {
+        const InvoiceSetting = require('../models/InvoiceSetting');
+        const termsMap = { advance: 'Immediate', immediate: 'Immediate', net_15: 'Net 15', net_30: 'Net 30', net_45: 'Net 45', net_60: 'Net 60' };
+        const mappedTerms = termsMap[settings.paymentTerms] || 'Net 30';
+        await InvoiceSetting.findOneAndUpdate(
+          { customerId: ownerClientId, vendorId: vendor._id },
+          { customerId: ownerClientId, vendorId: vendor._id, paymentTerms: mappedTerms, isActive: true },
+          { upsert: true, new: true }
+        );
+      } catch (isErr) {
+        console.error('[BYV InvoiceSetting] Failed to create (non-fatal):', isErr.message);
+      }
+    }
+
     // Create vendor User record with generated username (no password yet)
     let username = null;
     try {
