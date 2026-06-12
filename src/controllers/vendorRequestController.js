@@ -61,7 +61,7 @@ exports.createRequest = async (req, res) => {
       }
     }
 
-    const request = await VendorRequest.create({ companyInfo, contactDetails, warehouseAddress, categories: categories || [], customCategories, additionalInfo, ownerClientId: ownerClientId || null, targetApprover });
+    const request = await VendorRequest.create({ companyInfo, contactDetails, warehouseAddress, categories: categories || [], customCategories, additionalInfo, ownerClientId: ownerClientId || null, targetApprover, brandName: req.body.brandName || null });
 
     try {
       await sendEmail(
@@ -219,6 +219,7 @@ exports.updateStatus = async (req, res) => {
 
       const vendor = await Vendor.create({
         companyName: request.companyInfo.companyName,
+        brandName: request.brandName || null,
         gstin: request.companyInfo.gstNumber || undefined,
         pan: request.companyInfo.panNumber || undefined,
         contactPerson: {

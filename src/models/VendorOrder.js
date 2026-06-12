@@ -65,6 +65,7 @@ const vendorOrderSchema = new mongoose.Schema({
   // Delivery Dates
   expectedDeliveryDate: Date,
   actualDeliveryDate: Date,
+  tatDays: { type: Number, default: null },
   
   // Vendor Notes & Rejection
   vendorNotes: String,
