@@ -1,9 +1,10 @@
 node_modules
-npm-debug.log
-.env
-.env.local
+dist
 .git
 .gitignore
+.env
+.env.local
+.env.localdev
 README.md
 .vscode
 .idea
