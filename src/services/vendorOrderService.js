@@ -2,6 +2,7 @@ const VendorOrder = require('../models/VendorOrder');
 const Order = require('../models/Order');
 const Vendor = require('../models/Vendor');
 const { sendNotification } = require('./notificationService');
+const tatService = require('./tatService');
 
 /**
  * Create VendorOrder(s) from order.vendors[] assignments.
@@ -67,6 +68,21 @@ exports.createFromApprovedOrder = async (order) => {
         assignedAt: new Date()
       });
 
+      const originCity = vendor.warehouseAddress?.city;
+      const deliveryCity = order.shippingAddress?.city;
+      let tatDays = null;
+      if (originCity && deliveryCity) {
+        tatDays = await tatService.getTATDays(vendor._id, originCity, deliveryCity);
+      }
+      if (tatDays !== null) {
+        vendorOrder.tatDays = tatDays;
+        const delivery = new Date();
+        delivery.setDate(delivery.getDate() + tatDays);
+        vendorOrder.expectedDeliveryDate = delivery;
+      } else {
+        console.warn(`No TAT configured for route: ${originCity} → ${deliveryCity}`);
+      }
+
       await vendorOrder.save();
 
       vendor.performance.totalOrders += 1;
@@ -117,7 +133,22 @@ exports.createVendorOrder = async (order, vendor, items) => {
       vendorStatus: 'pending',
       assignedAt: new Date()
     });
-    
+
+    const originCity = vendor.warehouseAddress?.city;
+    const deliveryCity = order.deliveryAddress?.city;
+    let tatDays = null;
+    if (originCity && deliveryCity) {
+      tatDays = await tatService.getTATDays(vendor._id, originCity, deliveryCity);
+    }
+    if (tatDays !== null) {
+      vendorOrder.tatDays = tatDays;
+      const delivery = new Date();
+      delivery.setDate(delivery.getDate() + tatDays);
+      vendorOrder.expectedDeliveryDate = delivery;
+    } else {
+      console.warn(`No TAT configured for route: ${originCity} → ${deliveryCity}`);
+    }
+
     await vendorOrder.save();
     
     // Send notification to vendor

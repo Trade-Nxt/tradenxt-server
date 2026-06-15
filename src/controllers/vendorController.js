@@ -38,6 +38,7 @@ exports.createVendor = async (req, res) => {
 
     const vendorPayload = {
       companyName,
+      brandName: req.body.brandName || null,
       gstin: gstNumber || undefined,
       pan: panNumber || undefined,
       contactPerson: {
@@ -581,7 +582,7 @@ exports.uploadVendorDocument = async (req, res) => {
     
     const { type } = req.body;
     
-    if (!['gst_certificate', 'pan_card', 'cancelled_cheque', 'agreement', 'other'].includes(type)) {
+    if (!['gst_certificate', 'pan_card', 'cancelled_cheque', 'agreement', 'fssai', 'iso', 'trade_license', 'msme', 'import_export_code', 'other_certification', 'other'].includes(type)) {
       return res.status(400).json({
         success: false,
         error: 'Invalid document type'

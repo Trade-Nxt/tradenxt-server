@@ -10,6 +10,12 @@ const vendorSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+
+  brandName: {
+    type: String,
+    trim: true,
+    default: null
+  },
   
   // Business Details
   gstin: {
@@ -130,7 +136,7 @@ const vendorSchema = new mongoose.Schema({
   documents: [{
     type: {
       type: String,
-      enum: ['gst_certificate', 'pan_card', 'cancelled_cheque', 'agreement', 'other']
+      enum: ['gst_certificate', 'pan_card', 'cancelled_cheque', 'agreement', 'fssai', 'iso', 'trade_license', 'msme', 'import_export_code', 'other_certification', 'other']
     },
     fileName: String,
     filePath: String,
