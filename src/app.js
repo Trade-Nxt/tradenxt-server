@@ -1,4 +1,8 @@
-require('dotenv').config();
+const path = require('path');
+const env = process.env.NODE_ENV || 'local';
+// override: false ensures Azure App Settings (already in process.env) take priority
+// .env file values are only used as fallback defaults
+require('dotenv').config({ path: path.resolve(__dirname, '..', `.env.${env}`), override: false });
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');

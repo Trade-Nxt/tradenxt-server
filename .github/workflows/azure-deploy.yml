@@ -1,13 +1,10 @@
-name: Build, Push to ACR and Deploy to Azure
+name: Deploy Server to Azure (Development)
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 env:
-  REGISTRY: tradenxtregistry.azurecr.io
+  REGISTRY: tnxtsharedacr.azurecr.io
   IMAGE_NAME: tradenxt-server
   AZURE_WEBAPP_NAME: tradenxt-server
 
@@ -28,8 +25,9 @@ jobs:
 
     - name: Build and push Docker image
       run: |
-        docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} .
-        docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest .
+        docker build --build-arg NODE_ENV=development \
+          -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} \
+          -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest .
         docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
         docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
 
@@ -39,15 +37,3 @@ jobs:
         app-name: ${{ env.AZURE_WEBAPP_NAME }}
         publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_SERVER }}
         images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-
-    - name: Set Azure Web App environment variables
-      uses: azure/CLI@v1
-      with:
-        inlineScript: |
-          az webapp config appsettings set \
-            --name ${{ env.AZURE_WEBAPP_NAME }} \
-            --resource-group ${{ secrets.AZURE_RESOURCE_GROUP }} \
-            --settings \
-              AZURE_STORAGE_ACCOUNT_NAME="tradenxtstorage" \
-              AZURE_STORAGE_ACCOUNT_KEY="${{ secrets.AZURE_STORAGE_ACCOUNT_KEY }}" \
-              AZURE_STORAGE_CONTAINER_NAME="tradenxt-images"
