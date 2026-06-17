@@ -42,10 +42,13 @@ exports.generateInvoice = async (req, res) => {
       return res.status(400).json({ error: 'Invoice can only be generated for approved, processing, shipped or delivered orders' });
     }
 
-    // Check if invoice already exists
-    const existingInvoice = await Invoice.findOne({ orderId });
+    // Check if invoice already exists — return it instead of erroring
+    const existingInvoice = await Invoice.findOne({ orderId }).populate('customerId').populate('branchId').populate('orderId');
     if (existingInvoice) {
-      return res.status(400).json({ error: 'Invoice already exists for this order' });
+      return res.status(200).json({ 
+        message: 'Invoice already exists for this order',
+        invoice: existingInvoice 
+      });
     }
 
     // Calculate due date based on payment terms

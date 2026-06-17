@@ -470,6 +470,20 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
           ((vendor.performance.onTimeDeliveryRate * (totalCompleted - 1)) + (onTimeCount * 100)) / totalCompleted;
         await vendor.save();
       }
+
+      // Auto-generate invoice when order reaches delivered
+      if (order && order.status === 'delivered') {
+        try {
+          const Invoice = require('../models/Invoice');
+          const existingInvoice = await Invoice.findOne({ orderId: order._id });
+          if (!existingInvoice) {
+            const { generateInvoiceForOrder } = require('./autoInvoiceService');
+            await generateInvoiceForOrder(order, updatedBy || vendorId);
+          }
+        } catch (invoiceErr) {
+          console.error('Auto invoice generation failed (non-fatal):', invoiceErr.message);
+        }
+      }
     }
 
     // Notify admin

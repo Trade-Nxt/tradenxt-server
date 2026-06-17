@@ -870,6 +870,20 @@ const updateOrderStatus = async (req, res) => {
       }
     }
 
+    // Auto-generate invoice when order is marked as delivered
+    if (status === ORDER_STATUS.DELIVERED) {
+      try {
+        const Invoice = require('../models/Invoice');
+        const existingInvoice = await Invoice.findOne({ orderId: order._id });
+        if (!existingInvoice) {
+          const { generateInvoiceForOrder } = require('../services/autoInvoiceService');
+          await generateInvoiceForOrder(order, req.user._id);
+        }
+      } catch (invoiceError) {
+        console.error('Auto invoice generation failed:', invoiceError.message);
+      }
+    }
+
     // Re-fetch to get deliveryChallanNumber if just written
     const updatedOrder = await Order.findById(order._id).select('status deliveryChallanNumber');
 
