@@ -48,7 +48,7 @@ const allocateBranchBudget = async (req, res) => {
 // Get main customer budget overview
 const getMainBudget = async (req, res) => {
   try {
-    const customerId = req.user.customerId;
+    const customerId = req.user.customerId?._id || req.user.customerId;
     const userRole = req.user.role;
     
     // If admin user, show all budgets across all customers

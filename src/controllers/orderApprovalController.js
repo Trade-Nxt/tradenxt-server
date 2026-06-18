@@ -64,15 +64,17 @@ const approveOrder = async (req, res) => {
 
     // Check budget availability
     if (order.branchId) {
+      console.log('[BUDGET DEBUG] order.branchId:', order.branchId._id || order.branchId);
+      const branchIdForBudget = order.branchId._id || order.branchId;
       const budget = await Budget.findOne({
-        branchId: order.branchId._id,
-        isActive: true,
-        startDate: { $lte: new Date() },
-        endDate: { $gte: new Date() }
-      });
+        branchId: branchIdForBudget,
+        isActive: true
+      }).sort({ createdAt: -1 });
+      console.log('[BUDGET DEBUG] Found budget:', budget ? { id: budget._id, allocated: budget.allocatedAmount, used: budget.usedAmount } : 'NONE');
 
       if (budget) {
         const availableAmount = budget.allocatedAmount - budget.usedAmount;
+        console.log('[BUDGET DEBUG] Available:', availableAmount, 'Order total:', order.totals.grandTotal);
         if (order.totals.grandTotal > availableAmount) {
           return res.status(400).json({ 
             error: 'Insufficient budget',
@@ -84,7 +86,12 @@ const approveOrder = async (req, res) => {
         // Update budget
         budget.usedAmount += order.totals.grandTotal;
         await budget.save();
+        console.log('[BUDGET DEBUG] Budget updated. New usedAmount:', budget.usedAmount);
+      } else {
+        console.log('[BUDGET DEBUG] No budget found for branch:', branchIdForBudget);
       }
+    } else {
+      console.log('[BUDGET DEBUG] No branchId on order');
     }
 
     // Approve order

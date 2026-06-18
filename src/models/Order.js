@@ -355,7 +355,11 @@ const orderSchema = new mongoose.Schema({
     },
     comments: String,
     metadata: mongoose.Schema.Types.Mixed
-  }]
+  }],
+  budgetDeducted: {
+    type: Boolean,
+    default: false
+  }
 }, {
   timestamps: true
 });

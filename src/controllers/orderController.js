@@ -1,5 +1,6 @@
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const Budget = require('../models/Budget');
 const PricingEngine = require('../services/pricingEngine');
 const BudgetService = require('../services/budgetService');
 const ApprovalService = require('../services/approvalService');
@@ -438,7 +439,7 @@ const createOrder = async (req, res) => {
 
     const populatedOrder = await Order.findById(order._id)
       .populate('placedBy', 'firstName lastName email')
-      .populate('items.productId', 'name sku');
+      .populate({ path: 'items.productId', populate: { path: 'categoryId' } });
 
     res.status(201).json({
       message: 'Order created successfully',
@@ -541,7 +542,7 @@ const getOrder = async (req, res) => {
     const order = await Order.findById(req.params.id)
       .populate('customerId', 'companyName customerCode')
       .populate('placedBy', 'firstName lastName email')
-      .populate('items.productId', 'name sku images')
+      .populate({ path: 'items.productId', populate: { path: 'categoryId' } })
       .populate('childOrderIds', 'orderNumber status assignedVendorName totals items createdAt')
       .populate('parentOrderId', 'orderNumber')
       .populate('vendorRejections.vendorId', 'companyName vendorCode');
@@ -704,6 +705,26 @@ const approveOrder = async (req, res) => {
       APPROVAL_STATUS.APPROVED,
       comments || ''
     );
+
+    // Deduct from branch budget after approval
+    try {
+      const freshOrder = await Order.findById(order._id);
+      if (freshOrder && freshOrder.branchId && freshOrder.totals?.grandTotal > 0) {
+        const budget = await Budget.findOne({
+          branchId: freshOrder.branchId,
+          isActive: true
+        }).sort({ createdAt: -1 });
+        if (budget && !freshOrder.budgetDeducted) {
+          budget.usedAmount += freshOrder.totals.grandTotal;
+          await budget.save();
+          freshOrder.budgetDeducted = true;
+          await freshOrder.save({ validateModifiedOnly: true });
+          console.log(`[Budget] Deducted ₹${freshOrder.totals.grandTotal} from branch budget. New used: ₹${budget.usedAmount}`);
+        }
+      }
+    } catch (budgetErr) {
+      console.error('[Budget] Deduction failed (non-fatal):', budgetErr.message);
+    }
 
     res.json(result);
 
