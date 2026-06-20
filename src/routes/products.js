@@ -12,7 +12,7 @@ const {
   downloadTemplate
 } = require('../controllers/productController');
 const { authenticate, authorize, hidePricingForBranchAdmin } = require('../middleware/auth');
-const { upload } = require('../services/azureStorage');
+const { upload } = require('../services/s3Storage');
 const multer = require('multer');
 const excelUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const { USER_ROLES } = require('../config/constants');

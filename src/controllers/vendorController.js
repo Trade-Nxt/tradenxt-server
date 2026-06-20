@@ -2,7 +2,7 @@ const Vendor = require('../models/Vendor');
 const User = require('../models/User');
 const Customer = require('../models/Customer');
 const VendorMapping = require('../models/VendorMapping');
-const { uploadToAzure } = require('../services/fileUpload');
+const { uploadToS3 } = require('../services/s3Storage');
 const { USER_ROLES } = require('../config/constants');
 
 // Generate client-scoped vendor username: clientFirstName-Ven000N
@@ -589,7 +589,7 @@ exports.uploadVendorDocument = async (req, res) => {
       });
     }
     
-    const uploadResult = await uploadToAzure(req.file, 'vendor-documents');
+    const uploadResult = await uploadToS3(req.file, 'vendor-documents');
     const fileUrl = uploadResult.url;
 
     const vendor = await Vendor.findById(req.params.id);

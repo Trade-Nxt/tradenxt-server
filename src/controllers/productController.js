@@ -2,7 +2,7 @@ const Product = require('../models/Product');
 const Category = require('../models/Category');
 const CustomerProductCatalog = require('../models/CustomerProductCatalog');
 const Customer = require('../models/Customer');
-const { uploadToAzure } = require('../services/azureStorage');
+const { uploadToS3 } = require('../services/s3Storage');
 const XLSX = require('xlsx');
 
 const resolveImageUrl = (url) => {
@@ -202,7 +202,7 @@ const uploadProductImages = async (req, res) => {
     }
 
     const uploadPromises = req.files.map(async (file, index) => {
-      const uploadResult = await uploadToAzure(file, `products/${product.sku || product._id}`);
+      const uploadResult = await uploadToS3(file, `products/${product.sku || product._id}`);
       return {
         url: uploadResult.url,
         alt: `${product.name} - Image ${product.images.length + index + 1}`,

@@ -7,7 +7,7 @@ const Vendor = require('../models/Vendor');
 const vendorOrderService = require('../services/vendorOrderService');
 const vendorOrderController = require('../controllers/vendorOrderController');
 const shipmentController = require('../controllers/shipmentController');
-const { upload, uploadToAzure } = require('../services/fileUpload');
+const { upload, uploadToS3 } = require('../services/s3Storage');
 
 const router = express.Router();
 
@@ -172,7 +172,7 @@ router.post('/orders/:id/delivery-proof', upload.single('image'), async (req, re
     const vendorOrder = await VendorOrder.findOne({ _id: req.params.id, vendorId });
     if (!vendorOrder) return res.status(404).json({ success: false, error: 'Vendor order not found' });
 
-    const fileUrl = await uploadToAzure(req.file, 'vendor-order-documents');
+    const fileUrl = await uploadToS3(req.file, 'vendor-order-documents');
     vendorOrder.documents.push({
       type: 'pod',
       fileName: req.file.originalname,
@@ -197,7 +197,7 @@ router.post('/orders/:id/documents', upload.single('document'), async (req, res)
     const { type } = req.body;
     if (!type) return res.status(400).json({ success: false, error: 'Document type is required' });
 
-    const fileUrl = await uploadToAzure(req.file, 'vendor-order-documents');
+    const fileUrl = await uploadToS3(req.file, 'vendor-order-documents');
     const documentData = {
       type,
       fileName: req.file.originalname,

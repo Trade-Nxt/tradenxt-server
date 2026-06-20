@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const vendorOrderService = require('../services/vendorOrderService');
 const VendorOrder = require('../models/VendorOrder');
-const { uploadToAzure } = require('../services/fileUpload');
+const { uploadToS3 } = require('../services/s3Storage');
 
 /**
  * Get vendor orders (filtered by vendor)
@@ -266,8 +266,8 @@ exports.uploadDocument = async (req, res) => {
       });
     }
     
-    // Upload to Azure Blob Storage
-    const fileUrl = await uploadToAzure(req.file, 'vendor-order-documents');
+    // Upload to S3
+    const fileUrl = await uploadToS3(req.file, 'vendor-order-documents');
     
     const documentData = {
       type,

@@ -5,7 +5,7 @@ const PricingEngine = require('../services/pricingEngine');
 const BudgetService = require('../services/budgetService');
 const ApprovalService = require('../services/approvalService');
 const SavedAddress = require('../models/SavedAddress');
-const { uploadToS3 } = require('../services/fileUpload');
+const { uploadToS3 } = require('../services/s3Storage');
 const { sendEmail } = require('../services/emailService');
 const { ORDER_STATUS, APPROVAL_STATUS } = require('../config/constants');
 

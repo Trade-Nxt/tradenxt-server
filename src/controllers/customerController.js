@@ -1,6 +1,6 @@
 const Customer = require('../models/Customer');
 const User = require('../models/User');
-const { uploadToS3, getSignedUrl } = require('../services/fileUpload');
+const { uploadToS3, getSignedUrl } = require('../services/s3Storage');
 const { sendWelcomeEmail, sendOnboardingStepEmail, sendUserCreatedEmail } = require('../services/emailService');
 const { generateSecurePassword } = require('../utils/generatePassword');
 const { USER_ROLES } = require('../config/constants');
@@ -134,10 +134,10 @@ const getCustomer = async (req, res) => {
     const users = await User.find({ customerId: customer._id }).select('-password');
 
     // Generate signed URLs for documents
-    const documentsWithUrls = customer.documents.map(doc => ({
+    const documentsWithUrls = await Promise.all(customer.documents.map(async doc => ({
       ...doc.toObject(),
-      downloadUrl: getSignedUrl(doc.filePath)
-    }));
+      downloadUrl: await getSignedUrl(doc.filePath)
+    })));
 
     res.json({
       ...customer.toObject(),

@@ -16,7 +16,7 @@ const {
   approveQuote
 } = require('../controllers/orderController');
 const { authenticate, authorize, hidePricingForBranchAdmin, filterBranchData, preventCrossBranchAccess } = require('../middleware/auth');
-const { upload } = require('../services/fileUpload');
+const { upload } = require('../services/s3Storage');
 const { 
   validate, 
   orderApprovalSchema,

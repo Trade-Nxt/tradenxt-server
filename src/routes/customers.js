@@ -24,7 +24,7 @@ const {
   deleteBranch
 } = require('../controllers/branchController');
 const { authenticate, authorize, canManageBranches } = require('../middleware/auth');
-const { upload } = require('../services/fileUpload');
+const { upload } = require('../services/s3Storage');
 const { 
   validate, 
   customerCreateSchema, 
