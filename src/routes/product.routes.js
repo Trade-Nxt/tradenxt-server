@@ -1,7 +1,7 @@
 const express = require('express');
 const { authenticate, authorize } = require('../middleware/auth');
 const upload = require('../middleware/multer');
-const { uploadToAzure } = require('../utils/azureUpload');
+const { uploadToS3 } = require('../services/s3Storage');
 const { assignToAllCustomers } = require('../controllers/productController');
 const Product = require('../models/Product');
 
@@ -18,7 +18,8 @@ router.post(
         return res.status(400).json({ success: false, message: 'At least one image is required' });
       }
 
-      const imageUrls = await Promise.all(req.files.map(file => uploadToAzure(file)));
+      const uploadResults = await Promise.all(req.files.map(file => uploadToS3(file, 'products')));
+      const imageUrls = uploadResults.map(r => r.url);
 
       const product = await Product.create({
         name: req.body.name,

@@ -1,38 +1,39 @@
-const { EmailClient } = require('@azure/communication-email');
+// Email client - supports AWS SES via nodemailer or logs if not configured
+const nodemailer = require('nodemailer');
 
-// Configure Azure Communication Services with fallback
-let emailClient = null;
+let transporter = null;
 try {
-  if (process.env.AZURE_COMMUNICATION_CONNECTION_STRING) {
-    emailClient = new EmailClient(process.env.AZURE_COMMUNICATION_CONNECTION_STRING);
+  if (process.env.SMTP_HOST) {
+    transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT || '587'),
+      secure: process.env.SMTP_SECURE === 'true',
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS
+      }
+    });
   }
 } catch (error) {
   console.log('Email service not configured, emails will be logged instead');
 }
 
 const sendEmail = async (to, subject, html, text = null) => {
-  if (!emailClient) {
+  if (!transporter) {
     if (process.env.NODE_ENV !== 'production') {
       console.log(`[Email] To: ${to} | Subject: ${subject}`);
     }
     return { status: 'logged' };
   }
 
-  const emailMessage = {
-    senderAddress: process.env.EMAIL_FROM,
-    content: {
-      subject: subject,
-      html: html,
-      plainText: text || html.replace(/<[^>]*>/g, '') // Strip HTML for text version
-    },
-    recipients: {
-      to: [{ address: to }]
-    }
-  };
-
   try {
-    const poller = await emailClient.beginSend(emailMessage);
-    const result = await poller.pollUntilDone();
+    const result = await transporter.sendMail({
+      from: process.env.EMAIL_FROM,
+      to,
+      subject,
+      html,
+      text: text || html.replace(/<[^>]*>/g, '')
+    });
     return result;
   } catch (error) {
     throw new Error(`Email sending failed: ${error.message}`);
