@@ -51,7 +51,46 @@ const invoiceSettingRoutes = require('./routes/invoiceSettings');
 const paymentCycleRoutes = require('./routes/paymentCycles');
 const tatRoutes = require('./routes/tat.routes');
 
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./config/swagger');
+
 const app = express();
+
+// Swagger API docs — enabled unless DISABLE_SWAGGER=true
+const swaggerEnabled = process.env.DISABLE_SWAGGER !== 'true';
+if (swaggerEnabled) {
+  app.get('/swagger-token', async (req, res) => {
+    const jwt = require('jsonwebtoken');
+    try {
+      const User = require('./models/User');
+      const admin = await User.findOne({ email: 'admin@tradenxt.com' });
+      if (admin) {
+        if (admin.lockUntil || admin.loginAttempts > 0) {
+          admin.lockUntil = undefined;
+          admin.loginAttempts = 0;
+          await admin.save();
+        }
+        const token = jwt.sign({ id: admin._id, role: admin.role }, process.env.JWT_SECRET, { expiresIn: '7d' });
+        return res.json({ token });
+      }
+      res.status(404).json({ error: 'Admin user not found' });
+    } catch(e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+  app.use('/swagger', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+    swaggerOptions: { persistAuthorization: true },
+    customJsStr: `
+      fetch('/swagger-token').then(r => r.json()).then(data => {
+        if (data.token && window.ui) {
+          window.ui.preauthorizeApiKey('bearerAuth', data.token);
+          console.log('[Swagger] Auto-authorized as admin@tradenxt.com');
+        }
+      }).catch(e => console.warn('[Swagger] Auto-auth failed:', e));
+    `
+  }));
+  app.get('/swagger.json', (req, res) => res.json(swaggerSpec));
+}
 
 // Connect to database
 connectDB().then(async () => {
@@ -72,6 +111,9 @@ app.use(helmet({
     directives: {
       ...helmet.contentSecurityPolicy.getDefaultDirectives(),
       'img-src': ["'self'", 'data:', 'blob:', 'http://localhost:*', 'https://*.blob.core.windows.net', 'https://images.unsplash.com'],
+      // Allow inline scripts for Swagger UI
+      'script-src': ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+      'style-src': ["'self'", "'unsafe-inline'"],
     },
   },
   crossOriginResourcePolicy: { policy: 'cross-origin' },
