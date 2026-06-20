@@ -8,7 +8,7 @@ const { compressImage } = require('./imageCompressor');
 const bucketName = process.env.AWS_S3_BUCKET_NAME || 'tradenxt-dev-135330967302-ap-south-1-an';
 const region = process.env.AWS_S3_REGION || 'ap-south-1';
 
-const useS3 = !!bucketName && (!!process.env.AWS_ACCESS_KEY_ID || !!process.env.AWS_S3_BUCKET_NAME);
+const useS3 = !!bucketName;
 
 let s3Client;
 if (useS3) {
