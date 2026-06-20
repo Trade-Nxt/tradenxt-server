@@ -51,42 +51,28 @@ const invoiceSettingRoutes = require('./routes/invoiceSettings');
 const paymentCycleRoutes = require('./routes/paymentCycles');
 const tatRoutes = require('./routes/tat.routes');
 
-const swaggerUi = require('swagger-ui-express');
-const swaggerSpec = require('./config/swagger');
-
 const app = express();
 
-// Swagger API docs — enabled unless DISABLE_SWAGGER=true
-const swaggerEnabled = process.env.DISABLE_SWAGGER !== 'true';
-if (swaggerEnabled) {
-  app.get('/swagger-token', async (req, res) => {
-    const jwt = require('jsonwebtoken');
-    try {
-      const User = require('./models/User');
-      const admin = await User.findOne({ email: 'admin@tradenxt.com' });
-      if (admin) {
-        if (admin.lockUntil || admin.loginAttempts > 0) {
-          admin.lockUntil = undefined;
-          admin.loginAttempts = 0;
-          await admin.save();
-        }
-        const token = jwt.sign({ id: admin._id, role: admin.role }, process.env.JWT_SECRET, { expiresIn: '7d' });
-        return res.json({ token });
-      }
-      res.status(404).json({ error: 'Admin user not found' });
-    } catch(e) {
-      res.status(500).json({ error: e.message });
-    }
+// Swagger API docs — only loaded and served in local/development (reduces production memory & startup)
+if (env === 'local' || env === 'development') {
+  const swaggerUi = require('swagger-ui-express');
+  const swaggerSpec = require('./config/swagger');
+
+  app.get('/swagger-token', (req, res) => {
+    const token = process.env.SWAGGER_DEV_TOKEN;
+    if (!token) return res.status(404).json({ error: 'SWAGGER_DEV_TOKEN not set in env' });
+    res.json({ token });
   });
+
   app.use('/swagger', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
     swaggerOptions: { persistAuthorization: true },
     customJsStr: `
       fetch('/swagger-token').then(r => r.json()).then(data => {
         if (data.token && window.ui) {
           window.ui.preauthorizeApiKey('bearerAuth', data.token);
-          console.log('[Swagger] Auto-authorized as admin@tradenxt.com');
+          console.log('[Swagger] Auto-authorized via SWAGGER_DEV_TOKEN');
         }
-      }).catch(e => console.warn('[Swagger] Auto-auth failed:', e));
+      }).catch(() => {});
     `
   }));
   app.get('/swagger.json', (req, res) => res.json(swaggerSpec));
@@ -105,17 +91,18 @@ connectDB().then(async () => {
   startSLAMonitoring();
 });
 
-// Security middleware
+// Security middleware — relax CSP only in dev for Swagger UI
+const cspDirectives = {
+  ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+  'img-src': ["'self'", 'data:', 'blob:', 'https://*.blob.core.windows.net', 'https://images.unsplash.com'],
+};
+if (env === 'local' || env === 'development') {
+  cspDirectives['img-src'].push('http://localhost:*');
+  cspDirectives['script-src'] = ["'self'", "'unsafe-inline'", "'unsafe-eval'"];
+  cspDirectives['style-src'] = ["'self'", "'unsafe-inline'"];
+}
 app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-      'img-src': ["'self'", 'data:', 'blob:', 'http://localhost:*', 'https://*.blob.core.windows.net', 'https://images.unsplash.com'],
-      // Allow inline scripts for Swagger UI
-      'script-src': ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
-      'style-src': ["'self'", "'unsafe-inline'"],
-    },
-  },
+  contentSecurityPolicy: { directives: cspDirectives },
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 app.use(cors({
