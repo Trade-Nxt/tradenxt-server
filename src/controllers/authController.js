@@ -132,6 +132,8 @@ const login = async (req, res) => {
         branchId: user.branchId,
         customerId: user.customerId?._id || user.customerId,
         companyId: user.customerId?._id || user.customerId || null,
+        companyName: user.customerId?.companyName || null,
+        branchName: null,
         canApproveOrders: user.canApproveOrders || false,
         canCreateBranches: user.canCreateBranches || false,
         mustChangePassword: user.mustChangePassword || false,
@@ -140,6 +142,34 @@ const login = async (req, res) => {
       accessToken,
       refreshToken
     };
+
+    // For branch admins, fetch parent company name and branch name
+    if (user.role === 'branch_admin' && user.branchId) {
+      try {
+        const Customer = require('../models/Customer');
+        const branch = await Customer.findById(user.branchId).populate('parentCustomerId', 'companyName');
+        if (branch) {
+          responseData.user.branchName = branch.branchName || branch.companyName || null;
+          if (branch.parentCustomerId) {
+            responseData.user.companyName = branch.parentCustomerId.companyName || responseData.user.companyName;
+          }
+        }
+      } catch { /* non-fatal */ }
+    } else if (user.role === 'branch_admin' && !user.branchId && user.customerId) {
+      // Fallback: branchId not set but customerId exists — get company name from customerId
+      try {
+        const Customer = require('../models/Customer');
+        const customer = user.customerId._id ? user.customerId : await Customer.findById(user.customerId).select('companyName branchName customerType parentCustomerId').populate('parentCustomerId', 'companyName');
+        if (customer) {
+          if (customer.customerType === 'branch' && customer.parentCustomerId) {
+            responseData.user.companyName = customer.parentCustomerId.companyName || customer.companyName || null;
+            responseData.user.branchName = customer.branchName || customer.companyName || null;
+          } else {
+            responseData.user.companyName = customer.companyName || null;
+          }
+        }
+      } catch { /* non-fatal */ }
+    }
 
     // Add vendor-specific fields if user is a vendor
     if (user.role === 'vendor' && user.vendorId) {
@@ -191,13 +221,37 @@ const logout = async (req, res) => {
 const getMe = async (req, res) => {
   // Re-fetch customer to get live byvEnabled value
   let byvEnabled = false;
+  let companyName = null;
+  let branchName = null;
   try {
+    const Customer = require('../models/Customer');
     const rawCustomerId = req.user.customerId;
     const customerId = rawCustomerId?._id ?? rawCustomerId;
     if (customerId) {
-      const Customer = require('../models/Customer');
-      const customer = await Customer.findById(customerId).select('settings.byvEnabled');
+      const customer = await Customer.findById(customerId).select('settings.byvEnabled companyName');
       byvEnabled = customer?.settings?.byvEnabled || false;
+      companyName = customer?.companyName || null;
+    }
+    // For branch admins, get branch name and parent company name
+    if (req.user.role === 'branch_admin' && req.user.branchId) {
+      const branch = await Customer.findById(req.user.branchId).populate('parentCustomerId', 'companyName');
+      if (branch) {
+        branchName = branch.branchName || branch.companyName || null;
+        if (branch.parentCustomerId) {
+          companyName = branch.parentCustomerId.companyName || companyName;
+        }
+      }
+    } else if (req.user.role === 'branch_admin' && !req.user.branchId && customerId) {
+      // Fallback: branchId not set but customerId exists
+      const customer = await Customer.findById(customerId).select('companyName branchName customerType parentCustomerId').populate('parentCustomerId', 'companyName');
+      if (customer) {
+        if (customer.customerType === 'branch' && customer.parentCustomerId) {
+          companyName = customer.parentCustomerId.companyName || customer.companyName || null;
+          branchName = customer.branchName || customer.companyName || null;
+        } else {
+          companyName = customer.companyName || null;
+        }
+      }
     }
   } catch { /* non-fatal */ }
 
@@ -223,6 +277,8 @@ const getMe = async (req, res) => {
       branchId: req.user.branchId,
       customerId: req.user.customerId?._id ?? req.user.customerId,
       locationAccess: req.user.locationAccess,
+      companyName,
+      branchName,
       byvEnabled
     }
   });

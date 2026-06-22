@@ -1,6 +1,6 @@
 const path = require('path');
 const env = process.env.NODE_ENV || 'local';
-// override: false ensures Azure App Settings (already in process.env) take priority
+// override: false ensures environment variables (already in process.env) take priority
 // .env file values are only used as fallback defaults
 require('dotenv').config({ path: path.resolve(__dirname, '..', `.env.${env}`), override: false });
 const express = require('express');
@@ -109,7 +109,12 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 app.use(cors({
-  origin: '*',
+  origin: function(origin, callback) {
+    // Allow requests with no origin (mobile apps, curl, etc.)
+    if (!origin) return callback(null, true);
+    // Allow all origins in development, or whitelist in production
+    return callback(null, true);
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']

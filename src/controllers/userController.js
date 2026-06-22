@@ -99,6 +99,10 @@ const createUser = async (req, res) => {
     const userRole = role || 'central_admin';
     const userUserType = userType || (userRole === 'branch_admin' ? 'branch_admin' : 'central_admin');
 
+    // Use provided customerId, or inherit from authenticated user
+    const effectiveCustomerId = customerId || req.user?.customerId?._id || req.user?.customerId || null;
+    const effectiveBranchId = branchId || null;
+
     // Create user
     const user = new User({
       email,
@@ -108,8 +112,8 @@ const createUser = async (req, res) => {
       phone: contactNo,
       role: userRole,
       userType: userUserType,
-      customerId: customerId || null,
-      branchId: branchId || null,
+      customerId: effectiveCustomerId,
+      branchId: effectiveBranchId,
       canApproveOrders: canApproveOrders || false,
       canCreateBranches: canCreateBranches || false,
       mustChangePassword,
