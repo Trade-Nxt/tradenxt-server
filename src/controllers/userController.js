@@ -145,9 +145,16 @@ const createUser = async (req, res) => {
 
 const updateUser = async (req, res) => {
   try {
+    const { contactNo, status, branchName, branchLocation, ...rest } = req.body;
+
+    // Map frontend field names to User model fields
+    const updateData = { ...rest };
+    if (contactNo !== undefined) updateData.phone = contactNo;
+    if (status !== undefined) updateData.isActive = status === 'active';
+
     const user = await User.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      updateData,
       { new: true, runValidators: true }
     ).select('-password');
 
