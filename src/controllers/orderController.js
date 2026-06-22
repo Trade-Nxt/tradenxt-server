@@ -903,6 +903,15 @@ const updateOrderStatus = async (req, res) => {
       } catch (invoiceError) {
         console.error('Auto invoice generation failed:', invoiceError.message);
       }
+
+      // Auto-create payment records (ClientPayment + VendorPayment)
+      try {
+        const { createPaymentRecordsOnDelivery } = require('../services/paymentService');
+        const freshOrder = await Order.findById(order._id);
+        await createPaymentRecordsOnDelivery(freshOrder);
+      } catch (payErr) {
+        console.error('Payment record creation failed (non-fatal):', payErr.message);
+      }
     }
 
     // Re-fetch to get deliveryChallanNumber if just written

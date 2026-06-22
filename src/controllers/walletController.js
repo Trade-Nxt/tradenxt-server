@@ -1,0 +1,294 @@
+const EscrowWallet = require('../models/EscrowWallet');
+const WalletTransaction = require('../models/WalletTransaction');
+
+// ─── Get or Create Wallet ─────────────────────────────────────────────────────
+
+async function getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName) {
+  let wallet = await EscrowWallet.findOne({ ownerType, ownerId });
+  if (!wallet) {
+    wallet = await EscrowWallet.create({ ownerType, ownerId, ownerRef, ownerName, balance: 0, holdAmount: 0 });
+  }
+  return wallet;
+}
+
+// ─── Admin: Get all transactions (across all wallets) ─────────────────────────
+
+exports.getAllTransactions = async (req, res) => {
+  try {
+    const { type, ownerType, limit = 100 } = req.query;
+    const filter = {};
+    if (type) filter.type = type;
+
+    let walletIds = null;
+    if (ownerType) {
+      const wallets = await EscrowWallet.find({ ownerType }).select('_id');
+      walletIds = wallets.map(w => w._id);
+      filter.walletId = { $in: walletIds };
+    }
+
+    const transactions = await WalletTransaction.find(filter)
+      .populate('walletId', 'ownerType ownerName ownerId')
+      .sort({ createdAt: -1 })
+      .limit(parseInt(limit));
+
+    // Flatten wallet info into each transaction for easy frontend consumption
+    const data = transactions.map(t => ({
+      ...t.toObject(),
+      walletOwnerType: t.walletId?.ownerType || 'unknown',
+      walletOwnerName: t.walletId?.ownerName || '—',
+      walletId: t.walletId?._id || t.walletId
+    }));
+
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Admin: Get all wallets ───────────────────────────────────────────────────
+
+exports.getAllWallets = async (req, res) => {
+  try {
+    const { ownerType } = req.query;
+    const filter = {};
+    if (ownerType) filter.ownerType = ownerType;
+    const wallets = await EscrowWallet.find(filter).sort({ balance: -1 });
+    res.json({ success: true, data: wallets });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Admin: Get platform wallet ───────────────────────────────────────────────
+
+exports.getPlatformWallet = async (req, res) => {
+  try {
+    const wallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
+    const transactions = await WalletTransaction.find({ walletId: wallet._id })
+      .sort({ createdAt: -1 }).limit(50);
+    res.json({ success: true, data: { wallet, transactions } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Admin: Get pending approvals ─────────────────────────────────────────────
+
+exports.getPendingApprovals = async (req, res) => {
+  try {
+    const transactions = await WalletTransaction.find({ approvalStatus: 'pending' })
+      .populate('walletId', 'ownerType ownerName ownerId')
+      .sort({ createdAt: -1 });
+    res.json({ success: true, data: transactions });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Admin: Approve/Reject transaction ────────────────────────────────────────
+
+exports.approveTransaction = async (req, res) => {
+  try {
+    const { action, rejectionReason } = req.body;
+    const txn = await WalletTransaction.findById(req.params.id);
+    if (!txn) return res.status(404).json({ success: false, error: 'Transaction not found' });
+    if (txn.approvalStatus !== 'pending') return res.status(400).json({ success: false, error: 'Transaction not pending approval' });
+
+    if (action === 'approve') {
+      txn.approvalStatus = 'approved';
+      txn.approvedBy = req.user?.id;
+      txn.approvedAt = new Date();
+      await txn.save();
+
+      // Credit the wallet
+      const wallet = await EscrowWallet.findById(txn.walletId);
+      if (txn.type === 'credit') {
+        wallet.balance += txn.amount;
+        txn.balanceAfter = wallet.balance;
+        await txn.save();
+      }
+      await wallet.save();
+
+      res.json({ success: true, data: txn });
+    } else if (action === 'reject') {
+      txn.approvalStatus = 'rejected';
+      txn.rejectionReason = rejectionReason || 'Rejected by admin';
+      txn.approvedBy = req.user?.id;
+      txn.approvedAt = new Date();
+      await txn.save();
+      res.json({ success: true, data: txn });
+    } else {
+      res.status(400).json({ success: false, error: 'action must be "approve" or "reject"' });
+    }
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── My Wallet (Client or Vendor) ─────────────────────────────────────────────
+
+exports.getMyWallet = async (req, res) => {
+  try {
+    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+    const limit = parseInt(req.query.limit) || 50;
+    const transactions = await WalletTransaction.find({ walletId: wallet._id, approvalStatus: { $ne: 'rejected' } })
+      .sort({ createdAt: -1 }).limit(limit);
+    res.json({ success: true, data: { wallet, transactions } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Add Funds (Client/Vendor request — needs admin approval) ─────────────────
+
+exports.addFunds = async (req, res) => {
+  try {
+    const { amount, paymentReference, paymentMode, description } = req.body;
+    if (!amount || amount <= 0) return res.status(400).json({ success: false, error: 'Amount must be positive' });
+
+    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+
+    const txn = await WalletTransaction.create({
+      walletId: wallet._id,
+      type: 'credit',
+      amount,
+      balanceAfter: wallet.balance, // Will update on approval
+      description: description || `Fund addition by ${ownerName}`,
+      referenceType: 'add_funds',
+      approvalStatus: 'pending',
+      paymentReference: paymentReference || null,
+      paymentMode: paymentMode || 'bank_transfer',
+      initiatedBy: req.user?._id || req.user?.id
+    });
+
+    res.json({ success: true, message: 'Fund addition request submitted. Pending admin approval.', data: txn });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Withdraw Funds ───────────────────────────────────────────────────────────
+
+exports.withdrawFunds = async (req, res) => {
+  try {
+    const { amount, bankAccountId, description } = req.body;
+    if (!amount || amount <= 0) return res.status(400).json({ success: false, error: 'Amount must be positive' });
+
+    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+
+    const available = wallet.balance - wallet.holdAmount;
+    if (amount > available) return res.status(400).json({ success: false, error: `Insufficient balance. Available: ₹${available.toFixed(2)}` });
+
+    // Validate bank account
+    if (bankAccountId) {
+      const bankAcc = wallet.bankAccounts.id(bankAccountId);
+      if (!bankAcc) return res.status(400).json({ success: false, error: 'Bank account not found' });
+    }
+
+    // Debit immediately (withdrawal is self-approved for available balance)
+    wallet.balance -= amount;
+    await wallet.save();
+
+    const txn = await WalletTransaction.create({
+      walletId: wallet._id,
+      type: 'withdrawal',
+      amount,
+      balanceAfter: wallet.balance,
+      description: description || `Withdrawal to bank account`,
+      referenceType: 'withdrawal',
+      approvalStatus: 'auto_approved',
+      withdrawalBankAccountId: bankAccountId || null,
+      initiatedBy: req.user?._id || req.user?.id
+    });
+
+    res.json({ success: true, message: 'Withdrawal processed', data: txn });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Bank Account Management ──────────────────────────────────────────────────
+
+exports.addBankAccount = async (req, res) => {
+  try {
+    const { accountName, accountNumber, ifscCode, bankName, branch, accountType } = req.body;
+    if (!accountName || !accountNumber || !ifscCode || !bankName) {
+      return res.status(400).json({ success: false, error: 'accountName, accountNumber, ifscCode, bankName are required' });
+    }
+
+    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+
+    const isPrimary = wallet.bankAccounts.length === 0;
+    wallet.bankAccounts.push({ accountName, accountNumber, ifscCode, bankName, branch, accountType: accountType || 'current', isPrimary });
+    await wallet.save();
+
+    res.json({ success: true, data: wallet.bankAccounts });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+exports.removeBankAccount = async (req, res) => {
+  try {
+    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+
+    wallet.bankAccounts.pull({ _id: req.params.bankId });
+    await wallet.save();
+
+    res.json({ success: true, data: wallet.bankAccounts });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+exports.setPrimaryBank = async (req, res) => {
+  try {
+    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+
+    wallet.bankAccounts.forEach(acc => { acc.isPrimary = acc._id.toString() === req.params.bankId; });
+    await wallet.save();
+
+    res.json({ success: true, data: wallet.bankAccounts });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Admin: Add funds directly (no approval needed) ───────────────────────────
+
+exports.adminAddFunds = async (req, res) => {
+  try {
+    const { walletId, amount, description, paymentReference } = req.body;
+    if (!walletId || !amount || amount <= 0) return res.status(400).json({ success: false, error: 'walletId and positive amount required' });
+
+    const wallet = await EscrowWallet.findById(walletId);
+    if (!wallet) return res.status(404).json({ success: false, error: 'Wallet not found' });
+
+    wallet.balance += amount;
+    await wallet.save();
+
+    const txn = await WalletTransaction.create({
+      walletId: wallet._id,
+      type: 'credit',
+      amount,
+      balanceAfter: wallet.balance,
+      description: description || 'Admin credit',
+      referenceType: 'manual',
+      approvalStatus: 'auto_approved',
+      paymentReference,
+      initiatedBy: req.user?.id
+    });
+
+    res.json({ success: true, data: { wallet, transaction: txn } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+module.exports.getOrCreateWallet = getOrCreateWallet;

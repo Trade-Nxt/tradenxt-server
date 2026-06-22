@@ -50,6 +50,9 @@ const clientVendorRoutes = require('./routes/clientVendor');
 const invoiceSettingRoutes = require('./routes/invoiceSettings');
 const paymentCycleRoutes = require('./routes/paymentCycles');
 const tatRoutes = require('./routes/tat.routes');
+const marginRoutes = require('./routes/margin');
+const paymentsRoutes = require('./routes/payments');
+const walletRoutes = require('./routes/wallet');
 
 const app = express();
 
@@ -177,6 +180,9 @@ app.use('/api/v1/client-vendor', clientVendorRoutes);
 app.use('/api/v1/invoice-settings', invoiceSettingRoutes);
 app.use('/api/v1/payment-cycles', paymentCycleRoutes);
 app.use('/api/v1', tatRoutes);
+app.use('/api/v1/margins', marginRoutes);
+app.use('/api/v1/payments', paymentsRoutes);
+app.use('/api/v1/wallet', walletRoutes);
 
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');

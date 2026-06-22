@@ -483,6 +483,14 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
         } catch (invoiceErr) {
           console.error('Auto invoice generation failed (non-fatal):', invoiceErr.message);
         }
+
+        // Auto-create payment records
+        try {
+          const { createPaymentRecordsOnDelivery } = require('./paymentService');
+          await createPaymentRecordsOnDelivery(order);
+        } catch (payErr) {
+          console.error('Payment record creation failed (non-fatal):', payErr.message);
+        }
       }
     }
 

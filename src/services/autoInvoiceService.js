@@ -154,6 +154,14 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
     console.error('PaymentCycle attach failed (non-fatal):', cycleErr.message);
   }
 
+  // Link invoice to ClientPayment record
+  try {
+    const { linkInvoiceToPayment } = require('../services/paymentService');
+    await linkInvoiceToPayment(order._id, invoice._id);
+  } catch (linkErr) {
+    console.error('Invoice-Payment link failed (non-fatal):', linkErr.message);
+  }
+
   // Update order with invoice reference
   order.invoiceId = invoice._id;
   order.invoiceStatus = 'generated';
