@@ -20,26 +20,32 @@ async function chatEndpoint(req, res) {
   const userId = getUserId(req);
   const convId = conversation_id || uuidv4();
 
-  // Timeout wrapper
-  const timeoutPromise = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('Request timed out. Please try a simpler question.')), CHAT_TIMEOUT_MS)
-  );
+  // Extend request timeout for this endpoint (Bedrock can be slow)
+  req.setTimeout(CHAT_TIMEOUT_MS);
+  res.setTimeout(CHAT_TIMEOUT_MS);
+
+  // Send keep-alive headers to prevent proxies from dropping connection
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.setHeader('Connection', 'keep-alive');
 
   try {
     // Save user message
     saveMessage(userId, convId, 'user', message);
 
-    const result = await Promise.race([
-      chat(message, token, convId),
-      timeoutPromise
-    ]);
+    console.log(`[Chatbot] Processing message for user=${userId} conv=${convId}`);
+    const startTime = Date.now();
+
+    const result = await chat(message, token, convId);
+
+    console.log(`[Chatbot] Response ready in ${Date.now() - startTime}ms for conv=${convId}`);
 
     // Save assistant reply
     saveMessage(userId, convId, 'assistant', result.reply);
 
     res.json({ reply: result.reply, conversation_id: result.conversation_id });
   } catch (err) {
-    console.error('[Chatbot] Error:', err.message);
+    console.error('[Chatbot] Error:', err.name, err.message);
+    console.error('[Chatbot] Stack:', err.stack);
     res.status(500).json({ error: 'Chatbot processing failed', detail: err.message });
   }
 }
