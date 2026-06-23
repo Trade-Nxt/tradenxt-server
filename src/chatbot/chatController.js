@@ -2,7 +2,7 @@ const { v4: uuidv4 } = require('uuid');
 const { chat, resetConversation } = require('./chatEngine');
 const { getUserConversations, getConversation, saveMessage, deleteConversation, renameConversation } = require('./conversationStore');
 
-const CHAT_TIMEOUT_MS = 90000; // 90s max for a single chat request
+const CHAT_TIMEOUT_MS = 60000; // 60s max (matches typical ALB/nginx timeouts)
 
 function getUserId(req) {
   const id = req.user?.id || req.user?._id;
