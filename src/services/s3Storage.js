@@ -130,8 +130,6 @@ const deleteFile = async (filePath) => {
 module.exports = {
   upload,
   uploadToS3,
-  uploadToAzure: uploadToS3,
-  deleteFromAzure: deleteFile,
   getSignedUrl,
   deleteFile
 };

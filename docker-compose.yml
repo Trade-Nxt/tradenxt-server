@@ -7,7 +7,7 @@ services:
     ports:
       - "5000:5000"
     env_file:
-      - .env
+      - .env.local
     environment:
       - MONGODB_URI=mongodb://mongodb:27017/tradenxt
     volumes:
