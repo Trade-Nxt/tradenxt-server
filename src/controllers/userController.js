@@ -5,12 +5,20 @@ const getUsers = async (req, res) => {
     const { customerId, page = 1, limit = 10 } = req.query;
     const query = {};
 
-    if (customerId) {
+    // Central admins should only see users belonging to their own company (not vendors)
+    if (req.user.userType === 'central_admin') {
+      const adminCustomerId = req.user.customerId?._id || req.user.customerId;
+      if (adminCustomerId) {
+        query.customerId = adminCustomerId;
+      }
+      query.userType = { $ne: 'vendor' };
+    } else if (customerId) {
       query.customerId = customerId;
     }
 
     const users = await User.find(query)
       .select('-password')
+      .populate('branchId', 'branchName branchCode')
       .limit(limit * 1)
       .skip((page - 1) * limit)
       .sort({ createdAt: -1 });
