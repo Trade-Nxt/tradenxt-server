@@ -1,0 +1,101 @@
+const { v4: uuidv4 } = require('uuid');
+const { chat, resetConversation } = require('./chatEngine');
+const { getUserConversations, getConversation, saveMessage, deleteConversation, renameConversation } = require('./conversationStore');
+
+const CHAT_TIMEOUT_MS = 90000; // 90s max for a single chat request
+
+function getUserId(req) {
+  const id = req.user?.id || req.user?._id;
+  return id ? id.toString() : 'unknown';
+}
+
+async function chatEndpoint(req, res) {
+  const { message, conversation_id } = req.body;
+  if (!message) return res.status(400).json({ error: 'message is required' });
+  if (message.length > 2000) return res.status(400).json({ error: 'message too long (max 2000 chars)' });
+
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  if (!token) return res.status(401).json({ error: 'Authorization token required' });
+
+  const userId = getUserId(req);
+  const convId = conversation_id || uuidv4();
+
+  // Timeout wrapper
+  const timeoutPromise = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Request timed out. Please try a simpler question.')), CHAT_TIMEOUT_MS)
+  );
+
+  try {
+    // Save user message
+    saveMessage(userId, convId, 'user', message);
+
+    const result = await Promise.race([
+      chat(message, token, convId),
+      timeoutPromise
+    ]);
+
+    // Save assistant reply
+    saveMessage(userId, convId, 'assistant', result.reply);
+
+    res.json({ reply: result.reply, conversation_id: result.conversation_id });
+  } catch (err) {
+    console.error('[Chatbot] Error:', err.message);
+    res.status(500).json({ error: 'Chatbot processing failed', detail: err.message });
+  }
+}
+
+async function resetEndpoint(req, res) {
+  const { conversation_id } = req.body;
+  if (!conversation_id) return res.status(400).json({ error: 'conversation_id is required' });
+  resetConversation(conversation_id);
+  res.json({ status: 'ok', message: 'Conversation reset' });
+}
+
+function healthEndpoint(req, res) {
+  res.json({
+    status: 'ok',
+    service: 'tradenxt-chatbot',
+    model: process.env.BEDROCK_MODEL_ID || 'us.anthropic.claude-sonnet-4-20250514-v1:0',
+    region: process.env.CHATBOT_AWS_REGION || process.env.AWS_REGION || 'us-east-1'
+  });
+}
+
+// Conversation history endpoints
+function listConversationsEndpoint(req, res) {
+  const userId = getUserId(req);
+  const conversations = getUserConversations(userId);
+  res.json({ conversations });
+}
+
+function getConversationEndpoint(req, res) {
+  const { id } = req.params;
+  const userId = getUserId(req);
+  const conv = getConversation(id);
+  if (!conv) return res.status(404).json({ error: 'Conversation not found' });
+  // Ownership check
+  if (conv.userId !== userId) return res.status(403).json({ error: 'Access denied' });
+  res.json({ id, title: conv.title, messages: conv.messages });
+}
+
+function deleteConversationEndpoint(req, res) {
+  const { id } = req.params;
+  const userId = getUserId(req);
+  const conv = getConversation(id);
+  if (conv && conv.userId !== userId) return res.status(403).json({ error: 'Access denied' });
+  deleteConversation(userId, id);
+  resetConversation(id);
+  res.json({ status: 'ok' });
+}
+
+function renameConversationEndpoint(req, res) {
+  const { id } = req.params;
+  const { title } = req.body;
+  if (!title) return res.status(400).json({ error: 'title is required' });
+  const userId = getUserId(req);
+  const conv = getConversation(id);
+  if (conv && conv.userId !== userId) return res.status(403).json({ error: 'Access denied' });
+  renameConversation(userId, id, title);
+  res.json({ status: 'ok' });
+}
+
+module.exports = { chatEndpoint, resetEndpoint, healthEndpoint, listConversationsEndpoint, getConversationEndpoint, deleteConversationEndpoint, renameConversationEndpoint };

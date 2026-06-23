@@ -53,6 +53,7 @@ const tatRoutes = require('./routes/tat.routes');
 const marginRoutes = require('./routes/margin');
 const paymentsRoutes = require('./routes/payments');
 const walletRoutes = require('./routes/wallet');
+const chatbotRoutes = require('./chatbot/routes');
 
 const app = express();
 
@@ -188,6 +189,7 @@ app.use('/api/v1', tatRoutes);
 app.use('/api/v1/margins', marginRoutes);
 app.use('/api/v1/payments', paymentsRoutes);
 app.use('/api/v1/wallet', walletRoutes);
+app.use('/api/v1/chatbot', chatbotRoutes);
 
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');
