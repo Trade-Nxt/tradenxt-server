@@ -19,6 +19,7 @@ const getUsers = async (req, res) => {
     const users = await User.find(query)
       .select('-password')
       .populate('branchId', 'branchName branchCode')
+      .populate('customerId', 'companyName customerType')
       .limit(limit * 1)
       .skip((page - 1) * limit)
       .sort({ createdAt: -1 });

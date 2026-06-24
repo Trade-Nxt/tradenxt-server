@@ -2,7 +2,7 @@ const { BedrockRuntimeClient, ConverseCommand } = require('@aws-sdk/client-bedro
 const { SYSTEM_PROMPT } = require('./systemPrompt');
 const { executeTool, getToolConfig } = require('./tools');
 
-const AWS_REGION = 'us-east-1';
+const AWS_REGION = process.env.CHATBOT_AWS_REGION || process.env.AWS_REGION || 'us-east-1';
 const MODEL_ID = process.env.BEDROCK_MODEL_ID || 'us.anthropic.claude-sonnet-4-20250514-v1:0';
 const MAX_TOOL_ITERATIONS = 10;
 

@@ -46,6 +46,19 @@ async function chatEndpoint(req, res) {
   } catch (err) {
     console.error('[Chatbot] Error:', err.name, err.message);
     console.error('[Chatbot] Stack:', err.stack);
+
+    if (err.message?.includes('Could not load credentials') || err.name === 'CredentialsProviderError') {
+      return res.status(503).json({
+        error: 'Chatbot unavailable',
+        detail: 'AWS credentials not configured. Chatbot requires a deployed environment with IAM role access to Amazon Bedrock.'
+      });
+    }
+    if (err.name === 'AccessDeniedException') {
+      return res.status(503).json({
+        error: 'Chatbot unavailable',
+        detail: 'Bedrock model access not enabled. Ensure the model is enabled in AWS Bedrock console and IAM role has bedrock:InvokeModel permission.'
+      });
+    }
     res.status(500).json({ error: 'Chatbot processing failed', detail: err.message });
   }
 }
@@ -57,13 +70,23 @@ async function resetEndpoint(req, res) {
   res.json({ status: 'ok', message: 'Conversation reset' });
 }
 
-function healthEndpoint(req, res) {
-  res.json({
-    status: 'ok',
-    service: 'tradenxt-chatbot',
-    model: process.env.BEDROCK_MODEL_ID || 'us.anthropic.claude-sonnet-4-20250514-v1:0',
-    region: process.env.CHATBOT_AWS_REGION || process.env.AWS_REGION || 'us-east-1'
-  });
+async function healthEndpoint(req, res) {
+  const model = process.env.BEDROCK_MODEL_ID || 'us.anthropic.claude-sonnet-4-20250514-v1:0';
+  const region = process.env.CHATBOT_AWS_REGION || process.env.AWS_REGION || 'us-east-1';
+  const health = { status: 'ok', service: 'tradenxt-chatbot', model, region, bedrock: 'unknown' };
+
+  try {
+    // Quick credentials check
+    const { BedrockRuntimeClient, ConverseCommand } = require('@aws-sdk/client-bedrock-runtime');
+    const client = new BedrockRuntimeClient({ region });
+    await client.config.credentials();
+    health.bedrock = 'credentials_available';
+  } catch (e) {
+    health.bedrock = 'credentials_unavailable';
+    health.note = 'Chatbot will not work until AWS credentials are available (IAM role in deployed environment)';
+  }
+
+  res.json(health);
 }
 
 // Conversation history endpoints
