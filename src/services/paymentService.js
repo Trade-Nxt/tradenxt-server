@@ -40,57 +40,25 @@ async function createPaymentRecordsOnDelivery(order) {
     const vendorOrders = await VendorOrder.find({ orderId: order._id, isActive: true });
 
     if (vendorOrders.length > 0) {
-      // Use actual vendor order amounts
-      totalVendorCost = vendorOrders.reduce((sum, vo) => sum + (vo.totalAmount || 0), 0);
+      // Vendor orders exist but their totalAmount mirrors the client price (includes margin).
+      // Use product base prices as the actual vendor cost.
+      for (const item of (order.items || [])) {
+        const product = await Product.findById(item.productId).select('pricing');
+        const basePrice = product?.pricing?.basePrice || item.unitPrice;
+        totalVendorCost += basePrice * item.quantity;
+      }
       totalMarginAmount = orderSubtotal - totalVendorCost;
     } else {
-      // Estimate: use category margins to back-calculate
-      // For each item, check if there's a margin config and estimate vendor cost
+      // Use product base prices as vendor cost (margin = tradeNxtPrice - basePrice)
       for (const item of (order.items || [])) {
-        const product = await Product.findById(item.productId).select('categoryId pricing');
+        const product = await Product.findById(item.productId).select('pricing');
         if (!product) {
           totalVendorCost += item.taxableAmount || (item.unitPrice * item.quantity);
           continue;
         }
-
-        const categoryId = product.categoryId;
-        let marginPercent = 0;
-
-        // Check item override first
-        const itemOverride = await ItemMarginOverride.findOne({ productId: item.productId, isActive: true });
-        if (itemOverride) {
-          marginPercent = itemOverride.overrideMargin;
-        } else {
-          // Check category margin
-          const catMargin = await CategoryMargin.findOne({ categoryId, isActive: true });
-          if (catMargin) {
-            marginPercent = catMargin.marginDefault;
-          }
-        }
-
-        // Check client adjustment
-        if (customerId) {
-          const clientProfile = await ClientMarginProfile.findOne({ customerId, isActive: true });
-          if (clientProfile) {
-            const applies = clientProfile.categories.length === 0 ||
-              clientProfile.categories.some(c => c.toString() === categoryId?.toString());
-            if (applies) {
-              marginPercent = marginPercent + clientProfile.marginAdjustment;
-              if (marginPercent < 0) marginPercent = 0;
-            }
-          }
-        }
-
-        // Back-calculate: tradeNxtPrice = vendorPrice * (1 + margin/100)
-        // So vendorPrice = tradeNxtPrice / (1 + margin/100)
-        const itemTotal = item.taxableAmount || (item.unitPrice * item.quantity);
-        const estimatedVendorCost = marginPercent > 0
-          ? itemTotal / (1 + marginPercent / 100)
-          : itemTotal;
-
-        totalVendorCost += estimatedVendorCost;
+        const basePrice = product.pricing?.basePrice || item.unitPrice;
+        totalVendorCost += basePrice * item.quantity;
       }
-
       totalMarginAmount = orderSubtotal - totalVendorCost;
     }
 
@@ -116,34 +84,74 @@ async function createPaymentRecordsOnDelivery(order) {
       dueDate
     });
 
-    // ─── Create Vendor Payment (Payable) ──────────────────────────────────
+    // ─── Create Vendor Payment(s) (Payable) ─────────────────────────────────
+    // For split orders, create one VendorPayment per vendor based on their assigned items
     let vendorPayment = null;
-    const vendorId = order.assignedVendorId || (order.vendors?.[0]?.vendorId) || null;
+    const vendorOrders2 = await VendorOrder.find({ orderId: order._id, isActive: true });
 
-    if (vendorId) {
-      const platformFeePercent = DEFAULT_PLATFORM_FEE_PERCENT;
-      const platformFeeAmount = Math.round(totalVendorCost * platformFeePercent / 100 * 100) / 100;
-      const netPayable = Math.round((totalVendorCost - platformFeeAmount) * 100) / 100;
-      const gstOnFee = Math.round(platformFeeAmount * 0.18 * 100) / 100; // 18% GST on service fee
+    if (vendorOrders2.length > 1) {
+      // Multi-vendor split: create a payment per vendor
+      for (const vo of vendorOrders2) {
+        const existingVP = await VendorPayment.findOne({ orderId, vendorId: vo.vendorId });
+        if (existingVP) continue;
 
-      // Settlement in 3 business days from delivery
-      const settlementDate = new Date();
-      settlementDate.setDate(settlementDate.getDate() + 3);
+        // Calculate vendor cost for this vendor's items
+        let vendorItemCost = 0;
+        for (const voItem of (vo.items || [])) {
+          const prod = await Product.findById(voItem.productId).select('pricing');
+          const base = prod?.pricing?.basePrice || voItem.unitPrice;
+          vendorItemCost += base * voItem.quantity;
+        }
 
-      const vendorOrderDoc = vendorOrders.length > 0 ? vendorOrders[0] : null;
+        const platformFeePercent = DEFAULT_PLATFORM_FEE_PERCENT;
+        const platformFeeAmount = Math.round(vendorItemCost * platformFeePercent / 100 * 100) / 100;
+        const netPayable = Math.round((vendorItemCost - platformFeeAmount) * 100) / 100;
+        const gstOnFee = Math.round(platformFeeAmount * 0.18 * 100) / 100;
 
-      vendorPayment = await VendorPayment.create({
-        orderId,
-        vendorId,
-        vendorOrderId: vendorOrderDoc?._id || null,
-        vendorPrice: Math.round(totalVendorCost * 100) / 100,
-        platformFeePercent,
-        platformFeeAmount,
-        netPayable,
-        gstOnFee,
-        status: 'delivery_confirmed',
-        settlementDate
-      });
+        const settlementDate = new Date();
+        settlementDate.setDate(settlementDate.getDate() + 3);
+
+        await VendorPayment.create({
+          orderId,
+          vendorId: vo.vendorId,
+          vendorOrderId: vo._id,
+          vendorPrice: Math.round(vendorItemCost * 100) / 100,
+          platformFeePercent,
+          platformFeeAmount,
+          netPayable,
+          gstOnFee,
+          status: 'delivery_confirmed',
+          settlementDate
+        });
+      }
+    } else {
+      // Single vendor
+      const vendorId = order.assignedVendorId || (order.vendors?.[0]?.vendorId) || null;
+
+      if (vendorId) {
+        const platformFeePercent = DEFAULT_PLATFORM_FEE_PERCENT;
+        const platformFeeAmount = Math.round(totalVendorCost * platformFeePercent / 100 * 100) / 100;
+        const netPayable = Math.round((totalVendorCost - platformFeeAmount) * 100) / 100;
+        const gstOnFee = Math.round(platformFeeAmount * 0.18 * 100) / 100;
+
+        const settlementDate = new Date();
+        settlementDate.setDate(settlementDate.getDate() + 3);
+
+        const vendorOrderDoc = vendorOrders2.length > 0 ? vendorOrders2[0] : null;
+
+        vendorPayment = await VendorPayment.create({
+          orderId,
+          vendorId,
+          vendorOrderId: vendorOrderDoc?._id || null,
+          vendorPrice: Math.round(totalVendorCost * 100) / 100,
+          platformFeePercent,
+          platformFeeAmount,
+          netPayable,
+          gstOnFee,
+          status: 'delivery_confirmed',
+          settlementDate
+        });
+      }
     }
 
     console.log(`[PaymentService] Created payment records for order ${order.orderNumber}: ClientPayment=${clientPayment._id}, VendorPayment=${vendorPayment?._id || 'N/A'}`);

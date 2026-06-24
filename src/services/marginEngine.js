@@ -16,9 +16,14 @@ class MarginEngine {
 
     const mrp = product.pricing?.mrp || null;
     const categoryId = product.categoryId?._id || product.categoryId;
+    const level1Name = product.categoryId?.level1MainCategory || '';
 
-    // Layer 1: Category default margin
-    const catMargin = await CategoryMargin.findOne({ categoryId, isActive: true });
+    // Layer 1: Category default margin — match by exact categoryId OR by level1 name
+    let catMargin = await CategoryMargin.findOne({ categoryId, isActive: true });
+    if (!catMargin && level1Name) {
+      const escaped = level1Name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      catMargin = await CategoryMargin.findOne({ categoryName: { $regex: new RegExp(`^${escaped}$`, 'i') }, isActive: true });
+    }
     if (!catMargin) {
       return { suppressed: true, alert: 'No margin configuration for this category. Cannot display item.' };
     }
@@ -35,8 +40,17 @@ class MarginEngine {
     if (customerId) {
       const clientProfile = await ClientMarginProfile.findOne({ customerId, isActive: true });
       if (clientProfile) {
-        const appliesToCategory = clientProfile.categories.length === 0 ||
-          clientProfile.categories.some(c => c.toString() === categoryId.toString());
+        let appliesToCategory = clientProfile.categories.length === 0;
+        if (!appliesToCategory) {
+          // Check exact match first
+          appliesToCategory = clientProfile.categories.some(c => c.toString() === categoryId.toString());
+          // If no exact match, resolve stored categories to level1 and check by level1 name
+          if (!appliesToCategory && level1Name) {
+            const Category = require('../models/Category');
+            const profileCats = await Category.find({ _id: { $in: clientProfile.categories } }).select('level1MainCategory').lean();
+            appliesToCategory = profileCats.some(c => c.level1MainCategory?.toLowerCase() === level1Name.toLowerCase());
+          }
+        }
         if (appliesToCategory) {
           marginPercent = marginPercent + clientProfile.marginAdjustment; // adjustment is negative
           if (marginPercent < 0) marginPercent = 0;
@@ -46,6 +60,7 @@ class MarginEngine {
 
     // Calculate candidate display price
     let displayPrice = vendorPrice * (1 + marginPercent / 100);
+    displayPrice = Math.round(displayPrice * 100) / 100;
     let capped = false;
     let suppressed = false;
     let alert = null;
@@ -85,7 +100,7 @@ class MarginEngine {
     }
 
     return {
-      displayPrice: Math.round(displayPrice * 100) / 100,
+      displayPrice: Math.ceil(Math.round(displayPrice * 100) / 100),
       effectiveMargin: Math.round(effectiveMargin * 100) / 100,
       marginApplied: marginPercent,
       vendorPrice,

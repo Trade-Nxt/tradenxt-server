@@ -131,6 +131,28 @@ exports.getMyWallet = async (req, res) => {
   try {
     const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
     const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+
+    // Auto-import bank details from vendor profile if wallet has no bank accounts
+    if (ownerType === 'vendor' && wallet.bankAccounts.length === 0 && ownerId) {
+      try {
+        const Vendor = require('../models/Vendor');
+        const vendor = await Vendor.findById(ownerId).select('bankDetails');
+        const bank = vendor?.bankDetails;
+        if (bank?.accountNumber && bank?.ifscCode && bank?.bankName) {
+          wallet.bankAccounts.push({
+            accountName: bank.accountName || bank.bankName,
+            accountNumber: bank.accountNumber,
+            ifscCode: bank.ifscCode,
+            bankName: bank.bankName,
+            branch: bank.branch || '',
+            accountType: bank.accountType || 'current',
+            isPrimary: true
+          });
+          await wallet.save();
+        }
+      } catch (e) { /* non-fatal */ }
+    }
+
     const limit = parseInt(req.query.limit) || 50;
     const transactions = await WalletTransaction.find({ walletId: wallet._id, approvalStatus: { $ne: 'rejected' } })
       .sort({ createdAt: -1 }).limit(limit);
@@ -286,6 +308,79 @@ exports.adminAddFunds = async (req, res) => {
     });
 
     res.json({ success: true, data: { wallet, transaction: txn } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Admin: Withdraw from any wallet (no approval needed) ─────────────────────
+
+exports.adminWithdraw = async (req, res) => {
+  try {
+    const { walletId, amount, description, paymentReference } = req.body;
+    if (!walletId || !amount || amount <= 0) return res.status(400).json({ success: false, error: 'walletId and positive amount required' });
+
+    const wallet = await EscrowWallet.findById(walletId);
+    if (!wallet) return res.status(404).json({ success: false, error: 'Wallet not found' });
+
+    if (wallet.balance < amount) return res.status(400).json({ success: false, error: `Insufficient balance. Available: ₹${wallet.balance.toFixed(2)}` });
+
+    wallet.balance -= amount;
+    await wallet.save();
+
+    const txn = await WalletTransaction.create({
+      walletId: wallet._id,
+      type: 'debit',
+      amount,
+      balanceAfter: wallet.balance,
+      description: description || 'Admin withdrawal',
+      referenceType: 'manual',
+      approvalStatus: 'auto_approved',
+      paymentReference,
+      initiatedBy: req.user?.id
+    });
+
+    res.json({ success: true, data: { wallet, transaction: txn } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Admin: Platform Bank Account Management ──────────────────────────────────
+
+exports.adminAddBankAccount = async (req, res) => {
+  try {
+    const { accountName, accountNumber, ifscCode, bankName, branch, accountType } = req.body;
+    if (!accountName || !accountNumber || !ifscCode || !bankName) {
+      return res.status(400).json({ success: false, error: 'accountName, accountNumber, ifscCode, bankName are required' });
+    }
+    const wallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
+    const isPrimary = wallet.bankAccounts.length === 0;
+    wallet.bankAccounts.push({ accountName, accountNumber, ifscCode, bankName, branch, accountType: accountType || 'current', isPrimary });
+    await wallet.save();
+    res.json({ success: true, data: wallet.bankAccounts });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+exports.adminRemoveBankAccount = async (req, res) => {
+  try {
+    const wallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
+    wallet.bankAccounts.pull({ _id: req.params.bankId });
+    await wallet.save();
+    res.json({ success: true, data: wallet.bankAccounts });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+exports.adminSetPrimaryBank = async (req, res) => {
+  try {
+    const wallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
+    wallet.bankAccounts.forEach(acc => { acc.isPrimary = acc._id.toString() === req.params.bankId; });
+    await wallet.save();
+    res.json({ success: true, data: wallet.bankAccounts });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

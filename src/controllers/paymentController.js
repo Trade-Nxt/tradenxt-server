@@ -280,6 +280,100 @@ exports.getEscrowSummary = async (req, res) => {
   }
 };
 
+// ─── Recalculate Payment Records (fix existing records after margin engine fix) ─
+
+exports.recalculatePayment = async (req, res) => {
+  try {
+    const Product = require('../models/Product');
+    const Order = require('../models/Order');
+    const payment = await ClientPayment.findById(req.params.id);
+    if (!payment) return res.status(404).json({ success: false, error: 'Payment not found' });
+
+    const order = await Order.findById(payment.orderId);
+    if (!order) return res.status(404).json({ success: false, error: 'Order not found' });
+
+    // Recalculate vendor cost from product base prices
+    let totalVendorCost = 0;
+    for (const item of (order.items || [])) {
+      const product = await Product.findById(item.productId).select('pricing');
+      const basePrice = product?.pricing?.basePrice || item.unitPrice;
+      totalVendorCost += basePrice * item.quantity;
+    }
+
+    const orderSubtotal = order.totals?.taxableAmount || order.totals?.subtotal || 0;
+    let totalMarginAmount = orderSubtotal - totalVendorCost;
+    if (totalMarginAmount < 0) totalMarginAmount = 0;
+    if (totalVendorCost > orderSubtotal) totalVendorCost = orderSubtotal;
+
+    payment.vendorPrice = Math.round(totalVendorCost * 100) / 100;
+    payment.marginApplied = Math.round(totalMarginAmount * 100) / 100;
+    payment.tradeNxtPrice = orderSubtotal;
+    await payment.save();
+
+    // Also fix vendor payment if exists
+    const vendorPayment = await VendorPayment.findOne({ orderId: payment.orderId });
+    if (vendorPayment) {
+      const platformFeeAmount = Math.round(totalVendorCost * vendorPayment.platformFeePercent / 100 * 100) / 100;
+      vendorPayment.vendorPrice = Math.round(totalVendorCost * 100) / 100;
+      vendorPayment.platformFeeAmount = platformFeeAmount;
+      vendorPayment.netPayable = Math.round((totalVendorCost - platformFeeAmount) * 100) / 100;
+      await vendorPayment.save();
+    }
+
+    res.json({ success: true, data: payment, vendorPayment });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ─── Recalculate ALL payment records ──────────────────────────────────────────
+
+exports.recalculateAllPayments = async (req, res) => {
+  try {
+    const Product = require('../models/Product');
+    const Order = require('../models/Order');
+    const allPayments = await ClientPayment.find({});
+    let fixed = 0;
+
+    for (const payment of allPayments) {
+      const order = await Order.findById(payment.orderId);
+      if (!order || !order.items?.length) continue;
+
+      let totalVendorCost = 0;
+      for (const item of order.items) {
+        const product = await Product.findById(item.productId).select('pricing');
+        const basePrice = product?.pricing?.basePrice || item.unitPrice;
+        totalVendorCost += basePrice * item.quantity;
+      }
+
+      const orderSubtotal = order.totals?.taxableAmount || order.totals?.subtotal || 0;
+      let totalMarginAmount = orderSubtotal - totalVendorCost;
+      if (totalMarginAmount < 0) totalMarginAmount = 0;
+      if (totalVendorCost > orderSubtotal) totalVendorCost = orderSubtotal;
+
+      payment.vendorPrice = Math.round(totalVendorCost * 100) / 100;
+      payment.marginApplied = Math.round(totalMarginAmount * 100) / 100;
+      payment.tradeNxtPrice = orderSubtotal;
+      await payment.save();
+
+      // Fix vendor payment
+      const vendorPayment = await VendorPayment.findOne({ orderId: payment.orderId });
+      if (vendorPayment) {
+        const platformFeeAmount = Math.round(totalVendorCost * vendorPayment.platformFeePercent / 100 * 100) / 100;
+        vendorPayment.vendorPrice = Math.round(totalVendorCost * 100) / 100;
+        vendorPayment.platformFeeAmount = platformFeeAmount;
+        vendorPayment.netPayable = Math.round((totalVendorCost - platformFeeAmount) * 100) / 100;
+        await vendorPayment.save();
+      }
+      fixed++;
+    }
+
+    res.json({ success: true, message: `Recalculated ${fixed} payment records` });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
 // ─── Vendor-facing: My Payments (for vendor portal) ───────────────────────────
 
 exports.getMyVendorPayments = async (req, res) => {

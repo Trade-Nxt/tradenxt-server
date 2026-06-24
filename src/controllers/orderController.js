@@ -289,10 +289,31 @@ const createOrder = async (req, res) => {
     // Fetch products and calculate pricing
     const CustomerProductCatalog = require('../models/CustomerProductCatalog');
     const ClientRateCard = require('../models/ClientRateCard');
+    const CategoryMargin = require('../models/CategoryMargin');
+    const ItemMarginOverride = require('../models/ItemMarginOverride');
+    const ClientMarginProfile = require('../models/ClientMarginProfile');
     const branchId = req.user.branchId?._id || req.user.branchId || null;
     const orderItems = [];
     let subtotal = 0;
     let totalGst = 0;
+
+    // Pre-load margin data
+    const allCatMargins = await CategoryMargin.find({ isActive: true }).lean();
+    const marginByName = {};
+    allCatMargins.forEach(m => { if (m.categoryName) marginByName[m.categoryName.toLowerCase()] = m; });
+
+    const productIds = items.map(i => i.productId);
+    const allItemOverrides = await ItemMarginOverride.find({ productId: { $in: productIds }, isActive: true }).lean();
+    const itemOverrideMap = {};
+    allItemOverrides.forEach(o => { itemOverrideMap[o.productId.toString()] = o; });
+
+    const clientProfile = customerId ? await ClientMarginProfile.findOne({ customerId, isActive: true }).lean() : null;
+    let clientProfileLevel1Set = null;
+    if (clientProfile && clientProfile.categories.length > 0) {
+      const Category = require('../models/Category');
+      const profileCats = await Category.find({ _id: { $in: clientProfile.categories } }).select('level1MainCategory').lean();
+      clientProfileLevel1Set = new Set(profileCats.map(c => c.level1MainCategory.toLowerCase()));
+    }
 
     for (const item of items) {
       const product = await Product.findById(item.productId);
@@ -313,18 +334,40 @@ const createOrder = async (req, res) => {
         gstRate = clientRateCard.gstRate;
       }
 
-      // Priority 2: CustomerProductCatalog
+      // Priority 2: Margin engine (category + item override + client profile + MRP cap)
       if (unitPrice === null) {
-        const catalogEntry = await CustomerProductCatalog.findOne({
-          customerId: customerId,
-          productId: item.productId,
-          isActive: true
-        });
-        if (catalogEntry) unitPrice = catalogEntry.customPrice;
-      }
+        const populatedProduct = await Product.findById(item.productId).populate('categoryId').lean();
+        const basePrice = product.pricing.basePrice;
+        const mrp = product.pricing.mrp || 0;
+        const level1 = populatedProduct?.categoryId?.level1MainCategory || '';
+        const catMargin = marginByName[level1.toLowerCase()];
+        const itemOverride = itemOverrideMap[product._id.toString()];
 
-      // Priority 3: Product base price
-      if (unitPrice === null) unitPrice = product.pricing.basePrice;
+        let marginPct = catMargin ? catMargin.marginDefault : 0;
+        if (itemOverride) marginPct = itemOverride.overrideMargin;
+        const skipMrpCap = itemOverride?.skipMrpCap || false;
+
+        // Client adjustment
+        if (clientProfile) {
+          const productLevel1 = level1.toLowerCase();
+          const appliesToCategory = !clientProfileLevel1Set || clientProfileLevel1Set.has(productLevel1);
+          if (appliesToCategory) {
+            marginPct = marginPct + clientProfile.marginAdjustment;
+            if (marginPct < 0) marginPct = 0;
+          }
+        }
+
+        if (marginPct > 0 || catMargin || itemOverride) {
+          let sellingPrice = basePrice * (1 + marginPct / 100);
+          sellingPrice = Math.round(sellingPrice * 100) / 100;
+          if (mrp > 0 && !skipMrpCap && sellingPrice > mrp * 0.95) {
+            sellingPrice = Math.round(mrp * 0.95 * 100) / 100;
+          }
+          unitPrice = Math.ceil(sellingPrice);
+        } else {
+          unitPrice = basePrice;
+        }
+      }
 
       const itemSubtotal = unitPrice * item.quantity;
       const gstAmount = (itemSubtotal * gstRate) / 100;

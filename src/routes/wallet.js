@@ -30,6 +30,10 @@ router.get('/admin/platform', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.getPlatf
 router.get('/admin/pending', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.getPendingApprovals);
 router.post('/admin/approve/:id', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.approveTransaction);
 router.post('/admin/add-funds', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.adminAddFunds);
+router.post('/admin/withdraw', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.adminWithdraw);
+router.post('/admin/bank-account', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.adminAddBankAccount);
+router.delete('/admin/bank-account/:bankId', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.adminRemoveBankAccount);
+router.patch('/admin/bank-account/:bankId/primary', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.adminSetPrimaryBank);
 
 // ─── Client Routes (Web Portal) ──────────────────────────────────────────────
 
