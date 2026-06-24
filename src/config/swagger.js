@@ -5,7 +5,8 @@ const port = process.env.PORT || 5000;
 
 const servers = [
   { url: `http://localhost:${port}`, description: 'Local' },
-  { url: 'https://server.tradenxt.in', description: 'Development' },
+  { url: 'https://api-dev.tradenxt.in', description: 'Development' },
+  { url: 'https://api-uat.tradenxt.in', description: 'UAT' },
 ];
 
 const options = {
