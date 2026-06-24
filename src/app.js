@@ -98,7 +98,7 @@ connectDB().then(async () => {
 // Security middleware — relax CSP only in dev for Swagger UI
 const cspDirectives = {
   ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-  'img-src': ["'self'", 'data:', 'blob:', 'https://*.blob.core.windows.net', 'https://images.unsplash.com'],
+  'img-src': ["'self'", 'data:', 'blob:', 'https://*.s3.ap-south-1.amazonaws.com', 'https://images.unsplash.com'],
 };
 if (env === 'local' || env === 'development') {
   cspDirectives['img-src'].push('http://localhost:*');
