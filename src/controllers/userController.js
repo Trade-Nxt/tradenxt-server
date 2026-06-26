@@ -2,7 +2,7 @@ const User = require('../models/User');
 
 const getUsers = async (req, res) => {
   try {
-    const { customerId, page = 1, limit = 10 } = req.query;
+    const { customerId, branchId, page = 1, limit = 10 } = req.query;
     const query = {};
 
     // Central admins should only see users belonging to their own company (not vendors)
@@ -14,6 +14,12 @@ const getUsers = async (req, res) => {
       query.userType = { $ne: 'vendor' };
     } else if (customerId) {
       query.customerId = customerId;
+      // If a branchId filter is provided, use it; otherwise exclude branch users (show HQ only)
+      if (branchId) {
+        query.branchId = branchId;
+      } else {
+        query.$or = [{ branchId: null }, { branchId: { $exists: false } }];
+      }
     }
 
     const users = await User.find(query)

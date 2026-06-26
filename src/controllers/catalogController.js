@@ -1,6 +1,9 @@
 const Product = require('../models/Product');
 const CustomerProductCatalog = require('../models/CustomerProductCatalog');
 const ClientRateCard = require('../models/ClientRateCard');
+const VendorRateCard = require('../models/VendorRateCard');
+const VendorRateContract = require('../models/VendorRateContract');
+const Vendor = require('../models/Vendor');
 const CategoryMargin = require('../models/CategoryMargin');
 const ItemMarginOverride = require('../models/ItemMarginOverride');
 const ClientMarginProfile = require('../models/ClientMarginProfile');
@@ -19,7 +22,7 @@ const resolveImages = (images) => {
 
 const getCustomerCatalog = async (req, res) => {
   try {
-    const customerId = req.user.customerId;
+    const customerId = req.user.customerId?._id || req.user.customerId;
     const userRole = req.user.role;
     
     // If admin user, show all products
@@ -136,10 +139,49 @@ const getCustomerCatalog = async (req, res) => {
       validTo: { $gte: now }
     }).lean();
 
+    // Also get active/approved vendor rate cards for this customer
+    const activeVendorRateCards = await VendorRateCard.find({
+      customerId,
+      approvalStatus: 'active',
+      validFrom: { $lte: now },
+      validTo: { $gte: now }
+    }).lean();
+
+    // Get active vendor rate contracts for vendors linked to this customer
+    const customerVendors = await Vendor.find({ ownerClientId: customerId, isActive: true }).select('_id').lean();
+    const vendorIds = customerVendors.map(v => v._id);
+    let contractPriceMap = new Map();
+    if (vendorIds.length > 0) {
+      const activeContracts = await VendorRateContract.find({
+        vendorId: { $in: vendorIds },
+        status: 'active',
+        validFrom: { $lte: now },
+        validTo: { $gte: now }
+      }).lean();
+      for (const contract of activeContracts) {
+        for (const item of contract.items || []) {
+          // Only set if not already set (first active contract wins per product)
+          if (!contractPriceMap.has(item.productId.toString())) {
+            contractPriceMap.set(item.productId.toString(), item);
+          }
+        }
+      }
+    }
+
     // Build a map of productId -> rate card for quick lookup
+    // Priority: Client Rate Card > Vendor Rate Card > Vendor Rate Contract
     const rateCardMap = new Map();
+    // First add vendor rate contract prices (lowest priority)
+    for (const [productId, item] of contractPriceMap) {
+      rateCardMap.set(productId, { basePrice: item.lockedPrice, gstRate: item.gstRate || 18, moq: item.moq || 1, source: 'contract' });
+    }
+    // Then vendor rate cards (higher priority)
+    for (const vrc of activeVendorRateCards) {
+      rateCardMap.set(vrc.productId.toString(), { ...vrc, source: 'vendor' });
+    }
+    // Then override with client rate cards (highest priority)
     for (const rc of activeRateCards) {
-      rateCardMap.set(rc.productId.toString(), rc);
+      rateCardMap.set(rc.productId.toString(), { ...rc, source: 'client' });
     }
 
     // Load all margin data for full price calculation

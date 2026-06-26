@@ -203,16 +203,23 @@ const updateCustomer = async (req, res) => {
           } else {
             // Create new user
             console.log('Creating new user:', cleanEmail);
-            const user = new User({
+            const userPayload = {
               email: cleanEmail,
               password: userData.password || Math.random().toString(36).slice(-8),
               firstName: userData.firstName,
               lastName: userData.lastName,
               role: mappedRole,
               userType: mappedRole,
-              customerId: customer._id,
               locationAccess: userData.locationAccess
-            });
+            };
+            // If editing a branch, assign user to that branch with parent as customerId
+            if (customer.customerType === 'branch') {
+              userPayload.customerId = customer.mainAdminId || customer.parentCustomerId;
+              userPayload.branchId = customer._id;
+            } else {
+              userPayload.customerId = customer._id;
+            }
+            const user = new User(userPayload);
             await user.save();
             console.log('New user created:', user._id);
           }
@@ -303,12 +310,19 @@ const createUser = async (req, res) => {
     }
 
     const tempPassword = generateSecurePassword();
+
+    // If creating under a branch, set customerId to parent and branchId to this branch
+    const userData = { ...req.body, password: tempPassword };
+    if (customer.customerType === 'branch') {
+      userData.customerId = customer.mainAdminId || customer.parentCustomerId;
+      userData.branchId = customer._id;
+      userData.role = userData.role || 'branch_admin';
+      userData.userType = userData.userType || 'branch_admin';
+    } else {
+      userData.customerId = customer._id;
+    }
     
-    const user = new User({
-      ...req.body,
-      customerId: customer._id,
-      password: tempPassword
-    });
+    const user = new User(userData);
     await user.save();
 
     res.status(201).json({
@@ -334,16 +348,27 @@ const getCustomerUsers = async (req, res) => {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
-    const users = await User.find({ customerId: customer._id }).select('-password');
+    // If this is a branch, find users by branchId; otherwise by customerId (HQ only, exclude branch users)
+    const query = customer.customerType === 'branch'
+      ? { branchId: customer._id }
+      : { customerId: customer._id, $or: [{ branchId: null }, { branchId: { $exists: false } }] };
+
+    const users = await User.find(query)
+      .select('-password')
+      .populate('branchId', 'branchName branchCode');
 
     res.json({
       users: users.map(user => ({
         _id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
         name: `${user.firstName} ${user.lastName}`,
         email: user.email,
         phone: user.phone,
         role: user.role,
+        userType: user.userType,
         customerId: user.customerId,
+        branchId: user.branchId,
         branchIds: user.branchIds || [],
         isActive: user.isActive,
         createdAt: user.createdAt

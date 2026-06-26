@@ -54,8 +54,19 @@ router.get('/:id/users',
         branchId: id,
         isActive: true 
       }).select('-password');
+
+      // Map to consistent response format
+      const mapped = users.map(u => ({
+        _id: u._id,
+        name: `${u.firstName} ${u.lastName}`,
+        email: u.email,
+        phone: u.phone,
+        role: u.role,
+        isActive: u.isActive,
+        createdAt: u.createdAt
+      }));
       
-      res.json({ users });
+      res.json({ users: mapped });
     } catch (error) {
       res.status(500).json({ error: error.message });
     }

@@ -98,8 +98,13 @@ const getBranches = async (req, res) => {
     // If customerId is provided, filter by parent
     if (customerId) {
       query.parentCustomerId = customerId;
+    } else if (req.user && req.user.role !== 'super_admin') {
+      // Scope to the authenticated user's company
+      const userCustomerId = req.user.customerId?._id || req.user.customerId;
+      if (userCustomerId) {
+        query.parentCustomerId = userCustomerId;
+      }
     }
-    // For admin users without customerId, show all branches
     
     const { page = 1, limit = 10, search } = req.query;
 

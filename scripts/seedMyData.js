@@ -141,6 +141,7 @@ const run = async () => {
       role: 'branch_admin',
       userType: 'branch_admin',
       customerId: customer._id,
+      branchId: branch._id,
       isActive: true
     },
     {
@@ -152,6 +153,7 @@ const run = async () => {
       role: 'branch_admin',
       userType: 'branch_admin',
       customerId: customer._id,
+      branchId: branch._id,
       isActive: true
     },
     {
