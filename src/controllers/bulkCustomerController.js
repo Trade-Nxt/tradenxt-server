@@ -14,11 +14,43 @@ const bulkCreateCustomers = async (req, res) => {
     return res.status(400).json({ error: 'Maximum 500 customers per upload' });
   }
 
-  const results = await Promise.allSettled(
-    customers.map(async (entry) => {
-      const { users, ...customerData } = entry;
-      customerData.customerType = 'main_admin';
+  // Pre-resolve parentCompanyName → parentCustomerId for branch entries
+  // Build a map of companyName → _id from both existing DB records and entries in this batch
+  const branchEntries = customers.filter(e => e.customerType === 'branch' && e.parentCompanyName);
+  const parentNames = [...new Set(branchEntries.map(e => e.parentCompanyName))];
+
+  const parentMap = {}; // companyName → _id (string)
+
+  if (parentNames.length > 0) {
+    const existing = await Customer.find({ companyName: { $in: parentNames } }).select('_id companyName');
+    existing.forEach(c => { parentMap[c.companyName] = c._id; });
+  }
+
+  // Process sequentially so main clients created earlier in the batch are available for branches
+  const output = [];
+
+  for (let i = 0; i < customers.length; i++) {
+    const entry = customers[i];
+    try {
+      const { users, parentCompanyName, ...customerData } = entry;
+
+      customerData.customerType = entry.customerType || 'main_admin';
       customerData.isActive = true;
+      customerData.settings = {
+        ...customerData.settings,
+        approvalRequired: true
+      };
+
+      // Resolve parent for branches
+      if (customerData.customerType === 'branch' && parentCompanyName) {
+        const parentId = parentMap[parentCompanyName];
+        if (parentId) {
+          customerData.parentCustomerId = parentId;
+          customerData.mainAdminId = parentId;
+        } else {
+          throw new Error(`Parent company "${parentCompanyName}" not found. Create the main client first or include it earlier in the file.`);
+        }
+      }
 
       const customer = new Customer(customerData);
       if (customer.contactDetails?.email === '') {
@@ -26,63 +58,72 @@ const bulkCreateCustomers = async (req, res) => {
       }
       await customer.save();
 
+      // Register this customer in parentMap so later branch rows in same batch can find it
+      parentMap[customer.companyName] = customer._id;
+
       let usersCreated = 0;
       const userNotes = [];
 
       if (users && users.length > 0) {
+        const locationName = customerData.locations?.[0]?.name || '';
         for (const userData of users) {
-          if (!userData.password || userData.password.trim() === '') {
-            userNotes.push(`Skipped user ${userData.email}: password is required`);
-            continue;
-          }
           try {
-            const newUser = new User({
+            const existing = await User.findOne({ email: userData.email });
+            if (existing) {
+              userNotes.push(`Skipped ${userData.email}: already exists`);
+              continue;
+            }
+            const password = (userData.password && userData.password.trim())
+              ? userData.password
+              : Math.random().toString(36).slice(-10) + 'A1!';
+            const userPayload = {
               email: userData.email,
-              password: userData.password,
+              password,
               firstName: userData.firstName,
               lastName: userData.lastName,
               role: userData.role,
               userType: userData.role,
-              customerId: customer._id,
-              isActive: true
-            });
+              isActive: true,
+              locationAccess: locationName
+                ? [{ locationName, permissions: userData.role === 'central_admin' ? ['view', 'order', 'approve'] : ['view', 'order'] }]
+                : []
+            };
+            if (customerData.customerType === 'branch') {
+              userPayload.customerId = customerData.parentCustomerId || customer._id;
+              userPayload.branchId = customer._id;
+            } else {
+              userPayload.customerId = customer._id;
+            }
+            const newUser = new User(userPayload);
             await newUser.save();
             usersCreated++;
           } catch (userErr) {
-            userNotes.push(`Failed user ${userData.email}: ${userErr.message}`);
+            userNotes.push(`Failed ${userData.email}: ${userErr.message}`);
           }
         }
       }
 
-      return {
+      output.push({
         companyName: customerData.companyName,
         status: 'success',
         customerCode: customer.customerCode,
         customerId: customer._id,
         usersCreated,
         ...(userNotes.length > 0 ? { notes: userNotes.join('; ') } : {})
-      };
-    })
-  );
-
-  const output = results.map((r, i) => {
-    if (r.status === 'fulfilled') return r.value;
-    return {
-      companyName: customers[i]?.companyName || 'Unknown',
-      status: 'error',
-      reason: r.reason?.message || String(r.reason)
-    };
-  });
+      });
+    } catch (err) {
+      output.push({
+        companyName: entry.companyName || 'Unknown',
+        status: 'error',
+        reason: err.message || String(err)
+      });
+    }
+  }
 
   const created = output.filter(r => r.status === 'success').length;
   const failed = output.filter(r => r.status === 'error').length;
 
-  return res.status(200).json({
-    total: customers.length,
-    created,
-    failed,
-    results: output
-  });
+  return res.status(200).json({ total: customers.length, created, failed, results: output });
 };
 
 module.exports = { bulkCreateCustomers };

@@ -67,7 +67,7 @@ const login = async (req, res) => {
 
     // Vendor users must have a password set
     if (user.userType === 'vendor' && !user.password) {
-      return res.status(401).json({ error: 'Credentials not yet configured. Please contact your admin.' });
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     if (user.isLocked()) {
@@ -143,8 +143,8 @@ const login = async (req, res) => {
       refreshToken
     };
 
-    // For branch admins, fetch parent company name and branch name
-    if (user.role === 'branch_admin' && user.branchId) {
+    // For any user with a branchId, fetch branch name
+    if (user.branchId) {
       try {
         const Customer = require('../models/Customer');
         const branch = await Customer.findById(user.branchId).populate('parentCustomerId', 'companyName');
@@ -155,8 +155,8 @@ const login = async (req, res) => {
           }
         }
       } catch { /* non-fatal */ }
-    } else if (user.role === 'branch_admin' && !user.branchId && user.customerId) {
-      // Fallback: branchId not set but customerId exists — get company name from customerId
+    } else if (user.role === 'branch_admin' && user.customerId) {
+      // Fallback: branchId not set but customerId exists
       try {
         const Customer = require('../models/Customer');
         const customer = user.customerId._id ? user.customerId : await Customer.findById(user.customerId).select('companyName branchName customerType parentCustomerId').populate('parentCustomerId', 'companyName');
@@ -232,9 +232,10 @@ const getMe = async (req, res) => {
       byvEnabled = customer?.settings?.byvEnabled || false;
       companyName = customer?.companyName || null;
     }
-    // For branch admins, get branch name and parent company name
-    if (req.user.role === 'branch_admin' && req.user.branchId) {
-      const branch = await Customer.findById(req.user.branchId).populate('parentCustomerId', 'companyName');
+    // For any user with a branchId, get branch name and parent company name
+    if (req.user.branchId) {
+      const branchIdVal = req.user.branchId?._id || req.user.branchId;
+      const branch = await Customer.findById(branchIdVal).populate('parentCustomerId', 'companyName');
       if (branch) {
         branchName = branch.branchName || branch.companyName || null;
         if (branch.parentCustomerId) {
@@ -312,8 +313,44 @@ const changePassword = async (req, res) => {
   }
 };
 
+const adminLogin = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    const adminEmail = process.env.ADMIN_EMAIL || 'admin@tradenxt.com';
+    const adminPassword = process.env.ADMIN_PASSWORD || 'tradenxt123';
+
+    if (email !== adminEmail || password !== adminPassword) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    const { accessToken, refreshToken } = generateTokens('admin');
+    return res.json({
+      success: true,
+      message: 'Login successful',
+      token: accessToken,
+      user: {
+        id: 'admin',
+        email: 'admin@tradenxt.com',
+        firstName: 'TradeNXT',
+        lastName: 'Admin',
+        name: 'TradeNXT Admin',
+        role: 'super_admin',
+        displayRole: 'Super Admin',
+        userType: 'super_admin',
+        companyId: null
+      },
+      accessToken,
+      refreshToken
+    });
+  } catch (error) {
+    console.error('Admin login error:', error);
+    res.status(500).json({ error: 'An error occurred during login. Please try again.' });
+  }
+};
+
 module.exports = {
   login,
+  adminLogin,
   refreshToken,
   logout,
   getMe,

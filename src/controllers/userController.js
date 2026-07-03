@@ -5,16 +5,20 @@ const getUsers = async (req, res) => {
     const { customerId, branchId, page = 1, limit = 10 } = req.query;
     const query = {};
 
-    // Central admins should only see users belonging to their own company (not vendors)
-    if (req.user.userType === 'central_admin') {
+    const isCentralAdmin = req.user.role === 'central_admin' || req.user.userType === 'central_admin';
+    if (isCentralAdmin) {
       const adminCustomerId = req.user.customerId?._id || req.user.customerId;
-      if (adminCustomerId) {
+      const adminBranchId   = req.user.branchId?._id  || req.user.branchId;
+      query.userType = { $ne: 'vendor' };
+      if (adminBranchId) {
+        // Branch central admin — see only users of their own branch
+        query.branchId = adminBranchId;
+      } else if (adminCustomerId) {
+        // HQ central admin — see all users under this company (HQ + all branches)
         query.customerId = adminCustomerId;
       }
-      query.userType = { $ne: 'vendor' };
     } else if (customerId) {
       query.customerId = customerId;
-      // If a branchId filter is provided, use it; otherwise exclude branch users (show HQ only)
       if (branchId) {
         query.branchId = branchId;
       } else {
@@ -24,7 +28,7 @@ const getUsers = async (req, res) => {
 
     const users = await User.find(query)
       .select('-password')
-      .populate('branchId', 'branchName branchCode')
+      .populate('branchId', 'branchName branchCode companyName')
       .populate('customerId', 'companyName customerType')
       .limit(limit * 1)
       .skip((page - 1) * limit)

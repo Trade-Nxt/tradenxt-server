@@ -12,6 +12,7 @@ const changePasswordSchema = z.object({
 });
 
 router.post('/login', validate(loginSchema), login);
+router.post('/admin/login', validate(loginSchema), require('../controllers/authController').adminLogin);
 router.post('/refresh', refreshToken);
 router.post('/logout', authenticate, logout);
 router.get('/me', authenticate, getMe);
