@@ -311,14 +311,16 @@ exports.getVendors = async (req, res) => {
     
     const total = await Vendor.countDocuments(filter);
 
-    // Attach vendor usernames
+    // Attach vendor usernames and profile images
     const vendorIds = vendors.map(v => v._id);
-    const vendorUsers = await User.find({ vendorId: { $in: vendorIds }, userType: 'vendor' }).select('vendorId username').lean();
+    const vendorUsers = await User.find({ vendorId: { $in: vendorIds }, userType: 'vendor' }).select('vendorId username profileImage').lean();
     const usernameMap = {};
-    vendorUsers.forEach(u => { usernameMap[u.vendorId.toString()] = u.username; });
+    const profileImageMap = {};
+    vendorUsers.forEach(u => { usernameMap[u.vendorId.toString()] = u.username; profileImageMap[u.vendorId.toString()] = u.profileImage || null; });
     const vendorsWithUsername = vendors.map(v => {
       const obj = v.toObject();
       obj.username = usernameMap[v._id.toString()] || null;
+      obj.profileImage = profileImageMap[v._id.toString()] || null;
       return obj;
     });
 
@@ -678,6 +680,12 @@ exports.getVendorScoreboard = async (req, res) => {
       .populate('ownerClientId', 'companyName')
       .lean();
 
+    // Fetch profile images for all vendors
+    const scoreboardVendorIds = vendors.map(v => v._id);
+    const scoreboardUsers = await User.find({ vendorId: { $in: scoreboardVendorIds }, userType: 'vendor' }).select('vendorId profileImage').lean();
+    const scoreboardImageMap = {};
+    scoreboardUsers.forEach(u => { scoreboardImageMap[u.vendorId.toString()] = u.profileImage || null; });
+
     const results = [];
 
     for (const vendor of vendors) {
@@ -718,6 +726,7 @@ exports.getVendorScoreboard = async (req, res) => {
         _id: vendor._id,
         vendorCode: vendor.vendorCode,
         companyName: vendor.companyName,
+        profileImage: scoreboardImageMap[vendor._id.toString()] || null,
         status: vendor.status,
         city: vendor.address?.city || '',
         state: vendor.address?.state || '',
