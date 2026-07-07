@@ -368,6 +368,7 @@ const getAvatarUploadUrl = async (req, res) => {
       Bucket: bucketName,
       Key: fileName,
       ContentType: req.query.contentType || 'image/jpeg',
+      ACL: 'public-read',
     });
 
     const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
