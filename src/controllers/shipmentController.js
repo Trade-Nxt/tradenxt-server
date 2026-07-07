@@ -120,7 +120,7 @@ exports.updateShipmentStatus = async (req, res) => {
 };
 
 /**
- * Add tracking update
+ * Add tracking updates
  */
 exports.addTrackingUpdate = async (req, res) => {
   try {
