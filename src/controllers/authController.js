@@ -349,6 +349,55 @@ const uploadAvatar = async (req, res) => {
   }
 };
 
+const getAvatarUploadUrl = async (req, res) => {
+  try {
+    const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
+    const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+
+    const bucketName = process.env.AWS_S3_BUCKET_NAME;
+    const region = process.env.AWS_S3_REGION || 'ap-south-1';
+
+    if (!bucketName) {
+      return res.status(500).json({ error: 'S3 not configured' });
+    }
+
+    const fileName = `profile-avatars/${Date.now()}-${req.user._id}.jpg`;
+    const s3Client = new S3Client({ region });
+
+    const command = new PutObjectCommand({
+      Bucket: bucketName,
+      Key: fileName,
+      ContentType: req.query.contentType || 'image/jpeg',
+    });
+
+    const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+    const publicUrl = `https://${bucketName}.s3.${region}.amazonaws.com/${fileName}`;
+
+    res.json({ success: true, uploadUrl, publicUrl });
+  } catch (error) {
+    console.error('Presigned URL error:', error);
+    res.status(500).json({ error: 'Failed to generate upload URL' });
+  }
+};
+
+const confirmAvatar = async (req, res) => {
+  try {
+    const { imageUrl } = req.body;
+    if (!imageUrl) return res.status(400).json({ error: 'imageUrl is required' });
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { profileImage: imageUrl },
+      { new: true }
+    ).select('-password');
+
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    res.json({ success: true, profileImage: user.profileImage });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update avatar' });
+  }
+};
+
 const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
@@ -420,5 +469,7 @@ module.exports = {
   getMe,
   changePassword,
   updateProfile,
-  uploadAvatar
+  uploadAvatar,
+  getAvatarUploadUrl,
+  confirmAvatar
 };

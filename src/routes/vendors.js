@@ -12,7 +12,8 @@ const {
   setVendorPassword,
   getVendorCredentials,
   unlockVendorAccount,
-  retryCreateVendorUser
+  retryCreateVendorUser,
+  getVendorScoreboard
 } = require('../controllers/vendorController');
 const VendorMapping = require('../models/VendorMapping');
 const { authenticate, authorize } = require('../middleware/auth');
@@ -27,6 +28,7 @@ router.use(authenticate);
 // Super admin only routes
 router.post('/', authorize([USER_ROLES.SUPER_ADMIN]), createVendor);
 router.get('/stats', authorize([USER_ROLES.SUPER_ADMIN]), getVendorStats);
+router.get('/scoreboard', authorize([USER_ROLES.SUPER_ADMIN]), getVendorScoreboard);
 router.get('/', authorize([USER_ROLES.SUPER_ADMIN]), getVendors);
 router.get('/:id/credentials', authorize([USER_ROLES.SUPER_ADMIN]), getVendorCredentials);
 router.post('/:id/retry-user', authorize([USER_ROLES.SUPER_ADMIN]), retryCreateVendorUser);

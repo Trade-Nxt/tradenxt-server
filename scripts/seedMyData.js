@@ -11,12 +11,15 @@ const Customer = require('../src/models/Customer');
 const Category = require('../src/models/Category');
 const Product = require('../src/models/Product');
 const CustomerProductCatalog = require('../src/models/CustomerProductCatalog');
+const Vendor = require('../src/models/Vendor');
+const VendorMapping = require('../src/models/VendorMapping');
+const InvoiceSetting = require('../src/models/InvoiceSetting');
 
 const run = async () => {
   await mongoose.connect(MONGODB_URI);
   console.log('✅ Connected to MongoDB');
 
-  await Promise.all([User.deleteMany({}), Customer.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), CustomerProductCatalog.deleteMany({})]);
+  await Promise.all([User.deleteMany({}), Customer.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), CustomerProductCatalog.deleteMany({}), Vendor.deleteMany({}), VendorMapping.deleteMany({}), InvoiceSetting.deleteMany({})]);
   console.log('🗑️  Cleared existing data');
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -678,11 +681,331 @@ const run = async () => {
   await CustomerProductCatalog.bulkWrite(catalogOps);
   console.log(`📎 Catalog entries: ${catalogOps.length}`);
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // VENDOR — Sharma Suppliers (linked to Pranshu's Company)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const sharmaSuppliersVendor = await Vendor.create({
+    companyName: 'Sharma Suppliers',
+    brandName: 'Sharma Products',
+    gstin: '27AABCR5055K1Z0',
+    pan: 'AQUPA9866R',
+    contactPerson: {
+      name: 'Akshay Sharma',
+      email: 'vendor2@pranshu.com',
+      phone: '8567567674'
+    },
+    secondaryContact: {
+      phone: '6234523452'
+    },
+    address: {
+      addressLine1: '401, Vaibhav Nagar',
+      city: 'Mumbai',
+      state: 'Maharashtra',
+      pincode: '400069',
+      country: 'India'
+    },
+    warehouseAddress: {
+      addressLine1: '401, Vaibhav Nagar',
+      city: 'Mumbai',
+      state: 'Maharashtra',
+      pincode: '400069',
+      country: 'India'
+    },
+    bankDetails: {
+      accountName: 'Sharma Industrial Supplies',
+      accountNumber: '911010026558',
+      ifscCode: 'HDFC0005678',
+      bankName: 'HDFC Bank',
+      branch: 'Powai',
+      accountType: 'current'
+    },
+    categories: categories.map(c => c._id),
+    serviceablePincodes: [],
+    serviceableCities: [],
+    serviceableStates: [],
+    leadTimeDays: 7,
+    paymentTerms: 'net_15',
+    creditDays: 15,
+    preferredDeliveryDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    portalAccess: true,
+    status: 'active',
+    ownerType: 'tradenxt',
+    ownerClientId: pranshuMain._id,
+    isActive: true
+  });
+
+  // Vendor Mapping — all categories, all-India
+  await VendorMapping.create({
+    vendorId: sharmaSuppliersVendor._id,
+    categories: categories.map(c => ({ categoryId: c._id, priority: 5, isActive: true })),
+    serviceableLocations: {
+      allIndia: true,
+      pincodes: [],
+      cities: [],
+      states: []
+    },
+    capacity: {
+      maxOrdersPerDay: 50,
+      maxOrderValuePerDay: 1000000,
+      currentOrdersToday: 0,
+      currentValueToday: 0
+    },
+    pricingTier: 'standard',
+    minimumOrderValue: 0,
+    leadTimeDays: 7,
+    isActive: true
+  });
+
+  // Vendor User — Sharma Suppliers (with credentials set)
+  await User.create({
+    email: 'vendor2@pranshu.com',
+    username: 'pranshus-ven0001',
+    password: 'password123',
+    passwordSetAt: new Date(),
+    firstName: 'Akshay',
+    lastName: 'Sharma',
+    phone: '8567567674',
+    role: 'vendor',
+    userType: 'vendor',
+    vendorId: sharmaSuppliersVendor._id,
+    vendorClientId: pranshuMain._id,
+    isActive: true
+  });
+
+  // Invoice Setting — Pranshu's Company ↔ Sharma Suppliers (Net 15)
+  await InvoiceSetting.create({
+    customerId: pranshuMain._id,
+    vendorId: sharmaSuppliersVendor._id,
+    paymentTerms: 'Net 15',
+    isActive: true
+  });
+
+  console.log(`🏭 Vendor: ${sharmaSuppliersVendor.companyName} (${sharmaSuppliersVendor.vendorCode})`);
+  console.log(`   Mapped to: ${pranshuMain.companyName} | All categories | All-India service`);
+  console.log(`   Invoice: Net 15 | Credentials set (password123)`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // VENDOR 2 — Gupta Office Solutions (linked to Pranshu's Company)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const guptaOfficeVendor = await Vendor.create({
+    companyName: 'Gupta Office Solutions',
+    brandName: 'GOS Enterprises',
+    gstin: '23AAFCG7821M1Z3',
+    pan: 'AAFCG7821M',
+    contactPerson: {
+      name: 'Rajesh Gupta',
+      email: 'rajesh@guptaoffice.in',
+      phone: '9425067891',
+      designation: 'Managing Director'
+    },
+    secondaryContact: {
+      name: 'Sunita Gupta',
+      email: 'sunita@guptaoffice.in',
+      phone: '9425067892',
+      designation: 'Operations Head'
+    },
+    address: {
+      addressLine1: '78, Sapna Sangeeta Road',
+      city: 'Indore',
+      state: 'Madhya Pradesh',
+      pincode: '452001',
+      landmark: 'Near Sapna Sangeeta Mall',
+      country: 'India'
+    },
+    warehouseAddress: {
+      addressLine1: '12, Industrial Area, Pithampur',
+      city: 'Dhar',
+      state: 'Madhya Pradesh',
+      pincode: '454775',
+      landmark: 'Opposite AKVN Office',
+      country: 'India'
+    },
+    bankDetails: {
+      accountName: 'Gupta Office Solutions Pvt Ltd',
+      accountNumber: '50200045678901',
+      ifscCode: 'HDFC0001234',
+      bankName: 'HDFC Bank',
+      branch: 'Sapna Sangeeta Indore',
+      accountType: 'current'
+    },
+    categories: [catId('OF-0001'), catId('OF-0002'), catId('IT-0001'), catId('IT-0002'), catId('PK-0001')],
+    serviceablePincodes: [],
+    serviceableCities: ['Indore', 'Bhopal', 'Ujjain', 'Dewas'],
+    serviceableStates: ['Madhya Pradesh', 'Rajasthan'],
+    leadTimeDays: 5,
+    paymentTerms: 'net_30',
+    creditDays: 30,
+    preferredDeliveryDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+    portalAccess: true,
+    status: 'active',
+    ownerType: 'tradenxt',
+    ownerClientId: pranshuMain._id,
+    isActive: true
+  });
+
+  await VendorMapping.create({
+    vendorId: guptaOfficeVendor._id,
+    categories: categories.map(c => ({ categoryId: c._id, priority: 5, isActive: true })),
+    serviceableLocations: {
+      allIndia: true,
+      pincodes: [],
+      cities: [],
+      states: []
+    },
+    capacity: {
+      maxOrdersPerDay: 30,
+      maxOrderValuePerDay: 500000,
+      currentOrdersToday: 0,
+      currentValueToday: 0
+    },
+    pricingTier: 'competitive',
+    minimumOrderValue: 500,
+    leadTimeDays: 5,
+    isActive: true
+  });
+
+  await User.create({
+    email: 'rajesh@guptaoffice.in',
+    username: 'pranshus-ven0002',
+    password: 'password123',
+    passwordSetAt: new Date(),
+    firstName: 'Rajesh',
+    lastName: 'Gupta',
+    phone: '9425067891',
+    role: 'vendor',
+    userType: 'vendor',
+    vendorId: guptaOfficeVendor._id,
+    vendorClientId: pranshuMain._id,
+    isActive: true
+  });
+
+  await InvoiceSetting.create({
+    customerId: pranshuMain._id,
+    vendorId: guptaOfficeVendor._id,
+    paymentTerms: 'Net 30',
+    isActive: true
+  });
+
+  console.log(`🏭 Vendor: ${guptaOfficeVendor.companyName} (${guptaOfficeVendor.vendorCode})`);
+  console.log(`   Mapped to: ${pranshuMain.companyName} | 5 categories | MP + Rajasthan`);
+  console.log(`   Invoice: Net 30 | Credentials set (password123)`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // VENDOR 3 — Capital Facilities Services (linked to Nexus Trading Co.)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const capitalFacilitiesVendor = await Vendor.create({
+    companyName: 'Capital Facilities Services',
+    brandName: 'CapFac',
+    gstin: '07AABCC9012N1Z6',
+    pan: 'AABCC9012N',
+    contactPerson: {
+      name: 'Manish Tandon',
+      email: 'manish@capitalfacilities.co.in',
+      phone: '9810456723',
+      designation: 'Director'
+    },
+    secondaryContact: {
+      name: 'Pooja Bhatt',
+      email: 'pooja@capitalfacilities.co.in',
+      phone: '9810456724',
+      designation: 'Supply Chain Manager'
+    },
+    address: {
+      addressLine1: '214, Okhla Industrial Estate Phase-III',
+      city: 'New Delhi',
+      state: 'Delhi',
+      pincode: '110020',
+      landmark: 'Near Govindpuri Metro Station',
+      country: 'India'
+    },
+    warehouseAddress: {
+      addressLine1: 'Plot 45, Sector 63',
+      city: 'Noida',
+      state: 'Uttar Pradesh',
+      pincode: '201301',
+      landmark: 'Near Fortis Hospital',
+      country: 'India'
+    },
+    bankDetails: {
+      accountName: 'Capital Facilities Services LLP',
+      accountNumber: '917020043567812',
+      ifscCode: 'UTIB0002345',
+      bankName: 'Axis Bank',
+      branch: 'Okhla Phase III New Delhi',
+      accountType: 'current'
+    },
+    categories: [catId('CL-0001'), catId('CL-0002'), catId('PK-0001'), catId('SF-0001'), catId('FN-0001'), catId('FN-0002')],
+    serviceablePincodes: [],
+    serviceableCities: ['New Delhi', 'Noida', 'Gurgaon', 'Faridabad', 'Ghaziabad'],
+    serviceableStates: ['Delhi', 'Uttar Pradesh', 'Haryana'],
+    leadTimeDays: 4,
+    paymentTerms: 'net_45',
+    creditDays: 45,
+    preferredDeliveryDays: ['Mon', 'Wed', 'Fri'],
+    portalAccess: true,
+    status: 'active',
+    ownerType: 'tradenxt',
+    ownerClientId: nexusMain._id,
+    isActive: true
+  });
+
+  await VendorMapping.create({
+    vendorId: capitalFacilitiesVendor._id,
+    categories: categories.map(c => ({ categoryId: c._id, priority: 5, isActive: true })),
+    serviceableLocations: {
+      allIndia: true,
+      pincodes: [],
+      cities: [],
+      states: []
+    },
+    capacity: {
+      maxOrdersPerDay: 40,
+      maxOrderValuePerDay: 800000,
+      currentOrdersToday: 0,
+      currentValueToday: 0
+    },
+    pricingTier: 'standard',
+    minimumOrderValue: 1000,
+    leadTimeDays: 4,
+    isActive: true
+  });
+
+  await User.create({
+    email: 'manish@capitalfacilities.co.in',
+    username: 'nexus-ven0001',
+    password: 'password123',
+    passwordSetAt: new Date(),
+    firstName: 'Manish',
+    lastName: 'Tandon',
+    phone: '9810456723',
+    role: 'vendor',
+    userType: 'vendor',
+    vendorId: capitalFacilitiesVendor._id,
+    vendorClientId: nexusMain._id,
+    isActive: true
+  });
+
+  await InvoiceSetting.create({
+    customerId: nexusMain._id,
+    vendorId: capitalFacilitiesVendor._id,
+    paymentTerms: 'Net 45',
+    isActive: true
+  });
+
+  console.log(`🏭 Vendor: ${capitalFacilitiesVendor.companyName} (${capitalFacilitiesVendor.vendorCode})`);
+  console.log(`   Mapped to: ${nexusMain.companyName} | 6 categories | NCR region`);
+  console.log(`   Invoice: Net 45 | Credentials set (password123)`);
+
   console.log('\n✅ Seed complete!\n');
   console.log(`  Categories: ${await Category.countDocuments()}`);
   console.log(`  Products: ${await Product.countDocuments()}`);
   console.log(`  Customers: ${await Customer.countDocuments()} (2 main + 3 branches)`);
   console.log(`  Users: ${await User.countDocuments()}`);
+  console.log(`  Vendors: ${await Vendor.countDocuments()}`);
+  console.log(`  Vendor Mappings: ${await VendorMapping.countDocuments()}`);
   console.log(`  Catalog mappings: ${await CustomerProductCatalog.countDocuments()}`);
   console.log('\n🔐 All passwords: password123');
   console.log('   Super Admin:        admin@tradenxt.com');
@@ -693,7 +1016,11 @@ const run = async () => {
   console.log('   Hyderabad:          centralhyd@pranshu.com / branchhyd@pranshu.com / branchhyd2@pranshu.com');
   console.log('   --- Nexus Trading Co. ---');
   console.log('   Central HQ (Delhi): vikram@nexustrading.in / anita@nexustrading.in');
-  console.log('   Indore Branch:      rohit@nexustrading.in / meena@nexustrading.in\n');
+  console.log('   Indore Branch:      rohit@nexustrading.in / meena@nexustrading.in');
+  console.log('   --- Vendors ---');
+  console.log('   Sharma Suppliers:          vendor2@pranshu.com (username: pranshus-ven0001)');
+  console.log('   Gupta Office Solutions:    rajesh@guptaoffice.in (username: pranshus-ven0002)');
+  console.log('   Capital Facilities Svc:    manish@capitalfacilities.co.in (username: nexus-ven0001)\n');
 
   await mongoose.disconnect();
 };

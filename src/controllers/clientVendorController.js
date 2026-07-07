@@ -7,11 +7,12 @@ const VendorRequest = require('../models/VendorRequest');
 const { USER_ROLES } = require('../config/constants');
 const { sendEmail } = require('../services/emailService');
 const { generateSecurePassword } = require('../utils/generatePassword');
+const { createDefaultVendorMapping } = require('../services/vendorMappingService');
 
 // Central Admin onboards a private vendor under their company
 exports.onboardVendor = async (req, res) => {
   try {
-    const { companyName, contactDetails, addresses, categories, settings } = req.body;
+    const { companyName, contactDetails, addresses, settings } = req.body;
     const ownerClientId = req.byvCustomerId;
 
     const vendorPayload = {
@@ -49,28 +50,21 @@ exports.onboardVendor = async (req, res) => {
         pincode: addresses?.warehouse?.pincode || '',
         country: addresses?.warehouse?.country || 'India',
       },
-      categories: (categories || []).map(c => c.categoryId).filter(Boolean),
+      categories: [],
       paymentTerms: settings?.paymentTerms || 'net_30',
       creditDays: settings?.creditDays || 30,
       isActive: settings?.isActive !== false,
       status: settings?.isActive !== false ? 'active' : 'created',
       portalAccess: settings?.portalAccess || false,
-      leadTimeDays: (categories || []).length > 0 ? categories[0].leadTimeDays || 7 : 7,
+      leadTimeDays: 7,
     };
 
     const vendor = new Vendor(vendorPayload);
     await vendor.save();
 
-    // Auto-create VendorMapping
+    // Auto-create VendorMapping with all categories + all India
     try {
-      const mappingCategories = (categories || []).map(c => c.categoryId).filter(Boolean).map(id => ({ categoryId: id, isActive: true }));
-      await VendorMapping.create({
-        vendorId: vendor._id,
-        categories: mappingCategories,
-        serviceableLocations: { allIndia: true },
-        isActive: true,
-        leadTimeDays: vendorPayload.leadTimeDays || 7,
-      });
+      await createDefaultVendorMapping(vendor._id, vendorPayload.leadTimeDays || 7);
     } catch (mappingErr) {
       console.error('[BYV VendorMapping] Failed to create (non-fatal):', mappingErr.message);
     }
@@ -417,6 +411,13 @@ exports.approveOnboardingRequest = async (req, res) => {
       vendorClientId: req.byvCustomerId,
       isActive: true,
     }).save();
+
+    // Auto-create VendorMapping with all categories + all India
+    try {
+      await createDefaultVendorMapping(vendor._id, request.categories[0]?.leadTimeDays || 7);
+    } catch (mappingErr) {
+      console.error('[BYV VendorMapping] Failed to create on approval (non-fatal):', mappingErr.message);
+    }
 
     request.status = 'approved';
     request.vendorId = vendor._id;

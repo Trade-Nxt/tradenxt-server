@@ -237,8 +237,14 @@ exports.withdrawFunds = async (req, res) => {
 exports.addBankAccount = async (req, res) => {
   try {
     const { accountName, accountNumber, ifscCode, bankName, branch, accountType } = req.body;
-    if (!accountName || !accountNumber || !ifscCode || !bankName) {
-      return res.status(400).json({ success: false, error: 'accountName, accountNumber, ifscCode, bankName are required' });
+    if (!accountName || !accountNumber || !ifscCode || !bankName || !branch) {
+      return res.status(400).json({ success: false, error: 'accountName, accountNumber, ifscCode, bankName, branch are required' });
+    }
+    if (!/^[0-9]{9,18}$/.test(accountNumber)) {
+      return res.status(400).json({ success: false, error: 'Account number must be 9-18 digits' });
+    }
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode.toUpperCase())) {
+      return res.status(400).json({ success: false, error: 'Invalid IFSC format (e.g. SBIN0001234)' });
     }
 
     const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
@@ -351,8 +357,14 @@ exports.adminWithdraw = async (req, res) => {
 exports.adminAddBankAccount = async (req, res) => {
   try {
     const { accountName, accountNumber, ifscCode, bankName, branch, accountType } = req.body;
-    if (!accountName || !accountNumber || !ifscCode || !bankName) {
-      return res.status(400).json({ success: false, error: 'accountName, accountNumber, ifscCode, bankName are required' });
+    if (!accountName || !accountNumber || !ifscCode || !bankName || !branch) {
+      return res.status(400).json({ success: false, error: 'accountName, accountNumber, ifscCode, bankName, branch are required' });
+    }
+    if (!/^[0-9]{9,18}$/.test(accountNumber)) {
+      return res.status(400).json({ success: false, error: 'Account number must be 9-18 digits' });
+    }
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode.toUpperCase())) {
+      return res.status(400).json({ success: false, error: 'Invalid IFSC format (e.g. SBIN0001234)' });
     }
     const wallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
     const isPrimary = wallet.bankAccounts.length === 0;

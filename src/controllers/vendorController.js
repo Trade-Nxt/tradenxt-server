@@ -4,6 +4,7 @@ const Customer = require('../models/Customer');
 const VendorMapping = require('../models/VendorMapping');
 const { uploadToS3 } = require('../services/s3Storage');
 const { USER_ROLES } = require('../config/constants');
+const { createDefaultVendorMapping } = require('../services/vendorMappingService');
 
 // Generate client-scoped vendor username: clientFirstName-Ven000N
 const generateVendorUsername = async (clientId) => {
@@ -16,7 +17,7 @@ const generateVendorUsername = async (clientId) => {
 // Create new vendor (onboarding) — no password created here
 exports.createVendor = async (req, res) => {
   try {
-    const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, categories, settings, ownerType, ownerClientId } = req.body;
+    const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, settings, ownerType, ownerClientId } = req.body;
 
     // Determine ownerType based on client's BYV status
     let resolvedOwnerType = 'tradenxt';
@@ -54,6 +55,7 @@ exports.createVendor = async (req, res) => {
         accountNumber: bankDetails?.accountNumber || '',
         ifscCode: bankDetails?.ifscCode || '',
         bankName: bankDetails?.bankName || '',
+        branch: bankDetails?.branch || '',
         accountType: bankDetails?.accountType || 'current',
       },
       address: {
@@ -70,14 +72,14 @@ exports.createVendor = async (req, res) => {
         pincode: addresses?.warehouse?.pincode || '',
         country: addresses?.warehouse?.country || 'India',
       },
-      categories: (categories || []).map(c => c.categoryId).filter(Boolean),
+      categories: [],
       paymentTerms: settings?.paymentTerms || 'net_30',
       creditDays: settings?.creditDays || 30,
       preferredDeliveryDays: settings?.preferredDeliveryDays || ['Mon','Tue','Wed','Thu','Fri'],
       isActive: settings?.isActive !== false,
       status: settings?.isActive !== false ? 'active' : 'created',
       portalAccess: settings?.portalAccess || false,
-      leadTimeDays: (categories || []).length > 0 ? categories[0].leadTimeDays || 7 : 7,
+      leadTimeDays: 7,
       ownerType: resolvedOwnerType,
       ownerClientId: ownerClientId || null,
     };
@@ -85,16 +87,9 @@ exports.createVendor = async (req, res) => {
     const vendor = new Vendor(vendorPayload);
     await vendor.save();
 
-    // Auto-create VendorMapping
+    // Auto-create VendorMapping with all categories + all India
     try {
-      const mappingCategories = (categories || []).map(c => c.categoryId).filter(Boolean).map(id => ({ categoryId: id, isActive: true }));
-      await VendorMapping.create({
-        vendorId: vendor._id,
-        categories: mappingCategories,
-        serviceableLocations: { allIndia: true },
-        isActive: true,
-        leadTimeDays: vendorPayload.leadTimeDays || 7,
-      });
+      await createDefaultVendorMapping(vendor._id, vendorPayload.leadTimeDays || 7);
     } catch (mappingErr) {
       console.error('[VendorMapping] Failed to create (non-fatal):', mappingErr.message);
     }
@@ -397,6 +392,7 @@ exports.updateVendor = async (req, res) => {
         accountNumber: bankDetails.accountNumber || '',
         ifscCode: bankDetails.ifscCode || '',
         bankName: bankDetails.bankName || '',
+        branch: bankDetails.branch || '',
         accountType: bankDetails.accountType || 'current',
       };
     }
@@ -668,5 +664,85 @@ exports.getVendorStats = async (req, res) => {
       success: false,
       error: error.message
     });
+  }
+};
+
+// ─── Vendor Scoreboard (Priority Page) ────────────────────────────────────────
+exports.getVendorScoreboard = async (req, res) => {
+  try {
+    const VendorOrder = require('../models/VendorOrder');
+    const VendorMapping = require('../models/VendorMapping');
+
+    const vendors = await Vendor.find({ isActive: true })
+      .select('vendorCode companyName status performance leadTimeDays address ownerType ownerClientId')
+      .populate('ownerClientId', 'companyName')
+      .lean();
+
+    const results = [];
+
+    for (const vendor of vendors) {
+      // Get order stats
+      const orders = await VendorOrder.find({ vendorId: vendor._id }).select('vendorStatus slaStatus').lean();
+      const totalOrders = orders.length;
+      const completedOrders = orders.filter(o => o.vendorStatus === 'delivered').length;
+      const cancelledOrders = orders.filter(o => o.vendorStatus === 'cancelled').length;
+      const onTimeDeliveries = orders.filter(o => o.vendorStatus === 'delivered' && o.slaStatus === 'on_time').length;
+      const onTimeRate = completedOrders > 0 ? Math.round((onTimeDeliveries / completedOrders) * 100 * 10) / 10 : 0;
+
+      // Get mapping for lead time
+      const mapping = await VendorMapping.findOne({ vendorId: vendor._id, isActive: true }).select('leadTimeDays').lean();
+      const leadTimeDays = mapping?.leadTimeDays || vendor.leadTimeDays || 7;
+
+      // Calculate scores (same formula as comparison service — no-pricing mode)
+      let leadTimeScore;
+      if (leadTimeDays <= 1) leadTimeScore = 100;
+      else if (leadTimeDays <= 3) leadTimeScore = 90;
+      else if (leadTimeDays <= 5) leadTimeScore = 75;
+      else if (leadTimeDays <= 7) leadTimeScore = 60;
+      else if (leadTimeDays <= 10) leadTimeScore = 40;
+      else if (leadTimeDays <= 14) leadTimeScore = 20;
+      else leadTimeScore = 10;
+
+      const ratingScore = ((vendor.performance?.averageRating || 0) / 5) * 100;
+      const slaScore = vendor.performance?.slaComplianceRate || 0;
+
+      // Freshly onboarded vendors with no orders start at score 50
+      const totalScore = totalOrders === 0 ? 50 : Math.round((
+        leadTimeScore * 0.30 +
+        onTimeRate * 0.30 +
+        ratingScore * 0.20 +
+        slaScore * 0.20
+      ) * 10) / 10;
+
+      results.push({
+        _id: vendor._id,
+        vendorCode: vendor.vendorCode,
+        companyName: vendor.companyName,
+        status: vendor.status,
+        city: vendor.address?.city || '',
+        state: vendor.address?.state || '',
+        client: vendor.ownerClientId?.companyName || 'TradeNXT',
+        leadTimeDays,
+        totalOrders,
+        completedOrders,
+        cancelledOrders,
+        onTimeRate,
+        averageRating: vendor.performance?.averageRating || 0,
+        slaComplianceRate: slaScore,
+        scores: {
+          leadTime: Math.round(leadTimeScore * 10) / 10,
+          onTimeDelivery: Math.round(onTimeRate * 10) / 10,
+          rating: Math.round(ratingScore * 10) / 10,
+          sla: Math.round(slaScore * 10) / 10,
+          total: totalScore
+        }
+      });
+    }
+
+    results.sort((a, b) => b.scores.total - a.scores.total);
+
+    res.json({ success: true, data: results });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
   }
 };

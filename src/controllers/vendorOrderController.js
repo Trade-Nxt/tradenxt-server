@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const vendorOrderService = require('../services/vendorOrderService');
 const VendorOrder = require('../models/VendorOrder');
+const Vendor = require('../models/Vendor');
 const { uploadToS3 } = require('../services/s3Storage');
 
 /**
@@ -548,7 +549,10 @@ exports.getVendorPerformance = async (req, res) => {
     }
     
     // Get all vendor orders
-    const allOrders = await VendorOrder.find({ vendorId }).lean();
+    const [allOrders, vendor] = await Promise.all([
+      VendorOrder.find({ vendorId }).lean(),
+      Vendor.findById(vendorId).select('performance').lean()
+    ]);
     
     // Calculate metrics
     const totalOrders = allOrders.length;
@@ -584,8 +588,7 @@ exports.getVendorPerformance = async (req, res) => {
         ) / deliveredOrders.length
       : 0;
     
-    // Mock rating (in real scenario, this would come from customer feedback)
-    const averageRating = 4.2;
+    const averageRating = vendor.performance?.averageRating || 0;
     
     res.json({
       success: true,

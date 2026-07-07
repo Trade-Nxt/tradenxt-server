@@ -5,7 +5,7 @@ const bankAccountSchema = new mongoose.Schema({
   accountNumber: { type: String, required: true, trim: true },
   ifscCode: { type: String, required: true, trim: true, uppercase: true },
   bankName: { type: String, required: true, trim: true },
-  branch: { type: String, trim: true },
+  branch: { type: String, required: true, trim: true },
   accountType: { type: String, enum: ['savings', 'current'], default: 'current' },
   isPrimary: { type: Boolean, default: false },
   isVerified: { type: Boolean, default: false }
