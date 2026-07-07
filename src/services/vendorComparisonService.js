@@ -3,6 +3,17 @@ const VendorMapping = require('../models/VendorMapping');
 const VendorRateContract = require('../models/VendorRateContract');
 const VendorRateCard = require('../models/VendorRateCard');
 const Product = require('../models/Product');
+const User = require('../models/User');
+
+// Attach profileImage from User model to each result's vendor object
+async function attachProfileImages(results) {
+  if (!results.length) return;
+  const vendorIds = results.map(r => r.vendor._id);
+  const users = await User.find({ vendorId: { $in: vendorIds }, userType: 'vendor' }).select('vendorId profileImage').lean();
+  const map = {};
+  users.forEach(u => { map[u.vendorId.toString()] = u.profileImage || null; });
+  results.forEach(r => { r.vendor.profileImage = map[r.vendor._id.toString()] || null; });
+}
 
 // Scoring weights (total = 1.0)
 const WEIGHTS = {
@@ -153,6 +164,7 @@ async function compareVendors({ productId, city, state, pincode, quantity = 1 })
 
   // Sort by total score descending
   results.sort((a, b) => b.scores.total - a.scores.total);
+  await attachProfileImages(results);
 
   // Mark recommendation
   const bestVendor = results.length > 0 ? results[0] : null;
@@ -306,6 +318,7 @@ async function compareVendorsByCategory({ categoryId, city, state, pincode }) {
   }
 
   results.sort((a, b) => b.scores.total - a.scores.total);
+  await attachProfileImages(results);
 
   return {
     category: { _id: category._id, categoryId: category.categoryId, level1: category.level1MainCategory, level2: category.level2SubCategory },
@@ -360,6 +373,7 @@ async function compareVendorsByCity({ city }) {
   }
 
   results.sort((a, b) => b.scores.total - a.scores.total);
+  await attachProfileImages(results);
 
   return {
     city,
