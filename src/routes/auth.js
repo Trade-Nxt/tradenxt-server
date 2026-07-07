@@ -1,7 +1,8 @@
 const express = require('express');
-const { login, refreshToken, logout, getMe, changePassword } = require('../controllers/authController');
+const { login, refreshToken, logout, getMe, changePassword, updateProfile, uploadAvatar } = require('../controllers/authController');
 const { authenticate } = require('../middleware/auth');
 const { validate, loginSchema } = require('../middleware/validation');
+const { upload } = require('../services/s3Storage');
 const { z } = require('zod');
 
 const router = express.Router();
@@ -17,5 +18,7 @@ router.post('/refresh', refreshToken);
 router.post('/logout', authenticate, logout);
 router.get('/me', authenticate, getMe);
 router.post('/change-password', authenticate, validate(changePasswordSchema), changePassword);
+router.put('/profile', authenticate, updateProfile);
+router.post('/profile/avatar', authenticate, upload.single('avatar'), uploadAvatar);
 
 module.exports = router;

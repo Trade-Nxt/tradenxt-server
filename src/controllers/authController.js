@@ -129,6 +129,7 @@ const login = async (req, res) => {
         role: user.role,
         displayRole: displayRole,
         userType: user.userType,
+        profileImage: user.profileImage || null,
         branchId: user.branchId,
         customerId: user.customerId?._id || user.customerId,
         companyId: user.customerId?._id || user.customerId || null,
@@ -272,6 +273,8 @@ const getMe = async (req, res) => {
       email: req.user.email,
       firstName: req.user.firstName,
       lastName: req.user.lastName,
+      phone: req.user.phone || '',
+      profileImage: req.user.profileImage || null,
       role: req.user.role,
       displayRole: displayRole,
       userType: req.user.userType,
@@ -283,6 +286,67 @@ const getMe = async (req, res) => {
       byvEnabled
     }
   });
+};
+
+const updateProfile = async (req, res) => {
+  try {
+    const { firstName, lastName, phone, profileImage } = req.body;
+    const updateData = {};
+    if (firstName !== undefined) updateData.firstName = firstName.trim();
+    if (lastName !== undefined) updateData.lastName = lastName.trim();
+    if (phone !== undefined) updateData.phone = phone.trim();
+    if (profileImage !== undefined) updateData.profileImage = profileImage;
+
+    // Validate
+    if (updateData.firstName !== undefined && !updateData.firstName) {
+      return res.status(400).json({ error: 'First name is required' });
+    }
+    if (updateData.lastName !== undefined && !updateData.lastName) {
+      return res.status(400).json({ error: 'Last name is required' });
+    }
+    if (updateData.phone && !/^[0-9]{10}$/.test(updateData.phone)) {
+      return res.status(400).json({ error: 'Phone must be exactly 10 digits' });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      updateData,
+      { new: true, runValidators: true }
+    ).select('-password');
+
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    res.json({ success: true, message: 'Profile updated successfully', user: {
+      id: user._id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone || '',
+      profileImage: user.profileImage || null,
+      role: user.role
+    }});
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update profile' });
+  }
+};
+
+const uploadAvatar = async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+    const { uploadToS3 } = require('../services/s3Storage');
+    const result = await uploadToS3(req.file, 'profile-avatars');
+    const imageUrl = typeof result === 'string' ? result : result.url;
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { profileImage: imageUrl },
+      { new: true }
+    ).select('-password');
+
+    res.json({ success: true, profileImage: user.profileImage });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to upload avatar' });
+  }
 };
 
 const changePassword = async (req, res) => {
@@ -354,5 +418,7 @@ module.exports = {
   refreshToken,
   logout,
   getMe,
-  changePassword
+  changePassword,
+  updateProfile,
+  uploadAvatar
 };

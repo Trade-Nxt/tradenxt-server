@@ -1,5 +1,7 @@
 const Customer = require('../models/Customer');
 const User = require('../models/User');
+const Product = require('../models/Product');
+const CustomerProductCatalog = require('../models/CustomerProductCatalog');
 
 const bulkCreateCustomers = async (req, res) => {
   const { customers } = req.body;
@@ -57,6 +59,19 @@ const bulkCreateCustomers = async (req, res) => {
         customer.contactDetails.email = null;
       }
       await customer.save();
+
+      // Assign all existing active products to this new customer's catalog
+      const products = await Product.find({ isActive: true }).select('_id pricing.basePrice').lean();
+      if (products.length) {
+        const ops = products.map(p => ({
+          updateOne: {
+            filter: { customerId: customer._id, productId: p._id },
+            update: { $setOnInsert: { customerId: customer._id, productId: p._id, customPrice: p.pricing?.basePrice || 0, isActive: true } },
+            upsert: true
+          }
+        }));
+        await CustomerProductCatalog.bulkWrite(ops);
+      }
 
       // Register this customer in parentMap so later branch rows in same batch can find it
       parentMap[customer.companyName] = customer._id;

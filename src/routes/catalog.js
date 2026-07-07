@@ -1,5 +1,5 @@
 const express = require('express');
-const { getCustomerCatalog, getCustomerCategories } = require('../controllers/catalogController');
+const { getCustomerCatalog, getCustomerProduct, getCustomerCategories } = require('../controllers/catalogController');
 const { authenticate, hidePricingForBranchAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -10,6 +10,7 @@ router.use(authenticate);
 router.use(hidePricingForBranchAdmin);
 
 router.get('/products', getCustomerCatalog);
+router.get('/products/:id', getCustomerProduct);
 router.get('/categories', getCustomerCategories);
 
 module.exports = router;

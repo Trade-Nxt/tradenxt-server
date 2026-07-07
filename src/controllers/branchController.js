@@ -74,17 +74,18 @@ const createBranch = async (req, res) => {
         if (!u.password || !u.password.trim()) continue;
         const exists = await User.findOne({ email: u.email });
         if (exists) continue;
+        const userRole = u.role || 'central_admin';
         const newUser = new User({
           email: u.email,
           password: u.password,
           firstName: u.firstName,
           lastName: u.lastName,
           phone: u.phone,
-          role: 'branch_admin',
-          userType: 'branch_admin',
+          role: userRole,
+          userType: userRole,
           customerId: branch.mainAdminId,
           branchId: branch._id,
-          canApproveOrders: false,
+          canApproveOrders: userRole === 'central_admin',
           canCreateBranches: false,
           isActive: true,
         });
@@ -259,17 +260,18 @@ const updateBranch = async (req, res) => {
           continue;
         }
         if (!u.password || !u.password.trim()) continue;
+        const userRole = u.role || 'central_admin';
         const newUser = new User({
           email: u.email,
           password: u.password,
           firstName: u.firstName,
           lastName: u.lastName,
           phone: u.phone,
-          role: 'branch_admin',
-          userType: 'branch_admin',
+          role: userRole,
+          userType: userRole,
           customerId: branch.mainAdminId,
           branchId: branch._id,
-          canApproveOrders: false,
+          canApproveOrders: userRole === 'central_admin',
           canCreateBranches: false,
           isActive: true,
         });
@@ -365,8 +367,8 @@ const createBranchUser = async (req, res) => {
     // Use provided password or generate temporary one
     const userPassword = password || Math.random().toString(36).slice(-8);
 
-    // Map role - only branch_admin exists for branch-level users
-    const userRole = 'branch_admin';
+    // Default to central_admin for branch-level users; allow override to branch_admin
+    const userRole = role === 'branch_admin' ? 'branch_admin' : 'central_admin';
 
     // Create user
     const user = new User({
@@ -376,10 +378,10 @@ const createBranchUser = async (req, res) => {
       lastName,
       phone: contactNo,
       role: userRole,
-      userType: 'branch_admin',
+      userType: userRole,
       customerId: branch.mainAdminId,
       branchId: branch._id,
-      canApproveOrders: false,
+      canApproveOrders: userRole === 'central_admin',
       canCreateBranches: false,
       isActive: true
     });

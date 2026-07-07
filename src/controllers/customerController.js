@@ -1,5 +1,7 @@
 const Customer = require('../models/Customer');
 const User = require('../models/User');
+const Product = require('../models/Product');
+const CustomerProductCatalog = require('../models/CustomerProductCatalog');
 const { uploadToS3, getSignedUrl } = require('../services/s3Storage');
 const { sendWelcomeEmail, sendOnboardingStepEmail, sendUserCreatedEmail } = require('../services/emailService');
 const { generateSecurePassword } = require('../utils/generatePassword');
@@ -19,6 +21,19 @@ const createCustomer = async (req, res) => {
     }
     await customer.save();
     console.log('Customer saved:', customer._id);
+
+    // Assign all existing active products to this new customer's catalog
+    const products = await Product.find({ isActive: true }).select('_id pricing.basePrice').lean();
+    if (products.length) {
+      const ops = products.map(p => ({
+        updateOne: {
+          filter: { customerId: customer._id, productId: p._id },
+          update: { $setOnInsert: { customerId: customer._id, productId: p._id, customPrice: p.pricing?.basePrice || 0, isActive: true } },
+          upsert: true
+        }
+      }));
+      await CustomerProductCatalog.bulkWrite(ops);
+    }
 
     // Create users if provided
     const createdUsers = [];
@@ -200,6 +215,7 @@ const updateCustomer = async (req, res) => {
               user.lastName = userData.lastName;
               user.email = cleanEmail;
               user.role = mappedRole;
+              user.userType = mappedRole;
               user.locationAccess = userData.locationAccess;
               if (userData.phone) user.phone = userData.phone;
               
@@ -219,6 +235,7 @@ const updateCustomer = async (req, res) => {
               existing.firstName = userData.firstName;
               existing.lastName = userData.lastName;
               existing.role = mappedRole;
+              existing.userType = mappedRole;
               existing.locationAccess = userData.locationAccess;
               if (userData.phone) existing.phone = userData.phone;
               if (userData.password && userData.password.trim() !== '') {
@@ -341,10 +358,11 @@ const createUser = async (req, res) => {
     if (customer.customerType === 'branch') {
       userData.customerId = customer.mainAdminId || customer.parentCustomerId;
       userData.branchId = customer._id;
-      userData.role = userData.role || 'branch_admin';
-      userData.userType = userData.userType || 'branch_admin';
+      userData.role = userData.role || 'central_admin';
+      userData.userType = userData.role;
     } else {
       userData.customerId = customer._id;
+      userData.userType = userData.role || userData.userType;
     }
     
     const user = new User(userData);
@@ -422,7 +440,10 @@ const updateCustomerUser = async (req, res) => {
     user.lastName = req.body.name?.split(' ').slice(1).join(' ') || req.body.lastName || user.lastName;
     user.email = req.body.email || user.email;
     if (req.body.phone) user.phone = req.body.phone;
-    if (req.body.role) user.role = req.body.role;
+    if (req.body.role) {
+      user.role = req.body.role;
+      user.userType = req.body.role;
+    }
     if (req.body.branchIds) user.branchIds = req.body.branchIds;
     if (req.body.password && req.body.password.trim()) user.password = req.body.password;
 

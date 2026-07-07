@@ -66,7 +66,7 @@ const userSchema = new mongoose.Schema({
   // User type for role differentiation
   userType: {
     type: String,
-    enum: ['central_admin', 'branch_admin', 'vendor'],
+    enum: ['super_admin', 'central_admin', 'branch_admin', 'vendor'],
     default: 'central_admin'
   },
   customerId: {
@@ -106,6 +106,10 @@ const userSchema = new mongoose.Schema({
   mustChangePassword: {
     type: Boolean,
     default: false
+  },
+  profileImage: {
+    type: String,
+    default: null
   },
   lastLogin: Date,
   loginAttempts: {

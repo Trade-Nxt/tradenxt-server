@@ -355,6 +355,176 @@ const getCustomerCatalog = async (req, res) => {
   }
 };
 
+const getCustomerProduct = async (req, res) => {
+  try {
+    const productId = req.params.id;
+    const customerId = req.user.customerId?._id || req.user.customerId;
+    const userRole = req.user.role;
+
+    const product = await Product.findById(productId).populate('categoryId').lean();
+    if (!product || !product.isActive) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    // For admin users without a customer, apply margin engine
+    if (!customerId && (userRole === 'super_admin' || userRole === 'ops_admin')) {
+      const allMargins = await CategoryMargin.find({ isActive: true }).lean();
+      const marginByName = {};
+      allMargins.forEach(m => { if (m.categoryName) marginByName[m.categoryName.toLowerCase()] = m; });
+      const itemOverride = await ItemMarginOverride.findOne({ productId: product._id, isActive: true }).lean();
+
+      const basePrice = product.pricing?.basePrice || 0;
+      const mrp = product.pricing?.mrp || 0;
+      const level1 = product.categoryId?.level1MainCategory || '';
+      const catMargin = marginByName[level1.toLowerCase()];
+
+      let sellingPrice = basePrice;
+      if (catMargin || itemOverride) {
+        let marginPct = catMargin ? catMargin.marginDefault : 0;
+        if (itemOverride) marginPct = itemOverride.overrideMargin;
+        const skipMrpCap = itemOverride?.skipMrpCap || false;
+        sellingPrice = basePrice * (1 + marginPct / 100);
+        sellingPrice = Math.round(sellingPrice * 100) / 100;
+        if (mrp > 0 && !skipMrpCap && sellingPrice > mrp * 0.95) {
+          sellingPrice = Math.round(mrp * 0.95 * 100) / 100;
+        }
+        sellingPrice = Math.ceil(sellingPrice);
+      }
+
+      return res.json({
+        product: {
+          _id: product._id,
+          name: product.name,
+          sku: product.sku,
+          description: product.description,
+          brand: product.brand,
+          category: product.categoryId,
+          images: resolveImages(product.images),
+          customPrice: sellingPrice,
+          basePrice,
+          mrp,
+          gstRate: product.pricing?.gstRate || 0,
+          hsnCode: product.pricing?.hsnCode || '',
+          unit: product.inventory?.unit || '',
+          minOrderQty: product.inventory?.minOrderQty || 1,
+          inStock: product.inventory?.inStock !== false,
+          specifications: product.specifications || [],
+          tags: product.tags || []
+        }
+      });
+    }
+
+    if (!customerId) {
+      return res.status(400).json({ error: 'Customer ID not found' });
+    }
+
+    // Check customer catalog or rate cards
+    const branchId = req.user.branchId?._id || req.user.branchId || null;
+    const now = new Date();
+
+    // Check rate cards (client > vendor > contract)
+    const clientRC = await ClientRateCard.findOne({
+      customerId, productId: product._id, isActive: true,
+      validFrom: { $lte: now }, validTo: { $gte: now }
+    }).lean();
+
+    const vendorRC = !clientRC ? await VendorRateCard.findOne({
+      customerId, productId: product._id, approvalStatus: 'active',
+      validFrom: { $lte: now }, validTo: { $gte: now }
+    }).lean() : null;
+
+    let contractItem = null;
+    if (!clientRC && !vendorRC) {
+      const customerVendors = await Vendor.find({ ownerClientId: customerId, isActive: true }).select('_id').lean();
+      const vendorIds = customerVendors.map(v => v._id);
+      if (vendorIds.length > 0) {
+        const contract = await VendorRateContract.findOne({
+          vendorId: { $in: vendorIds }, status: 'active',
+          validFrom: { $lte: now }, validTo: { $gte: now },
+          'items.productId': product._id
+        }).lean();
+        if (contract) {
+          contractItem = contract.items.find(i => i.productId.toString() === product._id.toString());
+        }
+      }
+    }
+
+    const rc = clientRC || vendorRC || (contractItem ? { basePrice: contractItem.lockedPrice, gstRate: contractItem.gstRate || 18, moq: contractItem.moq || 1, branchPricing: [] } : null);
+
+    // Margin engine
+    const basePrice = product.pricing?.basePrice || 0;
+    const mrp = product.pricing?.mrp || 0;
+    const level1 = product.categoryId?.level1MainCategory || '';
+    const allMargins = await CategoryMargin.find({ isActive: true }).lean();
+    const marginByName = {};
+    allMargins.forEach(m => { if (m.categoryName) marginByName[m.categoryName.toLowerCase()] = m; });
+    const catMargin = marginByName[level1.toLowerCase()];
+    const itemOverride = await ItemMarginOverride.findOne({ productId: product._id, isActive: true }).lean();
+
+    let marginPct = catMargin ? catMargin.marginDefault : 0;
+    if (itemOverride) marginPct = itemOverride.overrideMargin;
+    const skipMrpCap = itemOverride?.skipMrpCap || false;
+
+    const clientProfile = await ClientMarginProfile.findOne({ customerId, isActive: true }).lean();
+    if (clientProfile) {
+      let clientProfileLevel1Set = null;
+      if (clientProfile.categories.length > 0) {
+        const Category = require('../models/Category');
+        const profileCats = await Category.find({ _id: { $in: clientProfile.categories } }).select('level1MainCategory').lean();
+        clientProfileLevel1Set = new Set(profileCats.map(c => c.level1MainCategory.toLowerCase()));
+      }
+      const appliesToCategory = !clientProfileLevel1Set || clientProfileLevel1Set.has(level1.toLowerCase());
+      if (appliesToCategory) {
+        marginPct = marginPct + clientProfile.marginAdjustment;
+        if (marginPct < 0) marginPct = 0;
+      }
+    }
+
+    let marginAppliedPrice = basePrice * (1 + marginPct / 100);
+    marginAppliedPrice = Math.round(marginAppliedPrice * 100) / 100;
+    if (mrp > 0 && !skipMrpCap && marginAppliedPrice > mrp * 0.95) {
+      marginAppliedPrice = Math.round(mrp * 0.95 * 100) / 100;
+    }
+    marginAppliedPrice = Math.ceil(marginAppliedPrice);
+
+    let effectivePrice = marginAppliedPrice;
+    let effectiveGstRate = product.pricing?.gstRate || 0;
+
+    if (rc) {
+      effectivePrice = rc.basePrice;
+      if (branchId && rc.branchPricing?.length > 0) {
+        const branchOverride = rc.branchPricing.find(bp => bp.branchId.toString() === branchId.toString());
+        if (branchOverride) effectivePrice = branchOverride.price;
+      }
+      effectiveGstRate = rc.gstRate || effectiveGstRate;
+    }
+
+    res.json({
+      product: {
+        _id: product._id,
+        name: product.name,
+        sku: product.sku,
+        description: product.description,
+        brand: product.brand,
+        category: product.categoryId,
+        images: resolveImages(product.images),
+        customPrice: effectivePrice,
+        basePrice,
+        mrp,
+        gstRate: effectiveGstRate,
+        hsnCode: product.pricing?.hsnCode || '',
+        unit: product.inventory?.unit || '',
+        minOrderQty: rc?.moq || product.inventory?.minOrderQty || 1,
+        inStock: product.inventory?.inStock !== false,
+        specifications: product.specifications || [],
+        tags: product.tags || []
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 const getCustomerCategories = async (req, res) => {
   try {
     const customerId = req.user.customerId;
@@ -402,5 +572,6 @@ const getCustomerCategories = async (req, res) => {
 
 module.exports = {
   getCustomerCatalog,
+  getCustomerProduct,
   getCustomerCategories
 };

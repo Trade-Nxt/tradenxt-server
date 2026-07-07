@@ -170,6 +170,8 @@ const updateUser = async (req, res) => {
     const updateData = { ...rest };
     if (contactNo !== undefined) updateData.phone = contactNo;
     if (status !== undefined) updateData.isActive = status === 'active';
+    // Always keep role and userType in sync
+    if (updateData.role) updateData.userType = updateData.role;
 
     const user = await User.findByIdAndUpdate(
       req.params.id,
