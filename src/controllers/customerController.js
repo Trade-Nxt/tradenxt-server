@@ -413,6 +413,7 @@ const getCustomerUsers = async (req, res) => {
         customerId: user.customerId,
         branchId: user.branchId,
         branchIds: user.branchIds || [],
+        profileImage: user.profileImage || null,
         isActive: user.isActive,
         createdAt: user.createdAt
       }))
