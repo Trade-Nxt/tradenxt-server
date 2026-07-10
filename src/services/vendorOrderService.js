@@ -14,6 +14,9 @@ exports.createFromApprovedOrder = async (order) => {
   try {
     if (!order.vendors || order.vendors.length === 0) return [];
 
+    // Never create VendorOrders for a parent order that has been split
+    if (order.childOrderIds && order.childOrderIds.length > 0) return [];
+
     const created = [];
 
     for (const assignment of order.vendors) {
@@ -49,20 +52,54 @@ exports.createFromApprovedOrder = async (order) => {
 
       const totalAmount = items.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
 
+      // Resolve branch name and contact info
+      const Customer = require('../models/Customer');
+      let branchName = 'Headquarters';
+      let contactPerson = '';
+      let contactPhone = '';
+      if (order.branchId) {
+        const branch = await Customer.findById(order.branchId).select('branchName companyName contactPerson');
+        if (branch) {
+          branchName = branch.branchName || branch.companyName || 'Branch';
+          contactPerson = branch.contactPerson?.name || '';
+          contactPhone = branch.contactPerson?.phone || '';
+        }
+      } else if (order.customerId) {
+        const customer = await Customer.findById(order.customerId).select('companyName contactPerson');
+        if (customer) {
+          branchName = customer.companyName || 'Headquarters';
+          contactPerson = customer.contactPerson?.name || '';
+          contactPhone = customer.contactPerson?.phone || '';
+        }
+      }
+      // Use placedBy info as fallback for contact
+      if (!contactPerson && order.placedBy) {
+        const User = require('../models/User');
+        const placer = await User.findById(order.placedBy).select('firstName lastName phone');
+        if (placer) {
+          contactPerson = `${placer.firstName || ''} ${placer.lastName || ''}`.trim();
+          contactPhone = contactPhone || placer.phone || '';
+        }
+      }
+
+      // Use shippingAddress, fall back to billingAddress
+      const shipAddr = order.shippingAddress?.addressLine1 ? order.shippingAddress : order.billingAddress;
+
       const vendorOrder = new VendorOrder({
         orderId: order._id,
         vendorId: vendor._id,
         items,
         totalAmount,
         deliveryAddress: {
-          branchName: '',
-          addressLine1: order.shippingAddress?.addressLine1 || '',
-          addressLine2: order.shippingAddress?.addressLine2 || '',
-          city: order.shippingAddress?.city || '',
-          state: order.shippingAddress?.state || '',
-          pincode: order.shippingAddress?.pincode || '',
-          contactPerson: '',
-          contactPhone: ''
+          branchName,
+          addressLine1: shipAddr?.addressLine1 || '',
+          addressLine2: shipAddr?.addressLine2 || '',
+          city: shipAddr?.city || '',
+          state: shipAddr?.state || '',
+          pincode: shipAddr?.pincode || '',
+          country: shipAddr?.country || 'India',
+          contactPerson,
+          contactPhone
         },
         vendorStatus: 'pending',
         assignedAt: new Date()
@@ -457,19 +494,28 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
         (vendorOrder.actualDeliveryDate - vendorOrder.acceptedAt) / (1000 * 60 * 60 * 24)
       );
       vendorOrder.performanceMetrics.fulfillmentTime = fulfillmentTime;
-      vendorOrder.performanceMetrics.onTimeDelivery =
-        vendorOrder.actualDeliveryDate <= vendorOrder.expectedDeliveryDate;
+      const isOnTime = vendorOrder.expectedDeliveryDate
+        ? vendorOrder.actualDeliveryDate <= vendorOrder.expectedDeliveryDate
+        : true;
+      vendorOrder.performanceMetrics.onTimeDelivery = isOnTime;
+
+      // Update slaStatus based on delivery timeliness
+      if (!isOnTime) {
+        vendorOrder.slaStatus = 'breached';
+        vendorOrder.slaBreaches.push({
+          type: 'delivery',
+          breachedAt: vendorOrder.actualDeliveryDate,
+          escalationLevel: 1
+        });
+      } else if (vendorOrder.slaStatus !== 'breached') {
+        vendorOrder.slaStatus = 'on_time';
+      }
+
       await vendorOrder.save();
 
-      const vendor = await Vendor.findById(vendorId);
-      if (vendor) {
-        vendor.performance.completedOrders += 1;
-        const totalCompleted = vendor.performance.completedOrders;
-        const onTimeCount = vendorOrder.performanceMetrics.onTimeDelivery ? 1 : 0;
-        vendor.performance.onTimeDeliveryRate =
-          ((vendor.performance.onTimeDeliveryRate * (totalCompleted - 1)) + (onTimeCount * 100)) / totalCompleted;
-        await vendor.save();
-      }
+      // Recalculate vendor score after delivery data is persisted
+      const { recalculateVendorScore } = require('./vendorScoringService');
+      await recalculateVendorScore(vendorId);
 
       // Auto-generate invoice when order reaches delivered
       if (order && order.status === 'delivered') {

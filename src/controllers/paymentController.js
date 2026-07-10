@@ -18,7 +18,7 @@ exports.getClientPayments = async (req, res) => {
 
     const payments = await ClientPayment.find(filter)
       .populate('customerId', 'companyName customerCode')
-      .populate('orderId', 'orderNumber status')
+      .populate({ path: 'orderId', select: 'orderNumber status placedBy', populate: { path: 'placedBy', select: 'firstName lastName userType' } })
       .populate('invoiceId', 'invoiceNumber')
       .sort({ createdAt: -1 })
       .limit(parseInt(limit))
@@ -50,28 +50,30 @@ exports.markClientPaid = async (req, res) => {
 
     const isAdmin = req.user?.role === 'super_admin';
     const customerId = payment.customerId;
-    const clientWallet = await getOrCreateWallet('client', customerId, 'Customer', '');
 
-    // Balance check — only for client-initiated payments, admin can bypass
+    // Balance check & deduct atomically for client-initiated payments
     if (!isAdmin) {
-      const available = clientWallet.balance - clientWallet.holdAmount;
-      if (available < payment.totalDue) {
+      const clientWallet = await getOrCreateWallet('client', customerId, 'Customer', '');
+      const result = await EscrowWallet.findOneAndUpdate(
+        { _id: clientWallet._id, $expr: { $gte: [{ $subtract: ['$balance', '$holdAmount'] }, payment.totalDue] } },
+        { $inc: { balance: -payment.totalDue } },
+        { new: true }
+      );
+      if (!result) {
+        const fresh = await EscrowWallet.findById(clientWallet._id);
+        const available = (fresh?.balance || 0) - (fresh?.holdAmount || 0);
         return res.status(400).json({
           success: false,
           error: `Insufficient wallet balance. Required: ₹${payment.totalDue.toFixed(2)}, Available: ₹${available.toFixed(2)}. Please add funds to your wallet first.`
         });
       }
 
-      // Deduct from client wallet
-      clientWallet.balance -= payment.totalDue;
-      await clientWallet.save();
-
       // Log client debit transaction
       await WalletTransaction.create({
         walletId: clientWallet._id,
         type: 'debit',
         amount: payment.totalDue,
-        balanceAfter: clientWallet.balance,
+        balanceAfter: result.balance,
         description: `Payment for order`,
         referenceType: 'order_payment',
         referenceId: payment.orderId,
@@ -80,10 +82,13 @@ exports.markClientPaid = async (req, res) => {
       });
     }
 
-    // Credit platform (admin) wallet
+    // Credit platform wallet atomically
     const platformWallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
-    platformWallet.balance += payment.totalDue;
-    await platformWallet.save();
+    const updatedPlatform = await EscrowWallet.findByIdAndUpdate(
+      platformWallet._id,
+      { $inc: { balance: payment.totalDue } },
+      { new: true }
+    );
 
     // Log platform credit transaction
     const initiator = req.user?._id && req.user._id !== 'admin' ? req.user._id : null;
@@ -91,7 +96,7 @@ exports.markClientPaid = async (req, res) => {
       walletId: platformWallet._id,
       type: 'credit',
       amount: payment.totalDue,
-      balanceAfter: platformWallet.balance,
+      balanceAfter: updatedPlatform.balance,
       description: `Client payment received for order${isAdmin ? ' (admin override)' : ''}`,
       referenceType: 'order_payment',
       referenceId: payment.orderId,
@@ -152,25 +157,27 @@ exports.markVendorSettled = async (req, res) => {
     const WalletTransaction = require('../models/WalletTransaction');
     const { getOrCreateWallet } = require('./walletController');
 
-    // Get platform wallet and check balance
+    // Deduct from platform wallet atomically
     const platformWallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
-    if (platformWallet.balance < payment.netPayable) {
+    const updatedPlatform = await EscrowWallet.findOneAndUpdate(
+      { _id: platformWallet._id, balance: { $gte: payment.netPayable } },
+      { $inc: { balance: -payment.netPayable } },
+      { new: true }
+    );
+    if (!updatedPlatform) {
+      const fresh = await EscrowWallet.findById(platformWallet._id);
       return res.status(400).json({
         success: false,
-        error: `Insufficient platform balance. Required: ₹${payment.netPayable.toFixed(2)}, Available: ₹${platformWallet.balance.toFixed(2)}`
+        error: `Insufficient platform balance. Required: ₹${payment.netPayable.toFixed(2)}, Available: ₹${(fresh?.balance || 0).toFixed(2)}`
       });
     }
-
-    // Deduct from platform wallet
-    platformWallet.balance -= payment.netPayable;
-    await platformWallet.save();
 
     // Log platform debit transaction
     await WalletTransaction.create({
       walletId: platformWallet._id,
       type: 'debit',
       amount: payment.netPayable,
-      balanceAfter: platformWallet.balance,
+      balanceAfter: updatedPlatform.balance,
       description: `Vendor settlement for order`,
       referenceType: 'vendor_settlement',
       referenceId: payment.orderId,
@@ -178,18 +185,21 @@ exports.markVendorSettled = async (req, res) => {
       initiatedBy: req.user?.id && req.user.id !== 'admin' ? req.user.id : null
     });
 
-    // Credit vendor wallet
+    // Credit vendor wallet atomically
     const vendorId = payment.vendorId;
     const vendorWallet = await getOrCreateWallet('vendor', vendorId, 'Vendor', '');
-    vendorWallet.balance += payment.netPayable;
-    await vendorWallet.save();
+    const updatedVendor = await EscrowWallet.findByIdAndUpdate(
+      vendorWallet._id,
+      { $inc: { balance: payment.netPayable } },
+      { new: true }
+    );
 
     // Log vendor credit transaction
     await WalletTransaction.create({
       walletId: vendorWallet._id,
       type: 'credit',
       amount: payment.netPayable,
-      balanceAfter: vendorWallet.balance,
+      balanceAfter: updatedVendor.balance,
       description: `Settlement received for order`,
       referenceType: 'vendor_settlement',
       referenceId: payment.orderId,
@@ -415,9 +425,24 @@ exports.getMyClientPayments = async (req, res) => {
     if (!customerId) return res.status(400).json({ success: false, error: 'Customer context required' });
 
     const mongoose = require('mongoose');
+    const Order = require('../models/Order');
     const { status, page = 1, limit = 20 } = req.query;
     const filter = { customerId };
     if (status) filter.status = status;
+
+    // Branch-level scoping: central admin at HQ sees HQ orders, at branch sees branch orders
+    const role = req.user.role || req.user.userType;
+    if (role === 'central_admin') {
+      const userBranchId = req.user.branchId?._id || req.user.branchId || null;
+      const branchFilter = { customerId };
+      if (userBranchId) {
+        branchFilter.branchId = userBranchId;
+      } else {
+        branchFilter.branchId = null;
+      }
+      const scopedOrderIds = await Order.find(branchFilter).distinct('_id');
+      filter.orderId = { $in: scopedOrderIds };
+    }
 
     // Auto-mark overdue
     await ClientPayment.updateMany(
@@ -427,7 +452,7 @@ exports.getMyClientPayments = async (req, res) => {
 
     const payments = await ClientPayment.find(filter)
       .select('-vendorPrice -marginApplied')
-      .populate('orderId', 'orderNumber')
+      .populate({ path: 'orderId', select: 'orderNumber placedBy', populate: { path: 'placedBy', select: 'firstName lastName userType' } })
       .populate('invoiceId', 'invoiceNumber')
       .sort({ createdAt: -1 })
       .limit(parseInt(limit))
@@ -436,7 +461,7 @@ exports.getMyClientPayments = async (req, res) => {
     const total = await ClientPayment.countDocuments(filter);
 
     const stats = await ClientPayment.aggregate([
-      { $match: { customerId: new mongoose.Types.ObjectId(String(customerId)) } },
+      { $match: { customerId: new mongoose.Types.ObjectId(String(customerId)), ...(filter.orderId ? { orderId: filter.orderId } : {}) } },
       { $group: { _id: '$status', total: { $sum: '$totalDue' }, count: { $sum: 1 } } }
     ]);
 

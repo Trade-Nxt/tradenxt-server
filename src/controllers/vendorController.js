@@ -669,80 +669,80 @@ exports.getVendorStats = async (req, res) => {
   }
 };
 
-// ─── Vendor Scoreboard (Priority Page) ────────────────────────────────────────
+// ─── Vendor Scoreboard (Priority Page) ────────────────────────────────────────────────────────────────
 exports.getVendorScoreboard = async (req, res) => {
   try {
     const VendorOrder = require('../models/VendorOrder');
     const VendorMapping = require('../models/VendorMapping');
+    const { getLeadTimeScore } = require('../services/vendorScoringService');
 
     const vendors = await Vendor.find({ isActive: true })
       .select('vendorCode companyName status performance leadTimeDays address ownerType ownerClientId')
       .populate('ownerClientId', 'companyName')
       .lean();
 
-    // Fetch profile images for all vendors
-    const scoreboardVendorIds = vendors.map(v => v._id);
-    const scoreboardUsers = await User.find({ vendorId: { $in: scoreboardVendorIds }, userType: 'vendor' }).select('vendorId profileImage').lean();
+    const vendorIds = vendors.map(v => v._id);
+
+    // Batch queries to avoid N+1
+    const [scoreboardUsers, allVendorOrders, allMappings] = await Promise.all([
+      User.find({ vendorId: { $in: vendorIds }, userType: 'vendor' }).select('vendorId profileImage').lean(),
+      VendorOrder.find({ vendorId: { $in: vendorIds } }).select('vendorId vendorStatus slaStatus').lean(),
+      VendorMapping.find({ vendorId: { $in: vendorIds }, isActive: true }).select('vendorId leadTimeDays').lean()
+    ]);
+
     const scoreboardImageMap = {};
     scoreboardUsers.forEach(u => { scoreboardImageMap[u.vendorId.toString()] = u.profileImage || null; });
+
+    const ordersByVendor = {};
+    allVendorOrders.forEach(o => {
+      const key = o.vendorId.toString();
+      if (!ordersByVendor[key]) ordersByVendor[key] = [];
+      ordersByVendor[key].push(o);
+    });
+
+    const mappingByVendor = {};
+    allMappings.forEach(m => { mappingByVendor[m.vendorId.toString()] = m; });
 
     const results = [];
 
     for (const vendor of vendors) {
-      // Get order stats
-      const orders = await VendorOrder.find({ vendorId: vendor._id }).select('vendorStatus slaStatus').lean();
-      const totalOrders = orders.length;
-      const completedOrders = orders.filter(o => o.vendorStatus === 'delivered').length;
+      const vid = vendor._id.toString();
+      const orders = ordersByVendor[vid] || [];
+      const meaningfulOrders = orders.filter(o => !['rejected', 'cancelled'].includes(o.vendorStatus));
+      const completedOrders = meaningfulOrders.filter(o => o.vendorStatus === 'delivered').length;
       const cancelledOrders = orders.filter(o => o.vendorStatus === 'cancelled').length;
-      const onTimeDeliveries = orders.filter(o => o.vendorStatus === 'delivered' && o.slaStatus === 'on_time').length;
-      const onTimeRate = completedOrders > 0 ? Math.round((onTimeDeliveries / completedOrders) * 100 * 10) / 10 : 0;
+      const onTimeDeliveries = meaningfulOrders.filter(o => o.vendorStatus === 'delivered' && o.slaStatus === 'on_time').length;
+      const onTimeRate = completedOrders > 0 ? Math.round((onTimeDeliveries / completedOrders) * 100) : 0;
 
-      // Get mapping for lead time
-      const mapping = await VendorMapping.findOne({ vendorId: vendor._id, isActive: true }).select('leadTimeDays').lean();
+      const mapping = mappingByVendor[vid];
       const leadTimeDays = mapping?.leadTimeDays || vendor.leadTimeDays || 7;
 
-      // Calculate scores (same formula as comparison service — no-pricing mode)
-      let leadTimeScore;
-      if (leadTimeDays <= 1) leadTimeScore = 100;
-      else if (leadTimeDays <= 3) leadTimeScore = 90;
-      else if (leadTimeDays <= 5) leadTimeScore = 75;
-      else if (leadTimeDays <= 7) leadTimeScore = 60;
-      else if (leadTimeDays <= 10) leadTimeScore = 40;
-      else if (leadTimeDays <= 14) leadTimeScore = 20;
-      else leadTimeScore = 10;
-
+      const leadTimeScore = getLeadTimeScore(leadTimeDays);
       const ratingScore = ((vendor.performance?.averageRating || 0) / 5) * 100;
       const slaScore = vendor.performance?.slaComplianceRate || 0;
-
-      // Freshly onboarded vendors with no orders start at score 50
-      const totalScore = totalOrders === 0 ? 50 : Math.round((
-        leadTimeScore * 0.30 +
-        onTimeRate * 0.30 +
-        ratingScore * 0.20 +
-        slaScore * 0.20
-      ) * 10) / 10;
+      const totalScore = vendor.performance?.vendorScore ?? 50;
 
       results.push({
         _id: vendor._id,
         vendorCode: vendor.vendorCode,
         companyName: vendor.companyName,
-        profileImage: scoreboardImageMap[vendor._id.toString()] || null,
+        profileImage: scoreboardImageMap[vid] || null,
         status: vendor.status,
         city: vendor.address?.city || '',
         state: vendor.address?.state || '',
         client: vendor.ownerClientId?.companyName || 'TradeNXT',
         leadTimeDays,
-        totalOrders,
+        totalOrders: meaningfulOrders.length,
         completedOrders,
         cancelledOrders,
         onTimeRate,
         averageRating: vendor.performance?.averageRating || 0,
         slaComplianceRate: slaScore,
         scores: {
-          leadTime: Math.round(leadTimeScore * 10) / 10,
-          onTimeDelivery: Math.round(onTimeRate * 10) / 10,
-          rating: Math.round(ratingScore * 10) / 10,
-          sla: Math.round(slaScore * 10) / 10,
+          leadTime: Math.round(leadTimeScore),
+          onTimeDelivery: Math.round(onTimeRate),
+          rating: Math.round(ratingScore),
+          sla: Math.round(slaScore),
           total: totalScore
         }
       });

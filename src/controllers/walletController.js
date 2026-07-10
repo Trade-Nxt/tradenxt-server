@@ -28,6 +28,7 @@ exports.getAllTransactions = async (req, res) => {
 
     const transactions = await WalletTransaction.find(filter)
       .populate('walletId', 'ownerType ownerName ownerId')
+      .populate({ path: 'referenceId', select: 'orderNumber placedBy', populate: { path: 'placedBy', select: 'firstName lastName userType' } })
       .sort({ createdAt: -1 })
       .limit(parseInt(limit));
 
@@ -154,7 +155,29 @@ exports.getMyWallet = async (req, res) => {
     }
 
     const limit = parseInt(req.query.limit) || 50;
-    const transactions = await WalletTransaction.find({ walletId: wallet._id, approvalStatus: { $ne: 'rejected' } })
+    let txnFilter = { walletId: wallet._id, approvalStatus: { $ne: 'rejected' } };
+
+    // Branch-level scoping for central_admin
+    const role = req.user.role || req.user.userType;
+    if (role === 'central_admin' && ownerType === 'client') {
+      const Order = require('../models/Order');
+      const userBranchId = req.user.branchId?._id || req.user.branchId || null;
+      const branchFilter = { customerId: ownerId };
+      if (userBranchId) {
+        branchFilter.branchId = userBranchId;
+      } else {
+        branchFilter.branchId = null;
+      }
+      const scopedOrderIds = await Order.find(branchFilter).distinct('_id');
+      // Show: order-related txns for scoped orders + non-order txns (add_funds, withdrawal)
+      txnFilter.$or = [
+        { referenceType: { $in: ['order_payment', 'vendor_settlement'] }, referenceId: { $in: scopedOrderIds } },
+        { referenceType: { $in: ['add_funds', 'withdrawal', 'refund', 'manual'] } }
+      ];
+    }
+
+    const transactions = await WalletTransaction.find(txnFilter)
+      .populate({ path: 'referenceId', select: 'orderNumber placedBy', populate: { path: 'placedBy', select: 'firstName lastName userType' } })
       .sort({ createdAt: -1 }).limit(limit);
     res.json({ success: true, data: { wallet, transactions } });
   } catch (err) {

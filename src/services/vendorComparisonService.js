@@ -4,6 +4,7 @@ const VendorRateContract = require('../models/VendorRateContract');
 const VendorRateCard = require('../models/VendorRateCard');
 const Product = require('../models/Product');
 const User = require('../models/User');
+const { getLeadTimeScore } = require('./vendorScoringService');
 
 // Attach profileImage from User model to each result's vendor object
 async function attachProfileImages(results) {
@@ -95,17 +96,17 @@ async function compareVendors({ productId, city, state, pincode, quantity = 1 })
       }
     }
 
-    // Calculate scores
+    // Read persisted performance metrics (calculated by vendorScoringService)
     const leadTimeDays = mapping.leadTimeDays || vendor.leadTimeDays || 7;
     const perf = vendor.performance || {};
-
-    const priceScore = effectivePrice ? calculatePriceScore(effectivePrice) : 0;
-    const leadTimeScore = calculateLeadTimeScore(leadTimeDays);
     const onTimeScore = perf.onTimeDeliveryRate || 0;
-    const ratingScore = ((perf.averageRating || 0) / 5) * 100;
     const slaScore = perf.slaComplianceRate || 0;
 
-    const totalScore = (
+    const priceScore = effectivePrice ? calculatePriceScore(effectivePrice) : 0;
+    const leadTimeScore = getLeadTimeScore(leadTimeDays);
+    const ratingScore = ((perf.averageRating || 0) / 5) * 100;
+
+    const totalScore = Math.round(
       priceScore * WEIGHTS.PRICE +
       leadTimeScore * WEIGHTS.LEAD_TIME +
       onTimeScore * WEIGHTS.ON_TIME_DELIVERY +
@@ -141,18 +142,18 @@ async function compareVendors({ productId, city, state, pincode, quantity = 1 })
       performance: {
         totalOrders: perf.totalOrders || 0,
         completedOrders: perf.completedOrders || 0,
-        onTimeDeliveryRate: perf.onTimeDeliveryRate || 0,
+        onTimeDeliveryRate: onTimeScore,
         averageRating: perf.averageRating || 0,
         acceptanceRate: perf.acceptanceRate || 0,
-        slaComplianceRate: perf.slaComplianceRate || 0
+        slaComplianceRate: slaScore
       },
       scores: {
-        price: Math.round(priceScore * 10) / 10,
-        leadTime: Math.round(leadTimeScore * 10) / 10,
-        onTimeDelivery: Math.round(onTimeScore * 10) / 10,
-        rating: Math.round(ratingScore * 10) / 10,
-        slaCompliance: Math.round(slaScore * 10) / 10,
-        total: Math.round(totalScore * 10) / 10
+        price: Math.round(priceScore),
+        leadTime: Math.round(leadTimeScore),
+        onTimeDelivery: Math.round(onTimeScore),
+        rating: Math.round(ratingScore),
+        slaCompliance: Math.round(slaScore),
+        total: totalScore
       },
       capacity: {
         available: mapping.hasCapacity(),
@@ -231,7 +232,7 @@ async function compareVendorsForOrder(items, city, state, pincode) {
 
   // Calculate average scores
   const aggregated = Object.values(vendorScoreMap).map((v) => {
-    v.avgScore = v.scores.length > 0 ? Math.round((v.scores.reduce((a, b) => a + b, 0) / v.scores.length) * 10) / 10 : 0;
+    v.avgScore = v.scores.length > 0 ? Math.round(v.scores.reduce((a, b) => a + b, 0) / v.scores.length) : 0;
     delete v.scores;
     return v;
   });
@@ -255,19 +256,9 @@ function calculatePriceScore(price) {
   return score;
 }
 
-// Lead time score: shorter = higher
-function calculateLeadTimeScore(days) {
-  if (days <= 1) return 100;
-  if (days <= 3) return 90;
-  if (days <= 5) return 75;
-  if (days <= 7) return 60;
-  if (days <= 10) return 40;
-  if (days <= 14) return 20;
-  return 10;
-}
-
 /**
  * Compare vendors by category - find all vendors serving a category and rank them
+ * Uses persisted vendor scores from vendorScoringService
  */
 async function compareVendorsByCategory({ categoryId, city, state, pincode }) {
   const Category = require('../models/Category');
@@ -294,25 +285,19 @@ async function compareVendorsByCategory({ categoryId, city, state, pincode }) {
 
     const leadTimeDays = mapping.leadTimeDays || vendor.leadTimeDays || 7;
     const perf = vendor.performance || {};
-
-    const leadTimeScore = calculateLeadTimeScore(leadTimeDays);
+    const leadTimeScore = getLeadTimeScore(leadTimeDays);
     const onTimeScore = perf.onTimeDeliveryRate || 0;
     const ratingScore = ((perf.averageRating || 0) / 5) * 100;
     const slaScore = perf.slaComplianceRate || 0;
 
-    // No price score for category-level comparison
-    const totalScore = (
-      leadTimeScore * 0.30 +
-      onTimeScore * 0.30 +
-      ratingScore * 0.20 +
-      slaScore * 0.20
-    );
+    // Read persisted total score
+    const totalScore = perf.vendorScore ?? 50;
 
     results.push({
       vendor: { _id: vendor._id, vendorCode: vendor.vendorCode, companyName: vendor.companyName, city: vendor.address?.city, state: vendor.address?.state },
       delivery: { leadTimeDays },
-      performance: { totalOrders: perf.totalOrders || 0, completedOrders: perf.completedOrders || 0, onTimeDeliveryRate: perf.onTimeDeliveryRate || 0, averageRating: perf.averageRating || 0, slaComplianceRate: perf.slaComplianceRate || 0 },
-      scores: { leadTime: Math.round(leadTimeScore * 10) / 10, onTimeDelivery: Math.round(onTimeScore * 10) / 10, rating: Math.round(ratingScore * 10) / 10, slaCompliance: Math.round(slaScore * 10) / 10, total: Math.round(totalScore * 10) / 10 },
+      performance: { totalOrders: perf.totalOrders || 0, completedOrders: perf.completedOrders || 0, onTimeDeliveryRate: onTimeScore, averageRating: perf.averageRating || 0, slaComplianceRate: slaScore },
+      scores: { leadTime: Math.round(leadTimeScore), onTimeDelivery: Math.round(onTimeScore), rating: Math.round(ratingScore), slaCompliance: Math.round(slaScore), total: totalScore },
       capacity: { available: mapping.hasCapacity() }
     });
   }
@@ -331,6 +316,7 @@ async function compareVendorsByCategory({ categoryId, city, state, pincode }) {
 
 /**
  * Compare vendors by city - find all vendors serving a city and rank them
+ * Uses persisted vendor scores from vendorScoringService
  */
 async function compareVendorsByCity({ city }) {
   if (!city) throw new Error('City is required');
@@ -346,18 +332,13 @@ async function compareVendorsByCity({ city }) {
 
     const leadTimeDays = mapping.leadTimeDays || vendor.leadTimeDays || 7;
     const perf = vendor.performance || {};
-
-    const leadTimeScore = calculateLeadTimeScore(leadTimeDays);
+    const leadTimeScore = getLeadTimeScore(leadTimeDays);
     const onTimeScore = perf.onTimeDeliveryRate || 0;
     const ratingScore = ((perf.averageRating || 0) / 5) * 100;
     const slaScore = perf.slaComplianceRate || 0;
 
-    const totalScore = (
-      leadTimeScore * 0.30 +
-      onTimeScore * 0.30 +
-      ratingScore * 0.20 +
-      slaScore * 0.20
-    );
+    // Read persisted total score
+    const totalScore = perf.vendorScore ?? 50;
 
     // Get categories this vendor serves
     const categoryIds = mapping.categories.filter(c => c.isActive).map(c => c.categoryId);
@@ -365,8 +346,8 @@ async function compareVendorsByCity({ city }) {
     results.push({
       vendor: { _id: vendor._id, vendorCode: vendor.vendorCode, companyName: vendor.companyName, city: vendor.address?.city, state: vendor.address?.state },
       delivery: { leadTimeDays },
-      performance: { totalOrders: perf.totalOrders || 0, completedOrders: perf.completedOrders || 0, onTimeDeliveryRate: perf.onTimeDeliveryRate || 0, averageRating: perf.averageRating || 0, slaComplianceRate: perf.slaComplianceRate || 0 },
-      scores: { leadTime: Math.round(leadTimeScore * 10) / 10, onTimeDelivery: Math.round(onTimeScore * 10) / 10, rating: Math.round(ratingScore * 10) / 10, slaCompliance: Math.round(slaScore * 10) / 10, total: Math.round(totalScore * 10) / 10 },
+      performance: { totalOrders: perf.totalOrders || 0, completedOrders: perf.completedOrders || 0, onTimeDeliveryRate: onTimeScore, averageRating: perf.averageRating || 0, slaComplianceRate: slaScore },
+      scores: { leadTime: Math.round(leadTimeScore), onTimeDelivery: Math.round(onTimeScore), rating: Math.round(ratingScore), slaCompliance: Math.round(slaScore), total: totalScore },
       capacity: { available: mapping.hasCapacity() },
       categoriesServed: categoryIds.length
     });

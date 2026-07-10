@@ -36,6 +36,26 @@ const { USER_ROLES } = require('../config/constants');
 
 const router = express.Router();
 
+// Self-service: any authenticated client user can get their own addresses
+router.get('/my-addresses', authenticate, async (req, res) => {
+  try {
+    const Customer = require('../models/Customer');
+    let customerId;
+    // Branch users: get address from their branch record
+    if (req.user.branchId) {
+      customerId = req.user.branchId._id || req.user.branchId;
+    } else {
+      customerId = req.user.customerId?._id || req.user.customerId;
+    }
+    if (!customerId) return res.status(404).json({ error: 'No customer found' });
+    const customer = await Customer.findById(customerId).select('billToAddress shipToAddress');
+    if (!customer) return res.status(404).json({ error: 'Customer not found' });
+    res.json({ success: true, billToAddress: customer.billToAddress, shipToAddress: customer.shipToAddress });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Public route — no auth (for vendor onboarding form)
 router.get('/public-list', async (req, res) => {
   try {

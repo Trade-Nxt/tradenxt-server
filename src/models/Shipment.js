@@ -164,11 +164,19 @@ const shipmentSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-// Auto-generate shipment number
+// Auto-generate shipment number with retry on duplicate
 shipmentSchema.pre('save', async function(next) {
   if (!this.shipmentNumber) {
-    const count = await mongoose.model('Shipment').countDocuments();
-    this.shipmentNumber = `SHP${String(count + 1).padStart(7, '0')}`;
+    const year = new Date().getFullYear();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const count = await mongoose.model('Shipment').countDocuments();
+      const candidate = `SHP-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
+      const exists = await mongoose.model('Shipment').exists({ shipmentNumber: candidate });
+      if (!exists) { this.shipmentNumber = candidate; break; }
+    }
+    if (!this.shipmentNumber) {
+      this.shipmentNumber = `SHP-${year}-TNXT-${Date.now()}`;
+    }
   }
   next();
 });

@@ -92,12 +92,43 @@ router.get('/orders/:id', async (req, res) => {
   try {
     const vendorId = req.user.vendorId;
     const vendorOrder = await VendorOrder.findOne({ _id: req.params.id, vendorId })
-      .populate('orderId', 'orderNumber customerId branchId')
+      .populate({
+        path: 'orderId',
+        select: 'orderNumber customerId branchId shippingAddress billingAddress placedBy',
+        populate: [
+          { path: 'customerId', select: 'companyName contactPerson' },
+          { path: 'branchId', select: 'branchName contactPerson' },
+          { path: 'placedBy', select: 'firstName lastName phone' }
+        ]
+      })
       .populate('items.productId', 'name description')
       .populate('items.categoryId', 'name');
 
     if (!vendorOrder) return res.status(404).json({ success: false, error: 'Vendor order not found' });
-    res.json({ success: true, data: vendorOrder });
+
+    // Backfill empty delivery address from parent order for older records
+    const vo = vendorOrder.toObject();
+    const parentOrder = vo.orderId;
+    if (parentOrder && (!vo.deliveryAddress.addressLine1 || !vo.deliveryAddress.branchName)) {
+      const shipAddr = parentOrder.shippingAddress?.addressLine1 ? parentOrder.shippingAddress : parentOrder.billingAddress;
+      if (shipAddr && !vo.deliveryAddress.addressLine1) {
+        vo.deliveryAddress.addressLine1 = shipAddr.addressLine1 || '';
+        vo.deliveryAddress.addressLine2 = shipAddr.addressLine2 || '';
+        vo.deliveryAddress.city = shipAddr.city || '';
+        vo.deliveryAddress.state = shipAddr.state || '';
+        vo.deliveryAddress.pincode = shipAddr.pincode || '';
+        vo.deliveryAddress.country = shipAddr.country || 'India';
+      }
+      if (!vo.deliveryAddress.branchName) {
+        vo.deliveryAddress.branchName = parentOrder.branchId?.branchName || parentOrder.customerId?.companyName || 'Headquarters';
+      }
+      if (!vo.deliveryAddress.contactPerson && parentOrder.placedBy) {
+        vo.deliveryAddress.contactPerson = `${parentOrder.placedBy.firstName || ''} ${parentOrder.placedBy.lastName || ''}`.trim();
+        vo.deliveryAddress.contactPhone = vo.deliveryAddress.contactPhone || parentOrder.placedBy.phone || '';
+      }
+    }
+
+    res.json({ success: true, data: vo });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }

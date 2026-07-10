@@ -14,12 +14,14 @@ const CustomerProductCatalog = require('../src/models/CustomerProductCatalog');
 const Vendor = require('../src/models/Vendor');
 const VendorMapping = require('../src/models/VendorMapping');
 const InvoiceSetting = require('../src/models/InvoiceSetting');
+const EscrowWallet = require('../src/models/EscrowWallet');
+const Budget = require('../src/models/Budget');
 
 const run = async () => {
   await mongoose.connect(MONGODB_URI);
   console.log('✅ Connected to MongoDB');
 
-  await Promise.all([User.deleteMany({}), Customer.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), CustomerProductCatalog.deleteMany({}), Vendor.deleteMany({}), VendorMapping.deleteMany({}), InvoiceSetting.deleteMany({})]);
+  await Promise.all([User.deleteMany({}), Customer.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), CustomerProductCatalog.deleteMany({}), Vendor.deleteMany({}), VendorMapping.deleteMany({}), InvoiceSetting.deleteMany({}), EscrowWallet.deleteMany({}), Budget.deleteMany({})]);
   console.log('🗑️  Cleared existing data');
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -485,7 +487,7 @@ const run = async () => {
   // USERS
   // ══════════════════════════════════════════════════════════════════════════
 
-  await User.create([
+  const users = await User.create([
     // ── Super Admin ──
     {
       email: 'admin@tradenxt.com',
@@ -660,6 +662,9 @@ const run = async () => {
       isActive: true
     }
   ]);
+
+  // User references
+  const userByEmail = (email) => users.find(u => u.email === email)._id;
 
   // ══════════════════════════════════════════════════════════════════════════
   // CUSTOMER PRODUCT CATALOG — assign all products to all customers
@@ -861,7 +866,7 @@ const run = async () => {
       currentValueToday: 0
     },
     pricingTier: 'competitive',
-    minimumOrderValue: 500,
+    minimumOrderValue: 0,
     leadTimeDays: 5,
     isActive: true
   });
@@ -968,7 +973,7 @@ const run = async () => {
       currentValueToday: 0
     },
     pricingTier: 'standard',
-    minimumOrderValue: 1000,
+    minimumOrderValue: 0,
     leadTimeDays: 4,
     isActive: true
   });
@@ -998,6 +1003,122 @@ const run = async () => {
   console.log(`🏭 Vendor: ${capitalFacilitiesVendor.companyName} (${capitalFacilitiesVendor.vendorCode})`);
   console.log(`   Mapped to: ${nexusMain.companyName} | 6 categories | NCR region`);
   console.log(`   Invoice: Net 45 | Credentials set (password123)`);
+  // ══════════════════════════════════════════════════════════════════════════
+  // ESCROW WALLETS (3)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Escrow Wallet for Sharma Suppliers vendor
+  await EscrowWallet.create({
+    ownerType: 'vendor',
+    ownerId: sharmaSuppliersVendor._id,
+    ownerRef: 'Vendor',
+    ownerName: 'Akshay',
+    balance: 0,
+    holdAmount: 0,
+    isActive: true,
+    bankAccounts: [{
+      accountName: 'Sharma Industrial Supplies',
+      accountNumber: '911010026558',
+      ifscCode: 'HDFC0005678',
+      bankName: 'HDFC Bank',
+      branch: 'Powai',
+      accountType: 'current',
+      isPrimary: true,
+      isVerified: false
+    }]
+  });
+
+  // Escrow Wallet for Pranshu's Company client (created by branchhyd@pranshu.com context)
+  await EscrowWallet.create({
+    ownerType: 'client',
+    ownerId: pranshuMain._id,
+    ownerRef: 'Customer',
+    ownerName: 'Arjun',
+    balance: 0,
+    holdAmount: 0,
+    isActive: true,
+    bankAccounts: []
+  });
+
+  // Escrow Wallet for Gupta Office Solutions vendor
+  await EscrowWallet.create({
+    ownerType: 'vendor',
+    ownerId: guptaOfficeVendor._id,
+    ownerRef: 'Vendor',
+    ownerName: 'Rajesh',
+    balance: 0,
+    holdAmount: 0,
+    isActive: true,
+    bankAccounts: [{
+      accountName: 'Gupta Office Solutions Pvt Ltd',
+      accountNumber: '50200045678901',
+      ifscCode: 'HDFC0001234',
+      bankName: 'HDFC Bank',
+      branch: 'Sapna Sangeeta Indore',
+      accountType: 'current',
+      isPrimary: true,
+      isVerified: false
+    }]
+  });
+
+  console.log('💰 Escrow Wallets: 3');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // BUDGETS (3)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Budget for Hyderabad branch (monthly, 1 lakh)
+  await Budget.create({
+    customerId: pranshuMain._id,
+    branchId: pranshuHyderabad._id,
+    budgetType: 'branch',
+    parentBudgetId: null,
+    allocatedAmount: 100000,
+    usedAmount: 0,
+    availableAmount: 100000,
+    period: 'monthly',
+    startDate: new Date('2026-07-08T00:00:00.000Z'),
+    endDate: new Date('2026-08-07T00:00:00.000Z'),
+    allocatedBy: userByEmail('central@pranshu.com'),
+    isActive: true,
+    metadata: { notes: '', restrictions: [], autoRenew: false }
+  });
+
+  // Budget for Mumbai branch (yearly, 2.5 lakh)
+  await Budget.create({
+    customerId: pranshuMain._id,
+    branchId: pranshuMumbai._id,
+    budgetType: 'branch',
+    parentBudgetId: null,
+    allocatedAmount: 250000,
+    usedAmount: 0,
+    availableAmount: 250000,
+    period: 'yearly',
+    startDate: new Date('2026-07-08T00:00:00.000Z'),
+    endDate: new Date('2027-07-08T00:00:00.000Z'),
+    allocatedBy: userByEmail('central@pranshu.com'),
+    isActive: true,
+    metadata: { notes: '', restrictions: [], autoRenew: false }
+  });
+
+  // Budget for HQ main (quarterly, 1.5 lakh)
+  await Budget.create({
+    customerId: pranshuMain._id,
+    branchId: null,
+    budgetType: 'main',
+    parentBudgetId: null,
+    allocatedAmount: 150000,
+    usedAmount: 0,
+    availableAmount: 150000,
+    period: 'quarterly',
+    startDate: new Date('2026-07-08T00:00:00.000Z'),
+    endDate: new Date('2026-10-06T00:00:00.000Z'),
+    allocatedBy: userByEmail('central@pranshu.com'),
+    isActive: true,
+    metadata: { notes: '', restrictions: [], autoRenew: false }
+  });
+
+  console.log('📊 Budgets: 3');
 
   console.log('\n✅ Seed complete!\n');
   console.log(`  Categories: ${await Category.countDocuments()}`);
@@ -1007,6 +1128,8 @@ const run = async () => {
   console.log(`  Vendors: ${await Vendor.countDocuments()}`);
   console.log(`  Vendor Mappings: ${await VendorMapping.countDocuments()}`);
   console.log(`  Catalog mappings: ${await CustomerProductCatalog.countDocuments()}`);
+  console.log(`  Escrow Wallets: ${await EscrowWallet.countDocuments()}`);
+  console.log(`  Budgets: ${await Budget.countDocuments()}`);
   console.log('\n🔐 All passwords: password123');
   console.log('   Super Admin:        admin@tradenxt.com');
   console.log("   --- Pranshu's Company ---");

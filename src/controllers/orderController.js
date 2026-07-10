@@ -1,6 +1,5 @@
 const Order = require('../models/Order');
 const Product = require('../models/Product');
-const Budget = require('../models/Budget');
 const PricingEngine = require('../services/pricingEngine');
 const BudgetService = require('../services/budgetService');
 const ApprovalService = require('../services/approvalService');
@@ -506,19 +505,19 @@ const getOrders = async (req, res) => {
     // Role-based filtering
     if (req.user.role === 'central_admin' || req.user.role === 'branch_admin') {
       query.customerId = req.user.customerId;
-      
-      // Branch admin: show orders matching their branchId OR locationAccess
-      if (req.user.role === 'branch_admin') {
-        const orConditions = [];
-        if (req.user.branchId) {
-          orConditions.push({ branchId: req.user.branchId._id || req.user.branchId });
+      const userBranchId = req.user.branchId?._id || req.user.branchId || null;
+
+      if (req.user.role === 'central_admin') {
+        // Central admin at HQ (no branchId): sees orders where branchId is null (HQ-level orders)
+        // Central admin at branch: sees orders where branchId matches their branch
+        if (userBranchId) {
+          query.branchId = userBranchId;
+        } else {
+          query.branchId = null;
         }
-        if (req.user.locationAccess?.length > 0) {
-          orConditions.push({ locationId: { $in: req.user.locationAccess.map(l => l.locationId) } });
-        }
-        if (orConditions.length > 0) {
-          query.$or = orConditions;
-        }
+      } else if (req.user.role === 'branch_admin') {
+        // Branch admin only sees their own orders
+        query.placedBy = req.user._id;
       }
     }
 
@@ -557,7 +556,8 @@ const getOrders = async (req, res) => {
 
     const orders = await Order.find(query)
       .populate('customerId', 'companyName customerCode')
-      .populate('placedBy', 'firstName lastName')
+      .populate('placedBy', 'firstName lastName role')
+      .populate('branchId', 'branchName branchCode')
       .select(selectFields)
       .limit(limit * 1)
       .skip((page - 1) * limit)
@@ -565,8 +565,24 @@ const getOrders = async (req, res) => {
 
     const total = await Order.countDocuments(query);
 
+    // Attach vendor order statuses for timeline display
+    const VendorOrder = require('../models/VendorOrder');
+    const orderIds = orders.map(o => o._id);
+    const vendorOrders = await VendorOrder.find({ orderId: { $in: orderIds }, isActive: true }).select('orderId vendorStatus').lean();
+    const voMap = {};
+    for (const vo of vendorOrders) {
+      const key = vo.orderId.toString();
+      if (!voMap[key]) voMap[key] = [];
+      voMap[key].push(vo.vendorStatus);
+    }
+    const ordersWithVendorStatus = orders.map(o => {
+      const obj = o.toObject();
+      if (voMap[o._id.toString()]) obj.vendorOrderStatuses = voMap[o._id.toString()];
+      return obj;
+    });
+
     res.json({
-      orders,
+      orders: ordersWithVendorStatus,
       pagination: {
         page: parseInt(page),
         limit: parseInt(limit),
@@ -584,7 +600,8 @@ const getOrder = async (req, res) => {
   try {
     const order = await Order.findById(req.params.id)
       .populate('customerId', 'companyName customerCode')
-      .populate('placedBy', 'firstName lastName email')
+      .populate('placedBy', 'firstName lastName email role')
+      .populate('branchId', 'branchName branchCode')
       .populate({ path: 'items.productId', populate: { path: 'categoryId' } })
       .populate('childOrderIds', 'orderNumber status assignedVendorName totals items createdAt')
       .populate('parentOrderId', 'orderNumber')
@@ -684,6 +701,13 @@ const getOrder = async (req, res) => {
       }
     }
 
+    // Include vendor order status for timeline tracking
+    const VendorOrder = require('../models/VendorOrder');
+    const vendorOrders = await VendorOrder.find({ orderId: order._id, isActive: true }).select('vendorStatus acknowledgedAt acceptedAt').lean();
+    if (vendorOrders.length > 0) {
+      populatedOrder.vendorOrderStatuses = vendorOrders.map(vo => vo.vendorStatus);
+    }
+
     res.json({ order: populatedOrder });
 
   } catch (error) {
@@ -742,32 +766,24 @@ const approveOrder = async (req, res) => {
       });
     }
 
+    // Central admin can only approve orders at their branch level
+    if (approverRole === 'central_admin') {
+      const approverBranchId = (req.user.branchId?._id || req.user.branchId || null)?.toString() || null;
+      const orderBranchId = order.branchId?.toString() || null;
+      if (approverBranchId !== orderBranchId) {
+        return res.status(403).json({
+          error: 'You can only approve orders from your own branch/headquarters.',
+          code: 'BRANCH_MISMATCH'
+        });
+      }
+    }
+
     const result = await ApprovalService.processApproval(
       order,
       req.user._id,
       APPROVAL_STATUS.APPROVED,
       comments || ''
     );
-
-    // Deduct from branch budget after approval
-    try {
-      const freshOrder = await Order.findById(order._id);
-      if (freshOrder && freshOrder.branchId && freshOrder.totals?.grandTotal > 0) {
-        const budget = await Budget.findOne({
-          branchId: freshOrder.branchId,
-          isActive: true
-        }).sort({ createdAt: -1 });
-        if (budget && !freshOrder.budgetDeducted) {
-          budget.usedAmount += freshOrder.totals.grandTotal;
-          await budget.save();
-          freshOrder.budgetDeducted = true;
-          await freshOrder.save({ validateModifiedOnly: true });
-          console.log(`[Budget] Deducted ₹${freshOrder.totals.grandTotal} from branch budget. New used: ₹${budget.usedAmount}`);
-        }
-      }
-    } catch (budgetErr) {
-      console.error('[Budget] Deduction failed (non-fatal):', budgetErr.message);
-    }
 
     res.json(result);
 
@@ -790,6 +806,19 @@ const rejectOrder = async (req, res) => {
 
     if (!reason) {
       return res.status(400).json({ error: 'Comments are required for rejection' });
+    }
+
+    // Central admin can only reject orders at their branch level
+    const rejecterRole = req.user.role || req.user.userType;
+    if (rejecterRole === 'central_admin') {
+      const rejecterBranchId = (req.user.branchId?._id || req.user.branchId || null)?.toString() || null;
+      const orderBranchId = order.branchId?.toString() || null;
+      if (rejecterBranchId !== orderBranchId) {
+        return res.status(403).json({
+          error: 'You can only reject orders from your own branch/headquarters.',
+          code: 'BRANCH_MISMATCH'
+        });
+      }
     }
 
     // Ad-hoc orders require an explicit rejection reason
@@ -924,18 +953,14 @@ const updateOrderStatus = async (req, res) => {
       }
     }
 
-    // Auto-generate delivery challan when order is marked as shipped
-    if (status === 'shipped') {
+    // Auto-generate delivery challan + invoice when order is marked as delivered
+    if (status === ORDER_STATUS.DELIVERED) {
       try {
         const { generateChallanForOrder } = require('../services/deliveryChallanService');
         await generateChallanForOrder(order, req.user._id);
       } catch (challanError) {
         console.error('Delivery challan generation failed:', challanError.message);
       }
-    }
-
-    // Auto-generate invoice when order is marked as delivered
-    if (status === ORDER_STATUS.DELIVERED) {
       try {
         const Invoice = require('../models/Invoice');
         const existingInvoice = await Invoice.findOne({ orderId: order._id });
@@ -954,6 +979,14 @@ const updateOrderStatus = async (req, res) => {
         await createPaymentRecordsOnDelivery(freshOrder);
       } catch (payErr) {
         console.error('Payment record creation failed (non-fatal):', payErr.message);
+      }
+
+      // Deduct from budget on delivery
+      try {
+        const freshOrder = await Order.findById(order._id);
+        await BudgetService.deductBudgetOnDelivery(freshOrder);
+      } catch (budgetErr) {
+        console.error('[Budget] Deduction on delivery failed (non-fatal):', budgetErr.message);
       }
     }
 

@@ -1,6 +1,11 @@
 const mongoose = require('mongoose');
 
 const walletTransactionSchema = new mongoose.Schema({
+  transactionNumber: {
+    type: String,
+    unique: true,
+    sparse: true
+  },
   walletId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'EscrowWallet',
@@ -35,6 +40,7 @@ const walletTransactionSchema = new mongoose.Schema({
   },
   referenceId: {
     type: mongoose.Schema.Types.ObjectId,
+    ref: 'Order',
     default: null
   },
   // Approval (for client/vendor fund additions)
@@ -85,5 +91,22 @@ const walletTransactionSchema = new mongoose.Schema({
 walletTransactionSchema.index({ walletId: 1, createdAt: -1 });
 walletTransactionSchema.index({ approvalStatus: 1 });
 walletTransactionSchema.index({ type: 1 });
+
+// Auto-generate transaction number with retry on duplicate
+walletTransactionSchema.pre('save', async function(next) {
+  if (!this.transactionNumber) {
+    const year = new Date().getFullYear();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const count = await mongoose.model('WalletTransaction').countDocuments();
+      const candidate = `TXN-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
+      const exists = await mongoose.model('WalletTransaction').exists({ transactionNumber: candidate });
+      if (!exists) { this.transactionNumber = candidate; break; }
+    }
+    if (!this.transactionNumber) {
+      this.transactionNumber = `TXN-${year}-TNXT-${Date.now()}`;
+    }
+  }
+  next();
+});
 
 module.exports = mongoose.model('WalletTransaction', walletTransactionSchema);

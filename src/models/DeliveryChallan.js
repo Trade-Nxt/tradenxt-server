@@ -63,15 +63,16 @@ const deliveryChallanSchema = new mongoose.Schema({
 
 deliveryChallanSchema.pre('save', async function (next) {
   if (this.isNew && !this.challanNumber) {
-    const lastChallan = await this.constructor
-      .findOne({}, { challanNumber: 1 })
-      .sort({ createdAt: -1 });
-    let nextNumber = 1;
-    if (lastChallan && lastChallan.challanNumber) {
-      const lastNum = parseInt(lastChallan.challanNumber.replace('DC-', ''));
-      nextNumber = lastNum + 1;
+    const year = new Date().getFullYear();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const count = await this.constructor.countDocuments();
+      const candidate = `DC-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
+      const exists = await this.constructor.exists({ challanNumber: candidate });
+      if (!exists) { this.challanNumber = candidate; break; }
     }
-    this.challanNumber = `DC-${String(nextNumber).padStart(5, '0')}`;
+    if (!this.challanNumber) {
+      this.challanNumber = `DC-${year}-TNXT-${Date.now()}`;
+    }
   }
   next();
 });

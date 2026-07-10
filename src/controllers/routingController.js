@@ -109,14 +109,6 @@ exports.manualAssignVendor = async (req, res) => {
     
     await order.save();
     
-    // Auto-create VendorOrder for manual assignment
-    try {
-      const vendorOrderService = require('../services/vendorOrderService');
-      await vendorOrderService.createFromApprovedOrder(order);
-    } catch (voErr) {
-      console.error('VendorOrder creation after manual assignment failed:', voErr.message);
-    }
-    
     res.json({
       success: true,
       message: 'Vendor assigned manually',
@@ -146,6 +138,13 @@ exports.getEligibleVendors = async (req, res) => {
     
     const eligibleVendors = await findEligibleVendors(order);
     const scoredVendors = await scoreVendors(eligibleVendors, order);
+
+    // Read persisted vendor scores (calculated by vendorScoringService)
+    const { getVendorScore } = require('../services/vendorScoringService');
+    const vendorPriorityScores = {};
+    for (const sv of scoredVendors) {
+      vendorPriorityScores[sv.vendor._id.toString()] = getVendorScore(sv.vendor);
+    }
     
     res.json({
       success: true,
@@ -156,7 +155,8 @@ exports.getEligibleVendors = async (req, res) => {
         leadTimeDays: sv.mapping.leadTimeDays || sv.vendor.leadTimeDays,
         pricingTier: sv.mapping.pricingTier,
         performance: sv.vendor.performance,
-        scores: sv.scores
+        scores: sv.scores,
+        priorityScore: vendorPriorityScores[sv.vendor._id.toString()] ?? sv.scores.total
       }))
     });
   } catch (error) {
@@ -283,6 +283,14 @@ exports.splitOrder = async (req, res) => {
     });
 
     await order.save();
+
+    // Deactivate any VendorOrders that were created for the parent order
+    // (they are now superseded by child order VendorOrders)
+    const VendorOrder = require('../models/VendorOrder');
+    await VendorOrder.updateMany(
+      { orderId: order._id, isActive: true },
+      { $set: { isActive: false, vendorStatus: 'cancelled' } }
+    );
 
     // Create VendorOrders for each child
     try {

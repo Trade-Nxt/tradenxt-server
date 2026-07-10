@@ -92,11 +92,6 @@ const invoiceSchema = new mongoose.Schema({
     challanDate:   { type: Date },
     orderId:       { type: mongoose.Schema.Types.ObjectId, ref: 'Order' }
   }],
-  branchId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Customer',
-    default: null
-  },
   billingPeriod: {
     startDate: { type: Date, default: null },
     endDate:   { type: Date, default: null }
@@ -163,14 +158,19 @@ const invoiceSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Auto-generate invoice number using a collision-safe random suffix
+// Auto-generate invoice number with retry on duplicate
 invoiceSchema.pre('save', async function(next) {
   if (!this.invoiceNumber) {
     const year = new Date().getFullYear();
-    const month = String(new Date().getMonth() + 1).padStart(2, '0');
-    const random = Math.random().toString(36).substring(2, 7).toUpperCase();
-    const ts = Date.now().toString().slice(-5);
-    this.invoiceNumber = `INV-${year}-${month}-${ts}${random}`;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const count = await mongoose.model('Invoice').countDocuments();
+      const candidate = `INV-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
+      const exists = await mongoose.model('Invoice').exists({ invoiceNumber: candidate });
+      if (!exists) { this.invoiceNumber = candidate; break; }
+    }
+    if (!this.invoiceNumber) {
+      this.invoiceNumber = `INV-${year}-TNXT-${Date.now()}`;
+    }
   }
   next();
 });

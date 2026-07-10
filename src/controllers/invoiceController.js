@@ -213,11 +213,28 @@ exports.getAllInvoices = async (req, res) => {
     
     const filter = {};
     if (status) filter.status = status;
-    if (customerId) filter.customerId = customerId;
+
+    const role = req.user.role || req.user.userType;
+    if (role === 'branch_admin') {
+      // Branch admins only see invoices for orders they placed
+      const myOrderIds = await Order.find({ placedBy: req.user._id }).select('_id').lean();
+      filter.orderId = { $in: myOrderIds.map(o => o._id) };
+    } else if (role === 'central_admin') {
+      // Central admin sees invoices for their customer + their branch scope
+      filter.customerId = req.user.customerId?._id || req.user.customerId;
+      const userBranchId = req.user.branchId?._id || req.user.branchId || null;
+      if (userBranchId) {
+        filter.branchId = userBranchId;
+      } else {
+        filter.branchId = null;
+      }
+    } else if (role === 'super_admin') {
+      if (customerId) filter.customerId = customerId;
+    }
 
     const invoices = await Invoice.find(filter)
       .populate('customerId', 'companyName')
-      .populate('orderId', 'orderNumber')
+      .populate({ path: 'orderId', select: 'orderNumber placedBy', populate: { path: 'placedBy', select: 'firstName lastName userType' } })
       .sort({ createdAt: -1 })
       .limit(limit * 1)
       .skip((page - 1) * limit);

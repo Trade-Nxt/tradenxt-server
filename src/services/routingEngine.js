@@ -173,12 +173,12 @@ async function scoreVendors(eligibleVendors, order) {
       vendor,
       mapping,
       scores: {
-        price: Math.round(priceScore * 10) / 10,
-        leadTime: Math.round(leadTimeScore * 10) / 10,
-        onTimeDelivery: Math.round(deliveryScore * 10) / 10,
-        rating: Math.round(ratingScore * 10) / 10,
-        capacity: Math.round(capacityScore * 10) / 10,
-        total: Math.round(totalScore * 10) / 10
+        price: Math.round(priceScore),
+        leadTime: Math.round(leadTimeScore),
+        onTimeDelivery: Math.round(deliveryScore),
+        rating: Math.round(ratingScore),
+        capacity: Math.round(capacityScore),
+        total: Math.round(totalScore)
       },
       pricing: {
         totalVendorPrice: Math.round(totalVendorPrice * 100) / 100,

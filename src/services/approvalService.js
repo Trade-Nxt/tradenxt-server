@@ -23,28 +23,8 @@ class ApprovalService {
         
         if (placerRole === 'branch_admin') {
           // Branch Admin orders: requires Central Admin approval first
+          // The central admin must be at the same branch level as the placer
           
-          // Resolve customerId — it may be a populated object or a raw ObjectId
-          const customerIdToSearch = order.customerId?._id || order.customerId 
-            || placedByUser.customerId?._id || placedByUser.customerId;
-
-          console.log('[ApprovalService] branch_admin order, searching central_admin for customerId:', customerIdToSearch);
-
-          let centralAdmin = null;
-          if (customerIdToSearch) {
-            centralAdmin = await User.findOne({
-              customerId: customerIdToSearch,
-              $or: [
-                { role: 'central_admin' },
-                { userType: 'central_admin' }
-              ],
-              isActive: true
-            });
-            console.log('[ApprovalService] centralAdmin found:', centralAdmin ? centralAdmin.email : 'NONE');
-          }
-
-          // Always push central_admin approval with null approverId
-          // so ANY central admin for this customer can approve it
           approvals.push({
             level: 1,
             approverId: null,
@@ -236,14 +216,12 @@ class ApprovalService {
           if (routingResult.success) {
             console.log(`[ApprovalService] Auto-routed order ${order._id} to vendor: ${routingResult.assignments?.[0]?.vendorName}`);
           } else {
-            // If a vendor was already manually assigned before approval, create VendorOrder(s) for them
-            console.log(`[ApprovalService] Auto-routing failed for order ${order._id}: ${routingResult.message}`);
-            const freshOrder = await require('../models/Order').findById(order._id);
-            if (freshOrder?.vendors && freshOrder.vendors.length > 0) {
+            // Vendor already manually assigned — create VendorOrders now so vendor portal can see it
+            console.log(`[ApprovalService] Skipping auto-route for order ${order._id}: ${routingResult.message}`);
+            if (order.vendors && order.vendors.length > 0 && (!order.childOrderIds || order.childOrderIds.length === 0)) {
               const vendorOrderService = require('./vendorOrderService');
-              await vendorOrderService.createFromApprovedOrder(freshOrder);
-            } else {
-              console.log(`[ApprovalService] No vendor assigned for order ${order._id} — awaiting manual assignment`);
+              await vendorOrderService.createFromApprovedOrder(order);
+              console.log(`[ApprovalService] Created VendorOrder(s) for manually-assigned order ${order._id}`);
             }
           }
         } catch (err) {

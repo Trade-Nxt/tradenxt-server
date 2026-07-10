@@ -29,6 +29,17 @@ router.use(authenticate);
 router.post('/', authorize([USER_ROLES.SUPER_ADMIN]), createVendor);
 router.get('/stats', authorize([USER_ROLES.SUPER_ADMIN]), getVendorStats);
 router.get('/scoreboard', authorize([USER_ROLES.SUPER_ADMIN]), getVendorScoreboard);
+
+// Recalculate all vendor scores (admin trigger)
+router.post('/recalculate-scores', authorize([USER_ROLES.SUPER_ADMIN]), async (req, res) => {
+  try {
+    const { recalculateAllVendorScores } = require('../services/vendorScoringService');
+    const results = await recalculateAllVendorScores();
+    res.json({ success: true, message: `${results.length} vendor scores recalculated`, data: results });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
 router.get('/', authorize([USER_ROLES.SUPER_ADMIN]), getVendors);
 router.get('/:id/credentials', authorize([USER_ROLES.SUPER_ADMIN]), getVendorCredentials);
 router.post('/:id/retry-user', authorize([USER_ROLES.SUPER_ADMIN]), retryCreateVendorUser);
