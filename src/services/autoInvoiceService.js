@@ -16,21 +16,31 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
     await order.populate('items.productId', 'name sku pricing');
   }
 
-  // Resolve payment terms from InvoiceSetting
-  let paymentTerms = 'Net 30';
-  const resolvedVendorId = order.assignedVendorId || (order.vendors?.length > 0 ? order.vendors[0].vendorId : null);
+  // Resolve payment terms from InvoiceSetting (client-level)
+  let paymentTerms = null;
 
-  if (order.customerId && resolvedVendorId) {
-    let setting = await InvoiceSetting.findOne({ customerId: order.customerId, vendorId: resolvedVendorId, isActive: true });
+  if (order.customerId) {
+    let lookupId = order.branchId || order.customerId;
+    let setting = await InvoiceSetting.findOne({ customerId: lookupId, isActive: true });
     if (!setting && order.branchId) {
-      const branch = await Customer.findById(order.branchId || order.customerId).select('parentCustomerId mainAdminId');
+      const branch = await Customer.findById(order.branchId).select('parentCustomerId mainAdminId');
       const parentId = branch?.parentCustomerId || branch?.mainAdminId;
-      if (parentId) {
-        setting = await InvoiceSetting.findOne({ customerId: parentId, vendorId: resolvedVendorId, isActive: true });
-      }
+      if (parentId) setting = await InvoiceSetting.findOne({ customerId: parentId, isActive: true });
     }
     if (setting) paymentTerms = setting.paymentTerms;
   }
+
+  // If customer has Net terms, skip auto-generation — consolidated cron handles it
+  if (paymentTerms && paymentTerms !== 'Immediate') {
+    console.log(`Order ${order.orderNumber} has ${paymentTerms} terms — skipping auto-invoice, consolidated cron will handle.`);
+    return null;
+  }
+
+  // Default to Immediate for customers without a configured setting
+  if (!paymentTerms) paymentTerms = 'Immediate';
+
+  // Determine the vendor ID from order (for setting vendorId on invoice)
+  const resolvedVendorId = order.assignedVendorId || (order.vendors?.length > 0 ? order.vendors[0].vendorId : null);
 
   // Calculate due date
   const invoiceDate = new Date();

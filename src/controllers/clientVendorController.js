@@ -1,4 +1,4 @@
-const Vendor = require('../models/Vendor');
+﻿const Vendor = require('../models/Vendor');
 const User = require('../models/User');
 const Customer = require('../models/Customer');
 const VendorMapping = require('../models/VendorMapping');
@@ -51,7 +51,7 @@ exports.onboardVendor = async (req, res) => {
         country: addresses?.warehouse?.country || 'India',
       },
       categories: [],
-      paymentTerms: settings?.paymentTerms || 'net_30',
+      paymentTerms: 'net_30',
       creditDays: settings?.creditDays || 30,
       isActive: settings?.isActive !== false,
       status: settings?.isActive !== false ? 'active' : 'created',
@@ -67,22 +67,6 @@ exports.onboardVendor = async (req, res) => {
       await createDefaultVendorMapping(vendor._id, vendorPayload.leadTimeDays || 7);
     } catch (mappingErr) {
       console.error('[BYV VendorMapping] Failed to create (non-fatal):', mappingErr.message);
-    }
-
-    // Auto-create InvoiceSetting if payment terms are decided
-    if (settings?.paymentTerms && settings.paymentTerms !== 'not_decided') {
-      try {
-        const InvoiceSetting = require('../models/InvoiceSetting');
-        const termsMap = { advance: 'Immediate', immediate: 'Immediate', net_15: 'Net 15', net_30: 'Net 30', net_45: 'Net 45', net_60: 'Net 60' };
-        const mappedTerms = termsMap[settings.paymentTerms] || 'Net 30';
-        await InvoiceSetting.findOneAndUpdate(
-          { customerId: ownerClientId, vendorId: vendor._id },
-          { customerId: ownerClientId, vendorId: vendor._id, paymentTerms: mappedTerms, isActive: true },
-          { upsert: true, new: true }
-        );
-      } catch (isErr) {
-        console.error('[BYV InvoiceSetting] Failed to create (non-fatal):', isErr.message);
-      }
     }
 
     // Create vendor User record with generated username (no password yet)
@@ -131,7 +115,7 @@ exports.onboardVendor = async (req, res) => {
   }
 };
 
-// Set vendor password (BYV central admin) — locked for 90 days
+// Set vendor password (BYV central admin) â€” locked for 90 days
 exports.setVendorPassword = async (req, res) => {
   try {
     const { password } = req.body;
@@ -258,7 +242,7 @@ exports.getApprovalQueue = async (req, res) => {
   }
 };
 
-// Central Admin approves a catalog upload — scoped to their vendors only
+// Central Admin approves a catalog upload â€” scoped to their vendors only
 exports.approveRequest = async (req, res) => {
   try {
     const request = await VendorCatalogRequest.findById(req.params.id).populate('vendorId');
@@ -282,7 +266,7 @@ exports.approveRequest = async (req, res) => {
   }
 };
 
-// Central Admin rejects a catalog upload — scoped to their vendors only
+// Central Admin rejects a catalog upload â€” scoped to their vendors only
 exports.rejectRequest = async (req, res) => {
   try {
     const { reason } = req.body;
@@ -308,7 +292,7 @@ exports.rejectRequest = async (req, res) => {
   }
 };
 
-// ── Vendor Onboarding Request Approval (BYV Central Admin) ──
+// â”€â”€ Vendor Onboarding Request Approval (BYV Central Admin) â”€â”€
 
 // List pending vendor onboarding requests targeted at this client's central admin
 exports.getOnboardingRequests = async (req, res) => {
@@ -361,7 +345,7 @@ exports.getOnboardingRequest = async (req, res) => {
   }
 };
 
-// Central admin approves a vendor onboarding request — creates vendor as client-owned
+// Central admin approves a vendor onboarding request â€” creates vendor as client-owned
 exports.approveOnboardingRequest = async (req, res) => {
   try {
     const request = await VendorRequest.findOne({ _id: req.params.id, ownerClientId: req.byvCustomerId, targetApprover: 'client_central_admin' });
@@ -430,7 +414,7 @@ exports.approveOnboardingRequest = async (req, res) => {
     try {
       await sendEmail(
         request.contactDetails.email,
-        `Your Vendor Portal Access — ${request.companyInfo.companyName}`,
+        `Your Vendor Portal Access â€” ${request.companyInfo.companyName}`,
         `<h2>Welcome to TradeNXT Vendor Portal!</h2>
         <p>Dear ${request.contactDetails.primaryContact},</p>
         <p>Your vendor onboarding request has been <strong>approved</strong> by ${client?.companyName || 'your client'}!</p>
@@ -468,7 +452,7 @@ exports.rejectOnboardingRequest = async (req, res) => {
     try {
       await sendEmail(
         request.contactDetails.email,
-        `Update on your Vendor Onboarding Request — ${request.requestCode}`,
+        `Update on your Vendor Onboarding Request â€” ${request.requestCode}`,
         `<p>Dear ${request.contactDetails.primaryContact},</p>
         <p>Unfortunately, your onboarding request <strong>${request.requestCode}</strong> was not approved.</p>
         <p><strong>Reason:</strong> ${reason}</p>

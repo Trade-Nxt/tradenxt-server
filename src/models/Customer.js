@@ -183,7 +183,7 @@ const customerSchema = new mongoose.Schema({
     }],
     paymentTerms: {
       type: String,
-      enum: ['net_15', 'net_30', 'net_45', 'advance'],
+      enum: ['net_15', 'net_30', 'net_45', 'net_60', 'advance'],
       default: 'net_30'
     },
     approvalRequired: {

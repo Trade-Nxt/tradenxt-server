@@ -88,6 +88,10 @@ connectDB().then(async () => {
   const dropOldEmailIndex = require('./migrations/dropOldEmailIndex');
   await dropOldEmailIndex();
 
+  // Migrate InvoiceSetting: remove vendorId, deduplicate
+  const migrateInvoiceSettings = require('./migrations/migrateInvoiceSettings');
+  await migrateInvoiceSettings();
+
   const { autoSeedDatabase } = require('./utils/autoSeed');
   await autoSeedDatabase();
 

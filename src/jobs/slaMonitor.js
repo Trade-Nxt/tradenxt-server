@@ -66,8 +66,23 @@ const startSLAMonitoring = () => {
     }
   });
   
+  // Run daily at 00:05 — consolidated NET invoice generation
+  cron.schedule('5 0 * * *', async () => {
+    try {
+      const { runConsolidatedInvoicing } = require('../services/consolidatedInvoiceService');
+      const results = await runConsolidatedInvoicing();
+      logger.info(`Consolidated invoicing complete: ${results.generated} generated, ${results.skipped} skipped, ${results.errors.length} errors`);
+      if (results.errors.length > 0) {
+        logger.error(`Consolidated invoicing errors: ${JSON.stringify(results.errors)}`);
+      }
+    } catch (error) {
+      logger.error(`Consolidated invoicing cron failed: ${error.message}`);
+    }
+  });
+
   logger.info('SLA monitoring cron job started (runs every 5 minutes)');
   logger.info('Contract expiry check cron job started (runs daily at midnight)');
+  logger.info('Consolidated invoicing cron job started (runs daily at 00:05)');
 };
 
 module.exports = { startSLAMonitoring };

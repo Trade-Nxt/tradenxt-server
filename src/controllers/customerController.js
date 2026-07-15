@@ -2,6 +2,7 @@ const Customer = require('../models/Customer');
 const User = require('../models/User');
 const Product = require('../models/Product');
 const CustomerProductCatalog = require('../models/CustomerProductCatalog');
+const InvoiceSetting = require('../models/InvoiceSetting');
 const { uploadToS3, getSignedUrl } = require('../services/s3Storage');
 const { sendWelcomeEmail, sendOnboardingStepEmail, sendUserCreatedEmail } = require('../services/emailService');
 const { generateSecurePassword } = require('../utils/generatePassword');
@@ -21,6 +22,21 @@ const createCustomer = async (req, res) => {
     }
     await customer.save();
     console.log('Customer saved:', customer._id);
+
+    // Auto-create InvoiceSetting if paymentTerms provided in settings
+    if (customerData.settings?.paymentTerms) {
+      try {
+        const termsMap = { advance: 'Immediate', immediate: 'Immediate', net_15: 'Net 15', net_30: 'Net 30', net_45: 'Net 45', net_60: 'Net 60' };
+        const mappedTerms = termsMap[customerData.settings.paymentTerms] || 'Net 30';
+        await InvoiceSetting.findOneAndUpdate(
+          { customerId: customer._id },
+          { customerId: customer._id, paymentTerms: mappedTerms, isActive: true },
+          { upsert: true, new: true }
+        );
+      } catch (isErr) {
+        console.error('[InvoiceSetting] create on customer onboard failed (non-fatal):', isErr.message);
+      }
+    }
 
     // Assign all existing active products to this new customer's catalog
     const products = await Product.find({ isActive: true }).select('_id pricing.basePrice').lean();
@@ -188,6 +204,21 @@ const updateCustomer = async (req, res) => {
 
     Object.assign(customer, customerData);
     await customer.save();
+
+    // Auto-create/update InvoiceSetting if paymentTerms provided in settings
+    if (customerData.settings?.paymentTerms) {
+      try {
+        const termsMap = { advance: 'Immediate', immediate: 'Immediate', net_15: 'Net 15', net_30: 'Net 30', net_45: 'Net 45', net_60: 'Net 60' };
+        const mappedTerms = termsMap[customerData.settings.paymentTerms] || 'Net 30';
+        await InvoiceSetting.findOneAndUpdate(
+          { customerId: customer._id },
+          { customerId: customer._id, paymentTerms: mappedTerms, isActive: true },
+          { upsert: true, new: true }
+        );
+      } catch (isErr) {
+        console.error('[InvoiceSetting] update on customer edit failed (non-fatal):', isErr.message);
+      }
+    }
 
     // Handle user updates if provided
     if (users && users.length > 0) {

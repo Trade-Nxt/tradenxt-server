@@ -9,6 +9,9 @@ router.post('/generate/:orderId', authenticate, invoiceController.generateInvoic
 // Generate combined invoice from multiple challans (super_admin only)
 router.post('/generate-combined', authenticate, invoiceController.generateCombinedInvoice);
 
+// Trigger consolidated NET invoice generation manually (super_admin only)
+router.post('/trigger-consolidated', authenticate, invoiceController.triggerConsolidatedInvoicing);
+
 // Get all invoices (admin)
 router.get('/', authenticate, invoiceController.getAllInvoices);
 
@@ -17,6 +20,9 @@ router.get('/:id', authenticate, invoiceController.getInvoiceById);
 
 // Get challans covered by a combined invoice
 router.get('/:id/challans', authenticate, invoiceController.getInvoiceChallans);
+
+// Get orders covered by a consolidated invoice
+router.get('/:id/orders', authenticate, invoiceController.getConsolidatedOrders);
 
 // Get invoice by order ID
 router.get('/order/:orderId', authenticate, invoiceController.getInvoiceByOrderId);
