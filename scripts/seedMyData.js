@@ -778,17 +778,9 @@ const run = async () => {
     isActive: true
   });
 
-  // Invoice Setting — Pranshu's Company ↔ Sharma Suppliers (Net 15)
-  await InvoiceSetting.create({
-    customerId: pranshuMain._id,
-    vendorId: sharmaSuppliersVendor._id,
-    paymentTerms: 'Net 15',
-    isActive: true
-  });
-
   console.log(`🏭 Vendor: ${sharmaSuppliersVendor.companyName} (${sharmaSuppliersVendor.vendorCode})`);
   console.log(`   Mapped to: ${pranshuMain.companyName} | All categories | All-India service`);
-  console.log(`   Invoice: Net 15 | Credentials set (password123)`);
+  console.log(`   Credentials set (password123)`);
 
   // ══════════════════════════════════════════════════════════════════════════
   // VENDOR 2 — Gupta Office Solutions (linked to Pranshu's Company)
@@ -886,16 +878,9 @@ const run = async () => {
     isActive: true
   });
 
-  await InvoiceSetting.create({
-    customerId: pranshuMain._id,
-    vendorId: guptaOfficeVendor._id,
-    paymentTerms: 'Net 30',
-    isActive: true
-  });
-
   console.log(`🏭 Vendor: ${guptaOfficeVendor.companyName} (${guptaOfficeVendor.vendorCode})`);
   console.log(`   Mapped to: ${pranshuMain.companyName} | 5 categories | MP + Rajasthan`);
-  console.log(`   Invoice: Net 30 | Credentials set (password123)`);
+  console.log(`   Credentials set (password123)`);
 
   // ══════════════════════════════════════════════════════════════════════════
   // VENDOR 3 — Capital Facilities Services (linked to Nexus Trading Co.)
@@ -993,16 +978,9 @@ const run = async () => {
     isActive: true
   });
 
-  await InvoiceSetting.create({
-    customerId: nexusMain._id,
-    vendorId: capitalFacilitiesVendor._id,
-    paymentTerms: 'Net 45',
-    isActive: true
-  });
-
   console.log(`🏭 Vendor: ${capitalFacilitiesVendor.companyName} (${capitalFacilitiesVendor.vendorCode})`);
   console.log(`   Mapped to: ${nexusMain.companyName} | 6 categories | NCR region`);
-  console.log(`   Invoice: Net 45 | Credentials set (password123)`);
+  console.log(`   Credentials set (password123)`);
   // ══════════════════════════════════════════════════════════════════════════
   // ESCROW WALLETS (3)
   // ══════════════════════════════════════════════════════════════════════════
@@ -1060,6 +1038,20 @@ const run = async () => {
       isVerified: false
     }]
   });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // INVOICE SETTINGS — one per customer/branch (no vendor link)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  await InvoiceSetting.create([
+    { customerId: pranshuMain._id, paymentTerms: 'Net 30', isActive: true },
+    { customerId: pranshuMumbai._id, paymentTerms: 'Net 15', isActive: true },
+    { customerId: pranshuHyderabad._id, paymentTerms: 'Net 30', isActive: true },
+    { customerId: nexusMain._id, paymentTerms: 'Net 45', isActive: true },
+    { customerId: nexusIndore._id, paymentTerms: 'Net 30', isActive: true }
+  ]);
+
+  console.log('📋 Invoice Settings: 5 (one per customer/branch)');
 
   console.log('💰 Escrow Wallets: 3');
 
@@ -1127,6 +1119,7 @@ const run = async () => {
   console.log(`  Users: ${await User.countDocuments()}`);
   console.log(`  Vendors: ${await Vendor.countDocuments()}`);
   console.log(`  Vendor Mappings: ${await VendorMapping.countDocuments()}`);
+  console.log(`  Invoice Settings: ${await InvoiceSetting.countDocuments()}`);
   console.log(`  Catalog mappings: ${await CustomerProductCatalog.countDocuments()}`);
   console.log(`  Escrow Wallets: ${await EscrowWallet.countDocuments()}`);
   console.log(`  Budgets: ${await Budget.countDocuments()}`);

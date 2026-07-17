@@ -56,24 +56,6 @@ exports.manualAssignVendor = async (req, res) => {
         error: 'Vendor not found'
       });
     }
-
-    // Block assignment if invoice setting is not configured
-    const InvoiceSetting = require('../models/InvoiceSetting');
-    const Customer = require('../models/Customer');
-    // Resolve to main client for branch orders
-    let lookupClientId = order.customerId;
-    if (order.branchId) {
-      const branch = await Customer.findById(order.branchId || order.customerId).select('parentCustomerId mainAdminId');
-      if (branch?.parentCustomerId) lookupClientId = branch.parentCustomerId;
-      else if (branch?.mainAdminId) lookupClientId = branch.mainAdminId;
-    }
-    const invoiceSetting = await InvoiceSetting.findOne({ customerId: lookupClientId, vendorId, isActive: true });
-    if (!invoiceSetting) {
-      return res.status(400).json({
-        success: false,
-        error: 'Cannot assign vendor — invoice setting not configured for this client-vendor pair. Configure it in Invoice Settings.'
-      });
-    }
     
     // Get vendor mapping for capacity reservation
     const mapping = await VendorMapping.findOne({ vendorId, isActive: true });

@@ -83,9 +83,13 @@ const invoiceSchema = new mongoose.Schema({
   },
   invoiceType: {
     type: String,
-    enum: ['single', 'combined'],
+    enum: ['single', 'combined', 'consolidated'],
     default: 'single'
   },
+  orderIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Order'
+  }],
   challans: [{
     challanId:     { type: mongoose.Schema.Types.ObjectId, ref: 'DeliveryChallan' },
     challanNumber: { type: String },
@@ -162,14 +166,15 @@ const invoiceSchema = new mongoose.Schema({
 invoiceSchema.pre('save', async function(next) {
   if (!this.invoiceNumber) {
     const year = new Date().getFullYear();
+    const prefix = this.invoiceType === 'consolidated' ? 'NET' : 'INV';
     for (let attempt = 0; attempt < 5; attempt++) {
-      const count = await mongoose.model('Invoice').countDocuments();
-      const candidate = `INV-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
+      const count = await mongoose.model('Invoice').countDocuments({ invoiceNumber: new RegExp(`^${prefix}-`) });
+      const candidate = `${prefix}-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
       const exists = await mongoose.model('Invoice').exists({ invoiceNumber: candidate });
       if (!exists) { this.invoiceNumber = candidate; break; }
     }
     if (!this.invoiceNumber) {
-      this.invoiceNumber = `INV-${year}-TNXT-${Date.now()}`;
+      this.invoiceNumber = `${this.invoiceType === 'consolidated' ? 'NET' : 'INV'}-${year}-TNXT-${Date.now()}`;
     }
   }
   next();
