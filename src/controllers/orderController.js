@@ -622,7 +622,8 @@ const getOrder = async (req, res) => {
     }
 
     // Hide orders pending central admin approval from super admin
-    if (req.user.role === 'super_admin' && order.requiresApproval && order.approvalStatus === 'pending') {
+    // (but not if vendor has already been assigned — that means super_admin acted on it)
+    if (req.user.role === 'super_admin' && order.requiresApproval && order.approvalStatus === 'pending' && order.routingStatus !== 'assigned') {
       const hasPendingCentralApproval = order.approvals.some(
         a => a.approverRole === 'central_admin' && a.status === 'pending'
       );

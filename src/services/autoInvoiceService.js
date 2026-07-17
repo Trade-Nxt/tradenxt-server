@@ -2,6 +2,9 @@ const Invoice = require('../models/Invoice');
 const Order = require('../models/Order');
 const Customer = require('../models/Customer');
 const InvoiceSetting = require('../models/InvoiceSetting');
+const Product = require('../models/Product');
+
+const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60, 'Immediate': 0 };
 
 async function generateInvoiceForOrder(order, generatedByUserId) {
   // Skip if invoice already exists for this order
@@ -16,12 +19,13 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
     await order.populate('items.productId', 'name sku pricing');
   }
 
-  // Resolve payment terms from InvoiceSetting (client-level)
-  let paymentTerms = null;
+  // Resolve payment terms from InvoiceSetting
+  let paymentTerms = 'Immediate';
+  let setting = null;
 
   if (order.customerId) {
-    let lookupId = order.branchId || order.customerId;
-    let setting = await InvoiceSetting.findOne({ customerId: lookupId, isActive: true });
+    const lookupId = order.branchId || order.customerId;
+    setting = await InvoiceSetting.findOne({ customerId: lookupId, isActive: true });
     if (!setting && order.branchId) {
       const branch = await Customer.findById(order.branchId).select('parentCustomerId mainAdminId');
       const parentId = branch?.parentCustomerId || branch?.mainAdminId;
@@ -30,42 +34,28 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
     if (setting) paymentTerms = setting.paymentTerms;
   }
 
-  // If customer has Net terms, skip auto-generation — consolidated cron handles it
-  if (paymentTerms && paymentTerms !== 'Immediate') {
-    console.log(`Order ${order.orderNumber} has ${paymentTerms} terms — skipping auto-invoice, consolidated cron will handle.`);
-    return null;
-  }
+  const cycleDays = TERMS_DAYS[paymentTerms] ?? 30;
+  const isNetTerms = paymentTerms !== 'Immediate';
 
-  // Default to Immediate for customers without a configured setting
-  if (!paymentTerms) paymentTerms = 'Immediate';
+  // Determine HQ vs branch
+  const customer = await Customer.findById(order.customerId)
+    .select('companyName customerType parentCustomerId mainAdminId billToAddress gstin gstTradeName');
+  const isBranch = customer?.customerType === 'branch';
+  const hqId = isBranch ? (customer.parentCustomerId || customer.mainAdminId) : order.customerId;
+  const branchId = isBranch ? order.customerId : (order.branchId || null);
 
-  // Determine the vendor ID from order (for setting vendorId on invoice)
-  const resolvedVendorId = order.assignedVendorId || (order.vendors?.length > 0 ? order.vendors[0].vendorId : null);
-
-  // Calculate due date
   const invoiceDate = new Date();
   const dueDate = new Date(invoiceDate);
-  const days = paymentTerms === 'Immediate' ? 0 : (parseInt(paymentTerms.split(' ')[1]) || 30);
-  dueDate.setDate(dueDate.getDate() + days);
-
-  // Build invoice data
-  const invoiceData = {
-    orderId: order._id,
-    invoiceDate,
-    dueDate,
-    amount: order.totals?.grandTotal || 0,
-    paymentTerms,
-    notes: '',
-    generatedBy: generatedByUserId,
-    status: 'sent',
-    deliveryChallanNumber: order.deliveryChallanNumber || null
-  };
+  dueDate.setDate(dueDate.getDate() + cycleDays);
 
   // Build line items
+  let items = [];
+  let subtotal = 0, totalDiscount = 0, taxableAmount = 0, gstTotal = 0, grandTotal = 0;
+
   if (order.orderType === 'adhoc' && order.adhocDetails?.quotedPrice) {
     const ad = order.adhocDetails;
     const lineTotal = ad.quotedPrice * ad.quantity;
-    invoiceData.items = [{
+    items = [{
       name: ad.itemName,
       sku: ad.hsnCode || 'ADHOC',
       quantity: ad.quantity,
@@ -74,35 +64,64 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
       taxableAmount: lineTotal,
       gstRate: ad.gstPercentage || 0,
       gstAmount: ad.gstAmount || 0,
-      totalAmount: ad.grandTotalWithGst || lineTotal
+      totalAmount: ad.grandTotalWithGst || lineTotal,
+      challanNumber: order.deliveryChallanNumber || ''
     }];
-    invoiceData.totals = {
-      subtotal: lineTotal,
-      totalDiscount: 0,
-      taxableAmount: lineTotal,
-      gstTotal: ad.gstAmount || 0,
-      grandTotal: ad.grandTotalWithGst || lineTotal
-    };
+    subtotal = lineTotal;
+    taxableAmount = lineTotal;
+    gstTotal = ad.gstAmount || 0;
+    grandTotal = ad.grandTotalWithGst || lineTotal;
   } else if (order.items?.length > 0) {
-    invoiceData.items = order.items.map(item => ({
-      name: item.name || item.productId?.name || 'Item',
-      sku: item.sku || item.productId?.sku || '',
-      hsnCode: item.productId?.pricing?.hsnCode || item.hsnCode || '',
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      discountAmount: item.discountAmount || 0,
-      taxableAmount: item.taxableAmount,
-      gstRate: item.gstRate,
-      gstAmount: item.gstAmount,
-      totalAmount: item.totalAmount
-    }));
-    invoiceData.totals = {
-      subtotal: order.totals.subtotal,
-      totalDiscount: order.totals.totalDiscount || 0,
-      taxableAmount: order.totals.taxableAmount,
-      gstTotal: order.totals.gstTotal,
-      grandTotal: order.totals.grandTotal
-    };
+    for (const item of order.items) {
+      items.push({
+        name: item.name || item.productId?.name || 'Item',
+        sku: item.sku || item.productId?.sku || '',
+        hsnCode: item.productId?.pricing?.hsnCode || item.hsnCode || '',
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        discountAmount: item.discountAmount || 0,
+        taxableAmount: item.taxableAmount,
+        gstRate: item.gstRate,
+        gstAmount: item.gstAmount,
+        totalAmount: item.totalAmount,
+        challanNumber: order.deliveryChallanNumber || ''
+      });
+    }
+    subtotal = order.totals?.subtotal || 0;
+    totalDiscount = order.totals?.totalDiscount || 0;
+    taxableAmount = order.totals?.taxableAmount || 0;
+    gstTotal = order.totals?.gstTotal || 0;
+    grandTotal = order.totals?.grandTotal || 0;
+  }
+
+  const invoiceData = {
+    invoiceDate,
+    dueDate,
+    amount: grandTotal,
+    paymentTerms,
+    items,
+    totals: { subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal },
+    generatedBy: generatedByUserId,
+    status: 'sent',
+    deliveryChallanNumber: order.deliveryChallanNumber || null
+  };
+
+  // Net terms → consolidated invoice type with billing period and orderIds
+  if (isNetTerms) {
+    invoiceData.invoiceType = 'consolidated';
+    invoiceData.orderIds = [order._id];
+    invoiceData.customerId = hqId;
+    if (branchId) invoiceData.branchId = branchId;
+    const periodEnd = new Date();
+    periodEnd.setHours(23, 59, 59, 999);
+    invoiceData.billingPeriod = { startDate: invoiceDate, endDate: periodEnd };
+    invoiceData.notes = `Invoice for order ${order.orderNumber} delivered on ${invoiceDate.toLocaleDateString('en-IN')}`;
+  } else {
+    // Immediate — single invoice linked directly to orderId
+    invoiceData.invoiceType = 'single';
+    invoiceData.orderId = order._id;
+    if (order.customerId) invoiceData.customerId = order.customerId;
+    if (order.branchId) invoiceData.branchId = order.branchId;
   }
 
   // Billing address
@@ -124,7 +143,7 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
 
   if (billAddr?.addressLine1) {
     invoiceData.billingAddress = {
-      branchName: '',
+      branchName: customer?.companyName || '',
       addressLine1: billAddr.addressLine1 || '',
       addressLine2: billAddr.addressLine2 || '',
       city: billAddr.city || '',
@@ -136,7 +155,6 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
     };
   }
 
-  // Shipping address
   if (order.shippingAddress?.addressLine1) {
     invoiceData.shippingAddress = {
       addressLine1: order.shippingAddress.addressLine1 || '',
@@ -148,15 +166,14 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
     };
   }
 
-  if (order.customerId) invoiceData.customerId = order.customerId;
-  if (order.branchId) invoiceData.branchId = order.branchId;
+  const resolvedVendorId = order.assignedVendorId || (order.vendors?.length > 0 ? order.vendors[0].vendorId : null);
 
   const invoice = new Invoice(invoiceData);
   if (resolvedVendorId) invoice.vendorId = resolvedVendorId;
 
   await invoice.save();
 
-  // Attach to payment cycle
+  // Attach to payment cycle (non-fatal)
   try {
     const { attachInvoiceToCycle } = require('../controllers/paymentCycleController');
     await attachInvoiceToCycle(invoice);
@@ -164,7 +181,7 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
     console.error('PaymentCycle attach failed (non-fatal):', cycleErr.message);
   }
 
-  // Link invoice to ClientPayment record
+  // Link invoice to ClientPayment record (non-fatal)
   try {
     const { linkInvoiceToPayment } = require('../services/paymentService');
     await linkInvoiceToPayment(order._id, invoice._id);
@@ -184,7 +201,7 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
     { invoiceStatus: 'invoiced', invoiceId: invoice._id, invoicedAt: new Date() }
   );
 
-  console.log(`Auto-generated invoice ${invoice.invoiceNumber} for order ${order.orderNumber}`);
+  console.log(`Auto-generated invoice ${invoice.invoiceNumber} for order ${order.orderNumber} (${paymentTerms})`);
   return invoice;
 }
 

@@ -2,6 +2,7 @@ const Invoice = require('../models/Invoice');
 const Order = require('../models/Order');
 const Customer = require('../models/Customer');
 const InvoiceSetting = require('../models/InvoiceSetting');
+const Product = require('../models/Product'); // must be required to register schema for populate
 const { ORDER_STATUS } = require('../config/constants');
 
 const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60 };
@@ -74,23 +75,19 @@ async function generateForCustomer(setting) {
   const daysSinceStart = Math.floor((now - periodStart) / (1000 * 60 * 60 * 24));
   if (daysSinceStart < cycleDays) return false;
 
-  // Period end is periodStart + cycleDays - 1
-  const periodEnd = new Date(periodStart);
-  periodEnd.setDate(periodEnd.getDate() + cycleDays - 1);
+  // Period end is now (include everything up to this moment)
+  const periodEnd = new Date();
   periodEnd.setHours(23, 59, 59, 999);
 
-  // Build order query based on whether this is branch or HQ setting
+  // Build order query — all delivered uninvoiced orders for this customer/branch
   const orderFilter = {
     status: ORDER_STATUS.DELIVERED,
-    invoiceId: null,
-    createdAt: { $gte: periodStart, $lte: periodEnd }
+    invoiceId: null
   };
 
   if (branchId) {
-    // Branch setting: orders placed by this branch
     orderFilter.branchId = branchId;
   } else {
-    // HQ setting: orders placed directly by HQ (no branch)
     orderFilter.customerId = hqId;
     orderFilter.branchId = null;
   }

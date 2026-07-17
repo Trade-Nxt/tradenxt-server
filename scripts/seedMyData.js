@@ -730,7 +730,7 @@ const run = async () => {
     serviceableCities: [],
     serviceableStates: [],
     leadTimeDays: 7,
-    paymentTerms: 'net_15',
+    paymentTerms: 'net_30',
     creditDays: 15,
     preferredDeliveryDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
     portalAccess: true,
@@ -932,7 +932,7 @@ const run = async () => {
     serviceableCities: ['New Delhi', 'Noida', 'Gurgaon', 'Faridabad', 'Ghaziabad'],
     serviceableStates: ['Delhi', 'Uttar Pradesh', 'Haryana'],
     leadTimeDays: 4,
-    paymentTerms: 'net_45',
+    paymentTerms: 'net_30',
     creditDays: 45,
     preferredDeliveryDays: ['Mon', 'Wed', 'Fri'],
     portalAccess: true,
@@ -982,7 +982,7 @@ const run = async () => {
   console.log(`   Mapped to: ${nexusMain.companyName} | 6 categories | NCR region`);
   console.log(`   Credentials set (password123)`);
   // ══════════════════════════════════════════════════════════════════════════
-  // ESCROW WALLETS (3)
+  // ESCROW WALLETS (5)
   // ══════════════════════════════════════════════════════════════════════════
 
   // Escrow Wallet for Sharma Suppliers vendor
@@ -1006,12 +1006,24 @@ const run = async () => {
     }]
   });
 
-  // Escrow Wallet for Pranshu's Company client (created by branchhyd@pranshu.com context)
+  // Escrow Wallet for Pranshu's Company client
   await EscrowWallet.create({
     ownerType: 'client',
     ownerId: pranshuMain._id,
     ownerRef: 'Customer',
-    ownerName: 'Arjun',
+    ownerName: "Pranshu's Company",
+    balance: 0,
+    holdAmount: 0,
+    isActive: true,
+    bankAccounts: []
+  });
+
+  // Escrow Wallet for Nexus Trading Co. client
+  await EscrowWallet.create({
+    ownerType: 'client',
+    ownerId: nexusMain._id,
+    ownerRef: 'Customer',
+    ownerName: 'Nexus Trading Co.',
     balance: 0,
     holdAmount: 0,
     isActive: true,
@@ -1053,7 +1065,28 @@ const run = async () => {
 
   console.log('📋 Invoice Settings: 5 (one per customer/branch)');
 
-  console.log('💰 Escrow Wallets: 3');
+  // Escrow Wallet for Capital Facilities Services vendor
+  await EscrowWallet.create({
+    ownerType: 'vendor',
+    ownerId: capitalFacilitiesVendor._id,
+    ownerRef: 'Vendor',
+    ownerName: 'Manish',
+    balance: 0,
+    holdAmount: 0,
+    isActive: true,
+    bankAccounts: [{
+      accountName: 'Capital Facilities Services LLP',
+      accountNumber: '917020043567812',
+      ifscCode: 'UTIB0002345',
+      bankName: 'Axis Bank',
+      branch: 'Okhla Phase III New Delhi',
+      accountType: 'current',
+      isPrimary: true,
+      isVerified: false
+    }]
+  });
+
+  console.log('💰 Escrow Wallets: 5 (3 vendors + 2 clients)');
 
   // ══════════════════════════════════════════════════════════════════════════
   // BUDGETS (3)
@@ -1121,7 +1154,7 @@ const run = async () => {
   console.log(`  Vendor Mappings: ${await VendorMapping.countDocuments()}`);
   console.log(`  Invoice Settings: ${await InvoiceSetting.countDocuments()}`);
   console.log(`  Catalog mappings: ${await CustomerProductCatalog.countDocuments()}`);
-  console.log(`  Escrow Wallets: ${await EscrowWallet.countDocuments()}`);
+  console.log(`  Escrow Wallets: ${await EscrowWallet.countDocuments()} (3 vendors + 2 clients)`);
   console.log(`  Budgets: ${await Budget.countDocuments()}`);
   console.log('\n🔐 All passwords: password123');
   console.log('   Super Admin:        admin@tradenxt.com');

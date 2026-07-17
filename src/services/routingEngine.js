@@ -236,6 +236,20 @@ async function assignVendorToOrder(order, vendorAssignment) {
   });
 
   order.routingStatus = 'assigned';
+  order.assignedVendorId = vendor._id;
+  order.assignedVendorName = vendor.companyName;
+
+  // Auto-approve the order when vendor is assigned
+  if (order.approvalStatus === 'pending') {
+    order.approvalStatus = 'approved';
+    order.approvedAt = new Date();
+    order.status = 'approved';
+    order.requiresApproval = false;
+    if (order.approvals) {
+      order.approvals.forEach(a => { if (a.status === 'pending') a.status = 'approved'; });
+    }
+  }
+
   order.routingLog = order.routingLog || [];
   order.routingLog.push({
     timestamp: new Date(),
@@ -287,13 +301,23 @@ async function routeOrder(orderId) {
     const order = await Order.findById(orderId);
     if (!order) throw new Error('Order not found');
 
-    // If vendor(s) were manually assigned, skip auto-routing
-    if (order.vendors && order.vendors.length > 0) {
-      return { success: false, message: 'Vendor already manually assigned — skipping auto-routing' };
+    // If vendor(s) were already assigned AND order is already approved, skip
+    if (order.vendors && order.vendors.length > 0 && order.routingStatus === 'assigned') {
+      return {
+        success: true,
+        message: 'Vendor already assigned',
+        eligibleCount: 1,
+        assignments: order.vendors.map(v => ({
+          vendorId: v.vendorId,
+          vendorName: v.vendorName,
+          score: null,
+          pricing: null
+        }))
+      };
     }
 
-  order.routingStatus = 'pending';
-  order.routingAttempts = (order.routingAttempts || 0) + 1;
+    order.routingStatus = 'pending';
+    order.routingAttempts = (order.routingAttempts || 0) + 1;
 
     const eligibleVendors = await findEligibleVendors(order);
 
