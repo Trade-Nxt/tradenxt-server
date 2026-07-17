@@ -83,17 +83,6 @@ exports.manualAssignVendor = async (req, res) => {
     order.assignedVendorId = vendor._id;
     order.assignedVendorName = vendor.companyName;
 
-    // Auto-approve when vendor is manually assigned
-    if (order.approvalStatus === 'pending') {
-      order.approvalStatus = 'approved';
-      order.approvedAt = new Date();
-      order.status = 'approved';
-      order.requiresApproval = false;
-      if (order.approvals) {
-        order.approvals.forEach(a => { if (a.status === 'pending') a.status = 'approved'; });
-      }
-    }
-
     order.routingLog = order.routingLog || [];
     order.routingLog.push({
       timestamp: new Date(),

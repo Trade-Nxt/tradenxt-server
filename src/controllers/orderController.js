@@ -526,14 +526,15 @@ const getOrders = async (req, res) => {
       query.customerId = customerId;
     }
 
-    // Hide orders pending central admin approval from super admin and others
-    // Only central_admin (via pending approvals page) and the branch admin who placed it can see these
+    // Hide orders pending central admin approval from super admin
+    // Allow through if vendor already assigned (super_admin needs to approve after assigning)
     if (req.user.role === 'super_admin') {
       query.$and = query.$and || [];
       query.$and.push({
         $or: [
           { requiresApproval: false },
           { approvalStatus: { $ne: 'pending' } },
+          { routingStatus: 'assigned' },
           { 'approvals': { $not: { $elemMatch: { approverRole: 'central_admin', status: 'pending' } } } }
         ]
       });
@@ -622,7 +623,7 @@ const getOrder = async (req, res) => {
     }
 
     // Hide orders pending central admin approval from super admin
-    // (but not if vendor has already been assigned — that means super_admin acted on it)
+    // (but not if vendor has already been assigned — super_admin needs to approve after assigning)
     if (req.user.role === 'super_admin' && order.requiresApproval && order.approvalStatus === 'pending' && order.routingStatus !== 'assigned') {
       const hasPendingCentralApproval = order.approvals.some(
         a => a.approverRole === 'central_admin' && a.status === 'pending'

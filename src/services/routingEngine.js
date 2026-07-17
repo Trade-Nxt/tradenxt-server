@@ -239,17 +239,6 @@ async function assignVendorToOrder(order, vendorAssignment) {
   order.assignedVendorId = vendor._id;
   order.assignedVendorName = vendor.companyName;
 
-  // Auto-approve the order when vendor is assigned
-  if (order.approvalStatus === 'pending') {
-    order.approvalStatus = 'approved';
-    order.approvedAt = new Date();
-    order.status = 'approved';
-    order.requiresApproval = false;
-    if (order.approvals) {
-      order.approvals.forEach(a => { if (a.status === 'pending') a.status = 'approved'; });
-    }
-  }
-
   order.routingLog = order.routingLog || [];
   order.routingLog.push({
     timestamp: new Date(),
