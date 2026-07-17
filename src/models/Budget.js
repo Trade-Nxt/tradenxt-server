@@ -38,7 +38,7 @@ const budgetSchema = new mongoose.Schema({
   },
   period: {
     type: String,
-    enum: ['monthly', 'quarterly', 'yearly'],
+    enum: ['monthly', 'quarterly', 'yearly', 'custom'],
     default: 'monthly'
   },
   startDate: {

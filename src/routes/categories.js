@@ -8,6 +8,7 @@ const {
   getCategory,
   updateCategory,
   deleteCategory,
+  bulkDeleteCategories,
   getLevel1Categories,
   getLevel2Categories,
   getLevel3Categories,
@@ -40,6 +41,11 @@ router.post('/excel-upload',
 router.get('/excel-template',
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   downloadCategoryTemplate
+);
+
+router.post('/bulk-delete',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
+  bulkDeleteCategories
 );
 
 router.post('/', 

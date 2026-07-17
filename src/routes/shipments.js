@@ -11,7 +11,7 @@ const {
   getShipmentStats
 } = require('../controllers/shipmentController');
 const { authenticate, authorize } = require('../middleware/auth');
-const { upload } = require('../services/fileUpload');
+const { upload } = require('../services/s3Storage');
 const { USER_ROLES } = require('../config/constants');
 
 const router = express.Router();

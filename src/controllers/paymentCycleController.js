@@ -20,8 +20,8 @@ exports.attachInvoiceToCycle = async (invoice) => {
     customerId = cust.parentCustomerId || cust.mainAdminId || customerId;
   }
 
-  // Get payment terms from InvoiceSetting
-  let setting = await InvoiceSetting.findOne({ customerId, vendorId, isActive: true });
+  // Get payment terms from InvoiceSetting (client-level)
+  let setting = await InvoiceSetting.findOne({ customerId, isActive: true });
   if (!setting && invoice.paymentTerms) {
     setting = { paymentTerms: invoice.paymentTerms };
   }

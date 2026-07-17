@@ -355,7 +355,11 @@ const orderSchema = new mongoose.Schema({
     },
     comments: String,
     metadata: mongoose.Schema.Types.Mixed
-  }]
+  }],
+  budgetDeducted: {
+    type: Boolean,
+    default: false
+  }
 }, {
   timestamps: true
 });
@@ -371,13 +375,19 @@ orderSchema.pre('validate', function(next) {
   next();
 });
 
-// Auto-generate order number
+// Auto-generate order number with retry on duplicate
 orderSchema.pre('save', async function(next) {
   if (!this.orderNumber) {
     const year = new Date().getFullYear();
-    const timestamp = Date.now();
-    const random = Math.floor(Math.random() * 1000);
-    this.orderNumber = `ORD-${year}-${timestamp}-${random}`;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const count = await mongoose.model('Order').countDocuments();
+      const candidate = `ORD-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
+      const exists = await mongoose.model('Order').exists({ orderNumber: candidate });
+      if (!exists) { this.orderNumber = candidate; break; }
+    }
+    if (!this.orderNumber) {
+      this.orderNumber = `ORD-${year}-TNXT-${Date.now()}`;
+    }
   }
   next();
 });

@@ -8,6 +8,9 @@ const {
   getBranchBudget,
   getBudgetOverview,
   updateBranchBudget,
+  allocateHQBudget,
+  getHQBudget,
+  recalculateBudgets,
   createBudgetEnhancementRequest,
   getBudgetEnhancementRequests,
   reviewBudgetEnhancementRequest
@@ -23,6 +26,14 @@ router.use(filterBranchData);
 router.use(preventCrossBranchAccess);
 
 // Central admin routes
+router.post('/budgets/allocate-hq', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]), 
+  allocateHQBudget
+);
+router.get('/budgets/hq', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]), 
+  getHQBudget
+);
 router.post('/budgets/allocate-branch', 
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]), 
   allocateBranchBudget
@@ -35,6 +46,10 @@ router.get('/budgets/overview',
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]), 
   getBudgetOverview
 );
+router.post('/budgets/recalculate', 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]), 
+  recalculateBudgets
+);
 router.put('/budgets/branch/:branchId', 
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]), 
   updateBranchBudget
@@ -44,9 +59,9 @@ router.put('/budgets/branch/:branchId',
 router.get('/budgets/branch', 
   authorize([USER_ROLES.BRANCH_ADMIN]), 
   async (req, res, next) => {
-    // Extract branchId from authenticated user and add to params
+    // If user has no branchId, they are an HQ branch admin — return HQ budget
     if (!req.user.branchId) {
-      return res.status(400).json({ error: 'Branch ID not found for user' });
+      return getHQBudget(req, res);
     }
     // Handle both populated and non-populated branchId
     req.params.branchId = req.user.branchId._id ? req.user.branchId._id.toString() : req.user.branchId.toString();

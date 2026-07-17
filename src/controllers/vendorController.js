@@ -2,8 +2,9 @@ const Vendor = require('../models/Vendor');
 const User = require('../models/User');
 const Customer = require('../models/Customer');
 const VendorMapping = require('../models/VendorMapping');
-const { uploadToAzure } = require('../services/fileUpload');
+const { uploadToS3 } = require('../services/s3Storage');
 const { USER_ROLES } = require('../config/constants');
+const { createDefaultVendorMapping } = require('../services/vendorMappingService');
 
 // Generate client-scoped vendor username: clientFirstName-Ven000N
 const generateVendorUsername = async (clientId) => {
@@ -16,7 +17,7 @@ const generateVendorUsername = async (clientId) => {
 // Create new vendor (onboarding) — no password created here
 exports.createVendor = async (req, res) => {
   try {
-    const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, categories, settings, ownerType, ownerClientId } = req.body;
+    const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, settings, ownerType, ownerClientId } = req.body;
 
     // Determine ownerType based on client's BYV status
     let resolvedOwnerType = 'tradenxt';
@@ -54,6 +55,7 @@ exports.createVendor = async (req, res) => {
         accountNumber: bankDetails?.accountNumber || '',
         ifscCode: bankDetails?.ifscCode || '',
         bankName: bankDetails?.bankName || '',
+        branch: bankDetails?.branch || '',
         accountType: bankDetails?.accountType || 'current',
       },
       address: {
@@ -70,14 +72,14 @@ exports.createVendor = async (req, res) => {
         pincode: addresses?.warehouse?.pincode || '',
         country: addresses?.warehouse?.country || 'India',
       },
-      categories: (categories || []).map(c => c.categoryId).filter(Boolean),
-      paymentTerms: settings?.paymentTerms || 'net_30',
+      categories: [],
+      paymentTerms: 'net_30',
       creditDays: settings?.creditDays || 30,
       preferredDeliveryDays: settings?.preferredDeliveryDays || ['Mon','Tue','Wed','Thu','Fri'],
       isActive: settings?.isActive !== false,
       status: settings?.isActive !== false ? 'active' : 'created',
       portalAccess: settings?.portalAccess || false,
-      leadTimeDays: (categories || []).length > 0 ? categories[0].leadTimeDays || 7 : 7,
+      leadTimeDays: 7,
       ownerType: resolvedOwnerType,
       ownerClientId: ownerClientId || null,
     };
@@ -85,35 +87,14 @@ exports.createVendor = async (req, res) => {
     const vendor = new Vendor(vendorPayload);
     await vendor.save();
 
-    // Auto-create VendorMapping
+    // Auto-create VendorMapping with all categories + all India
     try {
-      const mappingCategories = (categories || []).map(c => c.categoryId).filter(Boolean).map(id => ({ categoryId: id, isActive: true }));
-      await VendorMapping.create({
-        vendorId: vendor._id,
-        categories: mappingCategories,
-        serviceableLocations: { allIndia: true },
-        isActive: true,
-        leadTimeDays: vendorPayload.leadTimeDays || 7,
-      });
+      await createDefaultVendorMapping(vendor._id, vendorPayload.leadTimeDays || 7);
     } catch (mappingErr) {
       console.error('[VendorMapping] Failed to create (non-fatal):', mappingErr.message);
     }
 
-    // Auto-create InvoiceSetting if payment terms are decided
-    if (ownerClientId && settings?.paymentTerms && settings.paymentTerms !== 'not_decided') {
-      try {
-        const InvoiceSetting = require('../models/InvoiceSetting');
-        const termsMap = { advance: 'Immediate', immediate: 'Immediate', net_15: 'Net 15', net_30: 'Net 30', net_45: 'Net 45', net_60: 'Net 60' };
-        const mappedTerms = termsMap[settings.paymentTerms] || 'Net 30';
-        await InvoiceSetting.findOneAndUpdate(
-          { customerId: ownerClientId, vendorId: vendor._id },
-          { customerId: ownerClientId, vendorId: vendor._id, paymentTerms: mappedTerms, isActive: true },
-          { upsert: true, new: true }
-        );
-      } catch (invoiceSettingErr) {
-        console.error('[InvoiceSetting] Failed to create (non-fatal):', invoiceSettingErr.message);
-      }
-    }
+
 
     // Create vendor User record (no password yet — pending credential setup)
     let username = null;
@@ -316,14 +297,16 @@ exports.getVendors = async (req, res) => {
     
     const total = await Vendor.countDocuments(filter);
 
-    // Attach vendor usernames
+    // Attach vendor usernames and profile images
     const vendorIds = vendors.map(v => v._id);
-    const vendorUsers = await User.find({ vendorId: { $in: vendorIds }, userType: 'vendor' }).select('vendorId username').lean();
+    const vendorUsers = await User.find({ vendorId: { $in: vendorIds }, userType: 'vendor' }).select('vendorId username profileImage').lean();
     const usernameMap = {};
-    vendorUsers.forEach(u => { usernameMap[u.vendorId.toString()] = u.username; });
+    const profileImageMap = {};
+    vendorUsers.forEach(u => { usernameMap[u.vendorId.toString()] = u.username; profileImageMap[u.vendorId.toString()] = u.profileImage || null; });
     const vendorsWithUsername = vendors.map(v => {
       const obj = v.toObject();
       obj.username = usernameMap[v._id.toString()] || null;
+      obj.profileImage = profileImageMap[v._id.toString()] || null;
       return obj;
     });
 
@@ -397,6 +380,7 @@ exports.updateVendor = async (req, res) => {
         accountNumber: bankDetails.accountNumber || '',
         ifscCode: bankDetails.ifscCode || '',
         bankName: bankDetails.bankName || '',
+        branch: bankDetails.branch || '',
         accountType: bankDetails.accountType || 'current',
       };
     }
@@ -420,7 +404,6 @@ exports.updateVendor = async (req, res) => {
       update.categories = categories.map(c => c.categoryId).filter(Boolean);
     }
     if (settings) {
-      if (settings.paymentTerms) update.paymentTerms = settings.paymentTerms;
       if (settings.creditDays !== undefined) update.creditDays = settings.creditDays;
       if (settings.preferredDeliveryDays) update.preferredDeliveryDays = settings.preferredDeliveryDays;
       if (settings.isActive !== undefined) update.isActive = settings.isActive;
@@ -437,19 +420,7 @@ exports.updateVendor = async (req, res) => {
       return res.status(404).json({ success: false, error: 'Vendor not found' });
     }
 
-    // Auto-create/update InvoiceSetting if payment terms changed to a decided value
-    if (settings?.paymentTerms && settings.paymentTerms !== 'not_decided' && vendor.ownerClientId) {
-      try {
-        const InvoiceSetting = require('../models/InvoiceSetting');
-        const termsMap = { advance: 'Immediate', immediate: 'Immediate', net_15: 'Net 15', net_30: 'Net 30', net_45: 'Net 45', net_60: 'Net 60' };
-        const mappedTerms = termsMap[settings.paymentTerms] || 'Net 30';
-        await InvoiceSetting.findOneAndUpdate(
-          { customerId: vendor.ownerClientId, vendorId: vendor._id },
-          { customerId: vendor.ownerClientId, vendorId: vendor._id, paymentTerms: mappedTerms, isActive: true },
-          { upsert: true, new: true }
-        );
-      } catch (e) { console.error('[InvoiceSetting] update failed (non-fatal):', e.message); }
-    }
+
     
     res.json({
       success: true,
@@ -589,7 +560,7 @@ exports.uploadVendorDocument = async (req, res) => {
       });
     }
     
-    const uploadResult = await uploadToAzure(req.file, 'vendor-documents');
+    const uploadResult = await uploadToS3(req.file, 'vendor-documents');
     const fileUrl = uploadResult.url;
 
     const vendor = await Vendor.findById(req.params.id);
@@ -668,5 +639,92 @@ exports.getVendorStats = async (req, res) => {
       success: false,
       error: error.message
     });
+  }
+};
+
+// ─── Vendor Scoreboard (Priority Page) ────────────────────────────────────────────────────────────────
+exports.getVendorScoreboard = async (req, res) => {
+  try {
+    const VendorOrder = require('../models/VendorOrder');
+    const VendorMapping = require('../models/VendorMapping');
+    const { getLeadTimeScore } = require('../services/vendorScoringService');
+
+    const vendors = await Vendor.find({ isActive: true })
+      .select('vendorCode companyName status performance leadTimeDays address ownerType ownerClientId')
+      .populate('ownerClientId', 'companyName')
+      .lean();
+
+    const vendorIds = vendors.map(v => v._id);
+
+    // Batch queries to avoid N+1
+    const [scoreboardUsers, allVendorOrders, allMappings] = await Promise.all([
+      User.find({ vendorId: { $in: vendorIds }, userType: 'vendor' }).select('vendorId profileImage').lean(),
+      VendorOrder.find({ vendorId: { $in: vendorIds } }).select('vendorId vendorStatus slaStatus').lean(),
+      VendorMapping.find({ vendorId: { $in: vendorIds }, isActive: true }).select('vendorId leadTimeDays').lean()
+    ]);
+
+    const scoreboardImageMap = {};
+    scoreboardUsers.forEach(u => { scoreboardImageMap[u.vendorId.toString()] = u.profileImage || null; });
+
+    const ordersByVendor = {};
+    allVendorOrders.forEach(o => {
+      const key = o.vendorId.toString();
+      if (!ordersByVendor[key]) ordersByVendor[key] = [];
+      ordersByVendor[key].push(o);
+    });
+
+    const mappingByVendor = {};
+    allMappings.forEach(m => { mappingByVendor[m.vendorId.toString()] = m; });
+
+    const results = [];
+
+    for (const vendor of vendors) {
+      const vid = vendor._id.toString();
+      const orders = ordersByVendor[vid] || [];
+      const meaningfulOrders = orders.filter(o => !['rejected', 'cancelled'].includes(o.vendorStatus));
+      const completedOrders = meaningfulOrders.filter(o => o.vendorStatus === 'delivered').length;
+      const cancelledOrders = orders.filter(o => o.vendorStatus === 'cancelled').length;
+      const onTimeDeliveries = meaningfulOrders.filter(o => o.vendorStatus === 'delivered' && o.slaStatus === 'on_time').length;
+      const onTimeRate = completedOrders > 0 ? Math.round((onTimeDeliveries / completedOrders) * 100) : 0;
+
+      const mapping = mappingByVendor[vid];
+      const leadTimeDays = mapping?.leadTimeDays || vendor.leadTimeDays || 7;
+
+      const leadTimeScore = getLeadTimeScore(leadTimeDays);
+      const ratingScore = ((vendor.performance?.averageRating || 0) / 5) * 100;
+      const slaScore = vendor.performance?.slaComplianceRate || 0;
+      const totalScore = vendor.performance?.vendorScore ?? 50;
+
+      results.push({
+        _id: vendor._id,
+        vendorCode: vendor.vendorCode,
+        companyName: vendor.companyName,
+        profileImage: scoreboardImageMap[vid] || null,
+        status: vendor.status,
+        city: vendor.address?.city || '',
+        state: vendor.address?.state || '',
+        client: vendor.ownerClientId?.companyName || 'TradeNXT',
+        leadTimeDays,
+        totalOrders: meaningfulOrders.length,
+        completedOrders,
+        cancelledOrders,
+        onTimeRate,
+        averageRating: vendor.performance?.averageRating || 0,
+        slaComplianceRate: slaScore,
+        scores: {
+          leadTime: Math.round(leadTimeScore),
+          onTimeDelivery: Math.round(onTimeRate),
+          rating: Math.round(ratingScore),
+          sla: Math.round(slaScore),
+          total: totalScore
+        }
+      });
+    }
+
+    results.sort((a, b) => b.scores.total - a.scores.total);
+
+    res.json({ success: true, data: results });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
   }
 };

@@ -100,7 +100,8 @@ const vendorSchema = new mongoose.Schema({
     averageRating: { type: Number, default: 0, min: 0, max: 5 },
     onTimeDeliveryRate: { type: Number, default: 0, min: 0, max: 100 },
     acceptanceRate: { type: Number, default: 0, min: 0, max: 100 },
-    slaComplianceRate: { type: Number, default: 0, min: 0, max: 100 }
+    slaComplianceRate: { type: Number, default: 0, min: 0, max: 100 },
+    vendorScore: { type: Number, default: 50, min: 0, max: 100 }
   },
   
   // Lead Time
@@ -181,11 +182,18 @@ const vendorSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Auto-generate vendor code
+// Auto-generate vendor code with retry on duplicate
 vendorSchema.pre('save', async function(next) {
   if (!this.vendorCode) {
-    const count = await mongoose.model('Vendor').countDocuments();
-    this.vendorCode = `VEN${String(count + 1).padStart(5, '0')}`;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const count = await mongoose.model('Vendor').countDocuments();
+      const candidate = `VEN${String(count + 1 + attempt).padStart(5, '0')}`;
+      const exists = await mongoose.model('Vendor').exists({ vendorCode: candidate });
+      if (!exists) { this.vendorCode = candidate; break; }
+    }
+    if (!this.vendorCode) {
+      this.vendorCode = `VEN${Date.now().toString().slice(-5)}`;
+    }
   }
   
   // Extract GST state code from GSTIN

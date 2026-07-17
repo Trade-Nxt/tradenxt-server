@@ -1,0 +1,5 @@
+services:
+  tradenxt-server:
+    environment:
+      NODE_ENV: local
+      AWS_S3_BUCKET_NAME: ""

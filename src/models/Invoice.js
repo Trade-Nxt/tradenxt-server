@@ -83,20 +83,19 @@ const invoiceSchema = new mongoose.Schema({
   },
   invoiceType: {
     type: String,
-    enum: ['single', 'combined'],
+    enum: ['single', 'combined', 'consolidated'],
     default: 'single'
   },
+  orderIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Order'
+  }],
   challans: [{
     challanId:     { type: mongoose.Schema.Types.ObjectId, ref: 'DeliveryChallan' },
     challanNumber: { type: String },
     challanDate:   { type: Date },
     orderId:       { type: mongoose.Schema.Types.ObjectId, ref: 'Order' }
   }],
-  branchId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Customer',
-    default: null
-  },
   billingPeriod: {
     startDate: { type: Date, default: null },
     endDate:   { type: Date, default: null }
@@ -163,14 +162,20 @@ const invoiceSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Auto-generate invoice number using a collision-safe random suffix
+// Auto-generate invoice number with retry on duplicate
 invoiceSchema.pre('save', async function(next) {
   if (!this.invoiceNumber) {
     const year = new Date().getFullYear();
-    const month = String(new Date().getMonth() + 1).padStart(2, '0');
-    const random = Math.random().toString(36).substring(2, 7).toUpperCase();
-    const ts = Date.now().toString().slice(-5);
-    this.invoiceNumber = `INV-${year}-${month}-${ts}${random}`;
+    const prefix = this.invoiceType === 'consolidated' ? 'NET' : 'INV';
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const count = await mongoose.model('Invoice').countDocuments({ invoiceNumber: new RegExp(`^${prefix}-`) });
+      const candidate = `${prefix}-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
+      const exists = await mongoose.model('Invoice').exists({ invoiceNumber: candidate });
+      if (!exists) { this.invoiceNumber = candidate; break; }
+    }
+    if (!this.invoiceNumber) {
+      this.invoiceNumber = `${this.invoiceType === 'consolidated' ? 'NET' : 'INV'}-${year}-TNXT-${Date.now()}`;
+    }
   }
   next();
 });

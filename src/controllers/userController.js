@@ -2,15 +2,34 @@ const User = require('../models/User');
 
 const getUsers = async (req, res) => {
   try {
-    const { customerId, page = 1, limit = 10 } = req.query;
+    const { customerId, branchId, page = 1, limit = 10 } = req.query;
     const query = {};
 
-    if (customerId) {
+    const isCentralAdmin = req.user.role === 'central_admin' || req.user.userType === 'central_admin';
+    if (isCentralAdmin) {
+      const adminCustomerId = req.user.customerId?._id || req.user.customerId;
+      const adminBranchId   = req.user.branchId?._id  || req.user.branchId;
+      query.userType = { $ne: 'vendor' };
+      if (adminBranchId) {
+        // Branch central admin — see only users of their own branch
+        query.branchId = adminBranchId;
+      } else if (adminCustomerId) {
+        // HQ central admin — see all users under this company (HQ + all branches)
+        query.customerId = adminCustomerId;
+      }
+    } else if (customerId) {
       query.customerId = customerId;
+      if (branchId) {
+        query.branchId = branchId;
+      } else {
+        query.$or = [{ branchId: null }, { branchId: { $exists: false } }];
+      }
     }
 
     const users = await User.find(query)
       .select('-password')
+      .populate('branchId', 'branchName branchCode companyName')
+      .populate('customerId', 'companyName customerType')
       .limit(limit * 1)
       .skip((page - 1) * limit)
       .sort({ createdAt: -1 });
@@ -99,6 +118,10 @@ const createUser = async (req, res) => {
     const userRole = role || 'central_admin';
     const userUserType = userType || (userRole === 'branch_admin' ? 'branch_admin' : 'central_admin');
 
+    // Use provided customerId, or inherit from authenticated user
+    const effectiveCustomerId = customerId || req.user?.customerId?._id || req.user?.customerId || null;
+    const effectiveBranchId = branchId || null;
+
     // Create user
     const user = new User({
       email,
@@ -108,8 +131,8 @@ const createUser = async (req, res) => {
       phone: contactNo,
       role: userRole,
       userType: userUserType,
-      customerId: customerId || null,
-      branchId: branchId || null,
+      customerId: effectiveCustomerId,
+      branchId: effectiveBranchId,
       canApproveOrders: canApproveOrders || false,
       canCreateBranches: canCreateBranches || false,
       mustChangePassword,
@@ -141,9 +164,18 @@ const createUser = async (req, res) => {
 
 const updateUser = async (req, res) => {
   try {
+    const { contactNo, status, branchName, branchLocation, ...rest } = req.body;
+
+    // Map frontend field names to User model fields
+    const updateData = { ...rest };
+    if (contactNo !== undefined) updateData.phone = contactNo;
+    if (status !== undefined) updateData.isActive = status === 'active';
+    // Always keep role and userType in sync
+    if (updateData.role) updateData.userType = updateData.role;
+
     const user = await User.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      updateData,
       { new: true, runValidators: true }
     ).select('-password');
 

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TradeNXT — Payment & Margin System Documentation</title>
+<style>
+  @page { margin: 1.5cm; size: A4; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 11pt; line-height: 1.6; color: #1a1a2e; margin: 0; padding: 2rem; max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 22pt; color: #0f172a; border-bottom: 3px solid #6366f1; padding-bottom: 0.5rem; margin-top: 2rem; }
+  h2 { font-size: 16pt; color: #1e293b; margin-top: 2rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.3rem; }
+  h3 { font-size: 12pt; color: #334155; margin-top: 1.2rem; }
+  code, pre { font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace; font-size: 9.5pt; }
+  pre { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 1rem; overflow-x: auto; page-break-inside: avoid; }
+  code { background: #f1f5f9; padding: 2px 5px; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 10pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #e2e8f0; padding: 8px 12px; text-align: left; }
+  th { background: #f8fafc; font-weight: 600; color: #475569; }
+  tr:nth-child(even) { background: #fafbfc; }
+  .header { text-align: center; margin-bottom: 2rem; padding: 1.5rem; background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); color: white; border-radius: 12px; }
+  .header h1 { color: white; border: none; margin: 0; font-size: 24pt; }
+  .header p { margin: 0.5rem 0 0; opacity: 0.9; font-size: 11pt; }
+  .highlight-box { background: #eff6ff; border-left: 4px solid #3b82f6; padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 0 6px 6px 0; }
+  .warning-box { background: #fef3c7; border-left: 4px solid #f59e0b; padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 0 6px 6px 0; }
+  .danger-box { background: #fee2e2; border-left: 4px solid #ef4444; padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 0 6px 6px 0; }
+  .page-break { page-break-before: always; }
+  .flow-diagram { background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 8px; padding: 1.5rem; margin: 1rem 0; text-align: center; }
+  strong { color: #1e293b; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 9pt; font-weight: 600; }
+  .badge-green { background: #dcfce7; color: #166534; }
+  .badge-red { background: #fee2e2; color: #991b1b; }
+  .badge-blue { background: #dbeafe; color: #1e40af; }
+  .badge-amber { background: #fef3c7; color: #92400e; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #e2e8f0; text-align: center; font-size: 9pt; color: #94a3b8; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>TradeNXT — Payment & Margin System</h1>
+  <p>Developer Documentation | Version 1.0 | June 2025 | ProcurAI Technologies Pvt. Ltd.</p>
+</div>
+
+<h2>1. The Big Picture — How TradeNXT Makes Money</h2>
+
+<p>TradeNXT uses the <strong>Principal Model</strong>: it buys from vendors at their price and sells to clients at a higher price. The difference is TradeNXT's margin.</p>
+
+<div class="flow-diagram">
+<pre style="background:none;border:none;text-align:left;display:inline-block">
+┌──────────┐          ┌──────────────┐          ┌──────────┐
+│  VENDOR  │ ──₹80──▶ │   TradeNXT   │ ──₹88──▶ │  CLIENT  │
+│          │          │  (keeps ₹8)  │          │          │
+└──────────┘          └──────────────┘          └──────────┘
+</pre>
+</div>
+
+<div class="danger-box">
+<strong>Key Rule:</strong> The vendor NEVER sees ₹88 (client price). The client NEVER sees ₹80 (vendor cost).
+</div>
+
+<h2>2. The Margin Engine — 4 Layers of Price Calculation</h2>
+
+<table>
+<tr><th>Layer</th><th>What It Does</th><th>Set By</th></tr>
+<tr><td>1. Category Default</td><td>Base margin % for all items in a category</td><td>Super Admin</td></tr>
+<tr><td>2. Item Override</td><td>Custom margin for a specific product</td><td>Super Admin</td></tr>
+<tr><td>3. Client Adjustment</td><td>Discount for strategic enterprise clients</td><td>Super Admin</td></tr>
+<tr><td>4. MRP Auto-Cap</td><td>Caps price at MRP×95% (overridable per item)</td><td>System (auto)</td></tr>
+</table>
+
+<h3>Category Margin Bands</h3>
+<table>
+<tr><th>Category</th><th>Min %</th><th>Max %</th><th>Default %</th></tr>
+<tr><td>Office Supplies & Stationery</td><td>8%</td><td>12%</td><td>10%</td></tr>
+<tr><td>Housekeeping & Hygiene</td><td>10%</td><td>14%</td><td>12%</td></tr>
+<tr><td>Pantry & Beverages</td><td>6%</td><td>10%</td><td>8%</td></tr>
+<tr><td>Safety, PPE & Footwear</td><td>12%</td><td>16%</td><td>14%</td></tr>
+<tr><td>IT & Tech Accessories</td><td>8%</td><td>11%</td><td>9%</td></tr>
+<tr><td>Corporate Gifting</td><td>15%</td><td>22%</td><td>18%</td></tr>
+<tr><td>White Goods & Appliances</td><td>6%</td><td>10%</td><td>7%</td></tr>
+</table>
+
+<h3>Worked Examples</h3>
+
+<table>
+<tr><th>Item</th><th>Vendor Price</th><th>MRP</th><th>Margin</th><th>Candidate</th><th>Cap?</th><th>Display Price</th><th>Eff. Margin</th></tr>
+<tr><td>Cello Pen Pack</td><td>₹80</td><td>₹130</td><td>10%</td><td>₹88</td><td>No</td><td><strong>₹88</strong></td><td>10.0%</td></tr>
+<tr><td>Lifebuoy Soap</td><td>₹90</td><td>₹100</td><td>12%</td><td>₹100.80</td><td><span class="badge badge-amber">Capped</span></td><td><strong>₹95</strong></td><td>5.6%</td></tr>
+<tr><td>Water Bottle</td><td>₹96</td><td>₹100</td><td>12%</td><td>—</td><td><span class="badge badge-red">Suppressed</span></td><td>Not listed</td><td>N/A</td></tr>
+<tr><td>Safety Gloves</td><td>₹220</td><td>No MRP</td><td>14%</td><td>₹250.80</td><td>No</td><td><strong>₹250.80</strong></td><td>14.0%</td></tr>
+</table>
+
+<div class="highlight-box">
+<strong>95% Rule:</strong> We cap at MRP×95% (not 100%) so the display price always appears visibly lower than MRP — giving clients confidence they're getting a deal.
+</div>
+
+<div class="page-break"></div>
+
+<h2>3. The Payment Flow — On Order Delivery</h2>
+
+<pre>
+ORDER DELIVERED (automatic trigger)
+       │
+       ├──▶ Invoice auto-generated
+       │
+       ├──▶ ClientPayment record created
+       │       • Client owes TradeNXT ₹88 + GST
+       │       • Status: "invoiced"
+       │       • Due in 30 days
+       │
+       └──▶ VendorPayment record created
+               • TradeNXT owes Vendor: ₹80 - 3% fee = ₹77.60
+               • Status: "delivery_confirmed"
+               • Settlement in 3 days
+</pre>
+
+<h3>Revenue Breakdown Per Order (Example: ₹80 vendor, 10% margin, 3% platform fee)</h3>
+
+<table>
+<tr><th>Line Item</th><th>Amount</th><th>Goes To</th></tr>
+<tr><td>Client pays</td><td>₹88 + GST</td><td>TradeNXT Escrow</td></tr>
+<tr><td>Vendor receives</td><td>₹77.60</td><td>Vendor Bank</td></tr>
+<tr><td>Margin (trading spread)</td><td>₹8.00</td><td>TradeNXT Revenue</td></tr>
+<tr><td>Platform fee (3%)</td><td>₹2.40</td><td>TradeNXT Revenue</td></tr>
+<tr><td><strong>Total TradeNXT Revenue</strong></td><td><strong>₹10.40</strong></td><td></td></tr>
+</table>
+
+<h3>Timeline</h3>
+<table>
+<tr><th>Day</th><th>Event</th></tr>
+<tr><td>Day 0</td><td>Order delivered → Payment records auto-created</td></tr>
+<tr><td>Day 3</td><td>Vendor settled (₹77.60 from escrow)</td></tr>
+<tr><td>Day 30</td><td>Client payment due (₹88 + GST into escrow)</td></tr>
+</table>
+
+<h2>4. What Each Portal Shows</h2>
+
+<h3>Dashboard — Super Admin (Full Visibility)</h3>
+<table>
+<tr><th>Page</th><th>What's Shown</th></tr>
+<tr><td>/margins (Category tab)</td><td>Set margin bands per category</td></tr>
+<tr><td>/margins (Item tab)</td><td>Override margin per product + Skip MRP Cap toggle</td></tr>
+<tr><td>/margins (Client tab)</td><td>Set per-client margin discounts</td></tr>
+<tr><td>/margins (Exceptions tab)</td><td>Items where MRP cap compressed margin below floor</td></tr>
+<tr><td>/payments (Escrow widget)</td><td>Balance, margin earned, fees earned</td></tr>
+<tr><td>/payments (Receivables tab)</td><td>All client dues + Mark Paid button</td></tr>
+<tr><td>/payments (Payables tab)</td><td>All vendor dues + Confirm Delivery + Settle buttons</td></tr>
+</table>
+
+<h3>Web Portal — Client (Sees ONLY TradeNXT Price)</h3>
+<table>
+<tr><th>Page</th><th>What's Shown</th><th>What's HIDDEN</th></tr>
+<tr><td>/payments</td><td>Order #, Invoice #, Amount, GST, Total Due, Due Date, Status, Pay Now button</td><td>Vendor cost, Margin %, Margin amount</td></tr>
+</table>
+
+<h3>Vendor Portal — Vendor (Sees ONLY Their Settlement)</h3>
+<table>
+<tr><th>Page</th><th>What's Shown</th><th>What's HIDDEN</th></tr>
+<tr><td>/payments (Settlements tab)</td><td>Vendor price, Platform fee, Net payable, Settlement date</td><td>TradeNXT selling price, Margin, Client identity</td></tr>
+</table>
+
+<div class="page-break"></div>
+
+<h2>5. File Locations</h2>
+
+<h3>Backend (tradenxt-server/src/)</h3>
+<table>
+<tr><th>File</th><th>Purpose</th></tr>
+<tr><td>models/CategoryMargin.js</td><td>Category margin band schema</td></tr>
+<tr><td>models/ItemMarginOverride.js</td><td>Per-product override + skipMrpCap</td></tr>
+<tr><td>models/ClientMarginProfile.js</td><td>Per-client discount</td></tr>
+<tr><td>models/ClientPayment.js</td><td>Client receivable ledger</td></tr>
+<tr><td>models/VendorPayment.js</td><td>Vendor payable ledger</td></tr>
+<tr><td>services/marginEngine.js</td><td>4-layer price calculator</td></tr>
+<tr><td>services/paymentService.js</td><td>Auto-creates payment records on delivery</td></tr>
+<tr><td>controllers/marginController.js</td><td>CRUD for all margin configs</td></tr>
+<tr><td>controllers/paymentController.js</td><td>Payment APIs for all 3 portals</td></tr>
+<tr><td>routes/margin.js</td><td>/api/v1/margins/* endpoints</td></tr>
+<tr><td>routes/payments.js</td><td>/api/v1/payments/* endpoints</td></tr>
+</table>
+
+<h3>Frontend</h3>
+<table>
+<tr><th>Portal</th><th>File</th><th>URL</th></tr>
+<tr><td>Dashboard</td><td>pages/MarginsPage.tsx</td><td>/margins</td></tr>
+<tr><td>Dashboard</td><td>pages/PaymentsPage.tsx</td><td>/payments</td></tr>
+<tr><td>Web Portal</td><td>pages/PaymentsPage.tsx</td><td>/payments</td></tr>
+<tr><td>Vendor Portal</td><td>pages/PaymentsPage.tsx</td><td>/payments</td></tr>
+</table>
+
+<h2>6. Privacy Enforcement — How</h2>
+
+<div class="danger-box">
+<strong>This is legally critical.</strong> Leaking vendor costs to clients or client prices to vendors can break contracts and trust.
+</div>
+
+<table>
+<tr><th>Mechanism</th><th>Where</th></tr>
+<tr><td><code>.select('-vendorPrice -marginApplied')</code></td><td>Client-facing endpoint strips these fields from DB response</td></tr>
+<tr><td>VendorPayment model has no tradeNxtPrice field</td><td>Schema-level — impossible to leak what doesn't exist</td></tr>
+<tr><td>authorize([SUPER_ADMIN])</td><td>Admin-only routes require super_admin role token</td></tr>
+<tr><td>authorize([CENTRAL_ADMIN, BRANCH_ADMIN])</td><td>Client routes reject vendor tokens</td></tr>
+<tr><td>authorize([VENDOR])</td><td>Vendor routes reject client tokens</td></tr>
+</table>
+
+<h2>7. Trigger Points — Where Code Runs</h2>
+
+<p>Payment records are created <strong>automatically</strong>. Two code paths trigger it:</p>
+
+<table>
+<tr><th>Trigger</th><th>File</th><th>Function</th></tr>
+<tr><td>Admin marks order "delivered"</td><td>controllers/orderController.js</td><td>updateOrderStatus()</td></tr>
+<tr><td>Vendor marks order "delivered"</td><td>services/vendorOrderService.js</td><td>updateStatus()</td></tr>
+</table>
+
+<p>Both call → <code>services/paymentService.js → createPaymentRecordsOnDelivery(order)</code></p>
+
+<div class="highlight-box">
+<strong>Idempotent:</strong> If called twice for the same order, it checks for existing records first and skips if already created.
+</div>
+
+<h2>8. Running Tests</h2>
+
+<pre>
+cd tradenxt-server
+node tests/test-payment-flow.js
+</pre>
+
+<p>Expected: <span class="badge badge-green">70 passed, 0 failed</span></p>
+
+<p>Covers: margin math, payment creation, edge cases, route mapping, model validation, privacy boundaries, all document examples.</p>
+
+<div class="page-break"></div>
+
+<h2>9. Common Tasks for Developers</h2>
+
+<table>
+<tr><th>Task</th><th>Steps</th></tr>
+<tr><td>Add margin to new category</td><td>Dashboard → /margins → Category tab → Add → Select category, set min/max/default/floor</td></tr>
+<tr><td>Lower price for specific item</td><td>Dashboard → /margins → Item Override tab → Search product → Set lower %</td></tr>
+<tr><td>Give client a discount</td><td>Dashboard → /margins → Client Profile tab → Select client → Set negative adjustment</td></tr>
+<tr><td>Allow price above MRP</td><td>Dashboard → /margins → Item Override tab → Check "Skip MRP Cap"</td></tr>
+<tr><td>See why item isn't showing</td><td>Dashboard → /margins → Exception Report tab → Check if suppressed</td></tr>
+<tr><td>Settle a vendor payment</td><td>Dashboard → /payments → Payables tab → Confirm Delivery → Settle</td></tr>
+<tr><td>Check escrow health</td><td>Dashboard → /payments → Top summary cards</td></tr>
+</table>
+
+<h2>10. Escrow Formula</h2>
+
+<pre>
+Escrow Balance = Total Client Payments Received − Total Vendor Settlements Paid
+
+POSITIVE balance → TradeNXT has cash buffer (healthy)
+NEGATIVE balance → TradeNXT paid vendors before clients paid (needs working capital)
+</pre>
+
+<p>Design: Vendors settle in 3 days, clients pay in 30 days. Early-stage needs working capital. At scale, the float self-sustains.</p>
+
+<footer>
+  <p>TradeNXT Payment & Margin System Documentation v1.0 — ProcurAI Technologies Pvt. Ltd. — Confidential</p>
+  <p>To generate PDF: Open this HTML file in Chrome → Press Ctrl+P → Save as PDF</p>
+</footer>
+
+</body>
+</html>

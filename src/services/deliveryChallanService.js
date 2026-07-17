@@ -90,7 +90,7 @@ async function generateChallanForOrder(order, generatedByUserId) {
 
   // 8b. Generate QR code
   try {
-    const baseUrl = process.env.DASHBOARD_URL || process.env.FRONTEND_URL || 'https://tradenxt-dashboard.azurewebsites.net';
+    const baseUrl = process.env.DASHBOARD_URL || process.env.FRONTEND_URL || 'https://dashboard.tradenxt.in';
     const verificationUrl = `${baseUrl}/challans/${challan._id}`;
     const qrData = JSON.stringify({
       challanNumber: challan.challanNumber,

@@ -67,7 +67,7 @@ const login = async (req, res) => {
 
     // Vendor users must have a password set
     if (user.userType === 'vendor' && !user.password) {
-      return res.status(401).json({ error: 'Credentials not yet configured. Please contact your admin.' });
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     if (user.isLocked()) {
@@ -129,9 +129,12 @@ const login = async (req, res) => {
         role: user.role,
         displayRole: displayRole,
         userType: user.userType,
+        profileImage: user.profileImage || null,
         branchId: user.branchId,
         customerId: user.customerId?._id || user.customerId,
         companyId: user.customerId?._id || user.customerId || null,
+        companyName: user.customerId?.companyName || null,
+        branchName: null,
         canApproveOrders: user.canApproveOrders || false,
         canCreateBranches: user.canCreateBranches || false,
         mustChangePassword: user.mustChangePassword || false,
@@ -140,6 +143,34 @@ const login = async (req, res) => {
       accessToken,
       refreshToken
     };
+
+    // For any user with a branchId, fetch branch name
+    if (user.branchId) {
+      try {
+        const Customer = require('../models/Customer');
+        const branch = await Customer.findById(user.branchId).populate('parentCustomerId', 'companyName');
+        if (branch) {
+          responseData.user.branchName = branch.branchName || branch.companyName || null;
+          if (branch.parentCustomerId) {
+            responseData.user.companyName = branch.parentCustomerId.companyName || responseData.user.companyName;
+          }
+        }
+      } catch { /* non-fatal */ }
+    } else if (user.role === 'branch_admin' && user.customerId) {
+      // Fallback: branchId not set but customerId exists
+      try {
+        const Customer = require('../models/Customer');
+        const customer = user.customerId._id ? user.customerId : await Customer.findById(user.customerId).select('companyName branchName customerType parentCustomerId').populate('parentCustomerId', 'companyName');
+        if (customer) {
+          if (customer.customerType === 'branch' && customer.parentCustomerId) {
+            responseData.user.companyName = customer.parentCustomerId.companyName || customer.companyName || null;
+            responseData.user.branchName = customer.branchName || customer.companyName || null;
+          } else {
+            responseData.user.companyName = customer.companyName || null;
+          }
+        }
+      } catch { /* non-fatal */ }
+    }
 
     // Add vendor-specific fields if user is a vendor
     if (user.role === 'vendor' && user.vendorId) {
@@ -191,13 +222,38 @@ const logout = async (req, res) => {
 const getMe = async (req, res) => {
   // Re-fetch customer to get live byvEnabled value
   let byvEnabled = false;
+  let companyName = null;
+  let branchName = null;
   try {
+    const Customer = require('../models/Customer');
     const rawCustomerId = req.user.customerId;
     const customerId = rawCustomerId?._id ?? rawCustomerId;
     if (customerId) {
-      const Customer = require('../models/Customer');
-      const customer = await Customer.findById(customerId).select('settings.byvEnabled');
+      const customer = await Customer.findById(customerId).select('settings.byvEnabled companyName');
       byvEnabled = customer?.settings?.byvEnabled || false;
+      companyName = customer?.companyName || null;
+    }
+    // For any user with a branchId, get branch name and parent company name
+    if (req.user.branchId) {
+      const branchIdVal = req.user.branchId?._id || req.user.branchId;
+      const branch = await Customer.findById(branchIdVal).populate('parentCustomerId', 'companyName');
+      if (branch) {
+        branchName = branch.branchName || branch.companyName || null;
+        if (branch.parentCustomerId) {
+          companyName = branch.parentCustomerId.companyName || companyName;
+        }
+      }
+    } else if (req.user.role === 'branch_admin' && !req.user.branchId && customerId) {
+      // Fallback: branchId not set but customerId exists
+      const customer = await Customer.findById(customerId).select('companyName branchName customerType parentCustomerId').populate('parentCustomerId', 'companyName');
+      if (customer) {
+        if (customer.customerType === 'branch' && customer.parentCustomerId) {
+          companyName = customer.parentCustomerId.companyName || customer.companyName || null;
+          branchName = customer.branchName || customer.companyName || null;
+        } else {
+          companyName = customer.companyName || null;
+        }
+      }
     }
   } catch { /* non-fatal */ }
 
@@ -217,15 +273,129 @@ const getMe = async (req, res) => {
       email: req.user.email,
       firstName: req.user.firstName,
       lastName: req.user.lastName,
+      phone: req.user.phone || '',
+      profileImage: req.user.profileImage || null,
       role: req.user.role,
       displayRole: displayRole,
       userType: req.user.userType,
       branchId: req.user.branchId,
       customerId: req.user.customerId?._id ?? req.user.customerId,
       locationAccess: req.user.locationAccess,
+      companyName,
+      branchName,
       byvEnabled
     }
   });
+};
+
+const updateProfile = async (req, res) => {
+  try {
+    const { firstName, lastName, phone, profileImage } = req.body;
+    const updateData = {};
+    if (firstName !== undefined) updateData.firstName = firstName.trim();
+    if (lastName !== undefined) updateData.lastName = lastName.trim();
+    if (phone !== undefined) updateData.phone = phone.trim();
+    if (profileImage !== undefined) updateData.profileImage = profileImage;
+
+    // Validate
+    if (updateData.firstName !== undefined && !updateData.firstName) {
+      return res.status(400).json({ error: 'First name is required' });
+    }
+    if (updateData.lastName !== undefined && !updateData.lastName) {
+      return res.status(400).json({ error: 'Last name is required' });
+    }
+    if (updateData.phone && !/^[0-9]{10}$/.test(updateData.phone)) {
+      return res.status(400).json({ error: 'Phone must be exactly 10 digits' });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      updateData,
+      { new: true, runValidators: true }
+    ).select('-password');
+
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    res.json({ success: true, message: 'Profile updated successfully', user: {
+      id: user._id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone || '',
+      profileImage: user.profileImage || null,
+      role: user.role
+    }});
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update profile' });
+  }
+};
+
+const uploadAvatar = async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+    const { uploadToS3 } = require('../services/s3Storage');
+    const result = await uploadToS3(req.file, 'profile-avatars');
+    const imageUrl = typeof result === 'string' ? result : result.url;
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { profileImage: imageUrl },
+      { new: true }
+    ).select('-password');
+
+    res.json({ success: true, profileImage: user.profileImage });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to upload avatar' });
+  }
+};
+
+const getAvatarUploadUrl = async (req, res) => {
+  try {
+    const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
+    const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+
+    const bucketName = process.env.AWS_S3_BUCKET_NAME;
+    const region = process.env.AWS_S3_REGION || 'ap-south-1';
+
+    if (!bucketName) {
+      return res.status(500).json({ error: 'S3 not configured' });
+    }
+
+    const fileName = `profile-avatars/${Date.now()}-${req.user._id}.jpg`;
+    const s3Client = new S3Client({ region });
+
+    const command = new PutObjectCommand({
+      Bucket: bucketName,
+      Key: fileName,
+      ContentType: req.query.contentType || 'image/jpeg',
+    });
+
+    const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+    const publicUrl = `https://${bucketName}.s3.${region}.amazonaws.com/${fileName}`;
+
+    res.json({ success: true, uploadUrl, publicUrl });
+  } catch (error) {
+    console.error('Presigned URL error:', error);
+    res.status(500).json({ error: 'Failed to generate upload URL' });
+  }
+};
+
+const confirmAvatar = async (req, res) => {
+  try {
+    const { imageUrl } = req.body;
+    if (!imageUrl) return res.status(400).json({ error: 'imageUrl is required' });
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { profileImage: imageUrl },
+      { new: true }
+    ).select('-password');
+
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    res.json({ success: true, profileImage: user.profileImage });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update avatar' });
+  }
 };
 
 const changePassword = async (req, res) => {
@@ -256,10 +426,50 @@ const changePassword = async (req, res) => {
   }
 };
 
+const adminLogin = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    const adminEmail = process.env.ADMIN_EMAIL || 'admin@tradenxt.com';
+    const adminPassword = process.env.ADMIN_PASSWORD || 'tradenxt123';
+
+    if (email !== adminEmail || password !== adminPassword) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    const { accessToken, refreshToken } = generateTokens('admin');
+    return res.json({
+      success: true,
+      message: 'Login successful',
+      token: accessToken,
+      user: {
+        id: 'admin',
+        email: 'admin@tradenxt.com',
+        firstName: 'TradeNXT',
+        lastName: 'Admin',
+        name: 'TradeNXT Admin',
+        role: 'super_admin',
+        displayRole: 'Super Admin',
+        userType: 'super_admin',
+        companyId: null
+      },
+      accessToken,
+      refreshToken
+    });
+  } catch (error) {
+    console.error('Admin login error:', error);
+    res.status(500).json({ error: 'An error occurred during login. Please try again.' });
+  }
+};
+
 module.exports = {
   login,
+  adminLogin,
   refreshToken,
   logout,
   getMe,
-  changePassword
+  changePassword,
+  updateProfile,
+  uploadAvatar,
+  getAvatarUploadUrl,
+  confirmAvatar
 };

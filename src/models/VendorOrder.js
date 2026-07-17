@@ -115,6 +115,7 @@ const vendorOrderSchema = new mongoose.Schema({
     city: String,
     state: String,
     pincode: String,
+    country: { type: String, default: 'India' },
     contactPerson: String,
     contactPhone: String
   },
@@ -158,12 +159,19 @@ const vendorOrderSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-// Auto-generate vendor order number using collision-safe timestamp+random
+// Auto-generate vendor order number with retry on duplicate
 vendorOrderSchema.pre('save', async function(next) {
   if (!this.vendorOrderNumber) {
-    const ts = Date.now().toString().slice(-6);
-    const random = Math.random().toString(36).substring(2, 5).toUpperCase();
-    this.vendorOrderNumber = `VO-${ts}${random}`;
+    const year = new Date().getFullYear();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const count = await mongoose.model('VendorOrder').countDocuments();
+      const candidate = `VO-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
+      const exists = await mongoose.model('VendorOrder').exists({ vendorOrderNumber: candidate });
+      if (!exists) { this.vendorOrderNumber = candidate; break; }
+    }
+    if (!this.vendorOrderNumber) {
+      this.vendorOrderNumber = `VO-${year}-TNXT-${Date.now()}`;
+    }
   }
   
   // Calculate SLA deadlines on creation

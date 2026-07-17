@@ -1,6 +1,9 @@
 const Customer = require('../models/Customer');
 const User = require('../models/User');
-const { uploadToS3, getSignedUrl } = require('../services/fileUpload');
+const Product = require('../models/Product');
+const CustomerProductCatalog = require('../models/CustomerProductCatalog');
+const InvoiceSetting = require('../models/InvoiceSetting');
+const { uploadToS3, getSignedUrl } = require('../services/s3Storage');
 const { sendWelcomeEmail, sendOnboardingStepEmail, sendUserCreatedEmail } = require('../services/emailService');
 const { generateSecurePassword } = require('../utils/generatePassword');
 const { USER_ROLES } = require('../config/constants');
@@ -20,16 +23,50 @@ const createCustomer = async (req, res) => {
     await customer.save();
     console.log('Customer saved:', customer._id);
 
+    // Auto-create InvoiceSetting if paymentTerms provided in settings
+    if (customerData.settings?.paymentTerms) {
+      try {
+        const termsMap = { advance: 'Immediate', immediate: 'Immediate', net_15: 'Net 15', net_30: 'Net 30', net_45: 'Net 45', net_60: 'Net 60' };
+        const mappedTerms = termsMap[customerData.settings.paymentTerms] || 'Net 30';
+        await InvoiceSetting.findOneAndUpdate(
+          { customerId: customer._id },
+          { customerId: customer._id, paymentTerms: mappedTerms, isActive: true },
+          { upsert: true, new: true }
+        );
+      } catch (isErr) {
+        console.error('[InvoiceSetting] create on customer onboard failed (non-fatal):', isErr.message);
+      }
+    }
+
+    // Assign all existing active products to this new customer's catalog
+    const products = await Product.find({ isActive: true }).select('_id pricing.basePrice').lean();
+    if (products.length) {
+      const ops = products.map(p => ({
+        updateOne: {
+          filter: { customerId: customer._id, productId: p._id },
+          update: { $setOnInsert: { customerId: customer._id, productId: p._id, customPrice: p.pricing?.basePrice || 0, isActive: true } },
+          upsert: true
+        }
+      }));
+      await CustomerProductCatalog.bulkWrite(ops);
+    }
+
     // Create users if provided
     const createdUsers = [];
     if (users && users.length > 0) {
       console.log('Creating users:', JSON.stringify(users, null, 2));
       for (const userData of users) {
         try {
-          // Skip user if password is missing
           if (!userData.password || userData.password.trim() === '') {
             console.error('User creation failed — empty password for:', userData.email);
             return res.status(400).json({ error: `Password is required for user ${userData.email}. Please go back to the Users step and enter a password.` });
+          }
+          // Avoid duplicates — check by email first
+          const existing = await User.findOne({ email: userData.email });
+          if (existing) {
+            createdUsers.push(existing._id);
+            console.log('User already exists, skipping:', userData.email);
+            continue;
           }
           const user = new User({
             email: userData.email,
@@ -39,7 +76,7 @@ const createCustomer = async (req, res) => {
             role: userData.role,
             userType: userData.role,
             customerId: customer._id,
-            phone: customerData.contactDetails.phone
+            phone: userData.phone || customerData.contactDetails.phone
           });
           await user.save();
           createdUsers.push(user._id);
@@ -95,10 +132,13 @@ const getCustomers = async (req, res) => {
       .skip((page - 1) * limit)
       .sort({ createdAt: -1 });
 
-    // Get users for each customer
+    // Get users for each customer — branch users live under customerId=parent + branchId=branch
     const customersWithUsers = await Promise.all(
       customers.map(async (customer) => {
-        const users = await User.find({ customerId: customer._id }).select('-password');
+        const userQuery = customer.customerType === 'branch'
+          ? { branchId: customer._id }
+          : { customerId: customer._id, $or: [{ branchId: null }, { branchId: { $exists: false } }] };
+        const users = await User.find(userQuery).select('-password');
         return {
           ...customer.toObject(),
           users
@@ -130,14 +170,17 @@ const getCustomer = async (req, res) => {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
-    // Get users for this customer
-    const users = await User.find({ customerId: customer._id }).select('-password');
+    // HQ: only users with no branchId. Branch: only users with branchId = this branch
+    const userQuery = customer.customerType === 'branch'
+      ? { branchId: customer._id }
+      : { customerId: customer._id, $or: [{ branchId: null }, { branchId: { $exists: false } }] };
+    const users = await User.find(userQuery).select('-password').populate('branchId', 'branchName branchCode');
 
     // Generate signed URLs for documents
-    const documentsWithUrls = customer.documents.map(doc => ({
+    const documentsWithUrls = await Promise.all(customer.documents.map(async doc => ({
       ...doc.toObject(),
-      downloadUrl: getSignedUrl(doc.filePath)
-    }));
+      downloadUrl: await getSignedUrl(doc.filePath)
+    })));
 
     res.json({
       ...customer.toObject(),
@@ -153,14 +196,28 @@ const updateCustomer = async (req, res) => {
   try {
     const { users, ...customerData } = req.body;
     
-    const customer = await Customer.findByIdAndUpdate(
-      req.params.id,
-      customerData,
-      { new: true, runValidators: true }
-    );
+    const customer = await Customer.findById(req.params.id);
 
     if (!customer) {
       return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    Object.assign(customer, customerData);
+    await customer.save();
+
+    // Auto-create/update InvoiceSetting if paymentTerms provided in settings
+    if (customerData.settings?.paymentTerms) {
+      try {
+        const termsMap = { advance: 'Immediate', immediate: 'Immediate', net_15: 'Net 15', net_30: 'Net 30', net_45: 'Net 45', net_60: 'Net 60' };
+        const mappedTerms = termsMap[customerData.settings.paymentTerms] || 'Net 30';
+        await InvoiceSetting.findOneAndUpdate(
+          { customerId: customer._id },
+          { customerId: customer._id, paymentTerms: mappedTerms, isActive: true },
+          { upsert: true, new: true }
+        );
+      } catch (isErr) {
+        console.error('[InvoiceSetting] update on customer edit failed (non-fatal):', isErr.message);
+      }
     }
 
     // Handle user updates if provided
@@ -185,12 +242,13 @@ const updateCustomer = async (req, res) => {
             const user = await User.findById(userData._id);
             
             if (user) {
-              // Update fields
               user.firstName = userData.firstName;
               user.lastName = userData.lastName;
               user.email = cleanEmail;
               user.role = mappedRole;
+              user.userType = mappedRole;
               user.locationAccess = userData.locationAccess;
+              if (userData.phone) user.phone = userData.phone;
               
               // Only update password if explicitly provided and not empty
               if (userData.password && userData.password.trim() !== '') {
@@ -201,20 +259,42 @@ const updateCustomer = async (req, res) => {
               await user.save();
             }
           } else {
-            // Create new user
+            // Create new user — but check by email first to avoid duplicates
             console.log('Creating new user:', cleanEmail);
-            const user = new User({
-              email: cleanEmail,
-              password: userData.password || Math.random().toString(36).slice(-8),
-              firstName: userData.firstName,
-              lastName: userData.lastName,
-              role: mappedRole,
-              userType: mappedRole,
-              customerId: customer._id,
-              locationAccess: userData.locationAccess
-            });
-            await user.save();
-            console.log('New user created:', user._id);
+            const existing = await User.findOne({ email: cleanEmail });
+            if (existing) {
+              existing.firstName = userData.firstName;
+              existing.lastName = userData.lastName;
+              existing.role = mappedRole;
+              existing.userType = mappedRole;
+              existing.locationAccess = userData.locationAccess;
+              if (userData.phone) existing.phone = userData.phone;
+              if (userData.password && userData.password.trim() !== '') {
+                existing.password = userData.password;
+              }
+              await existing.save();
+              console.log('Existing user updated by email:', cleanEmail);
+            } else {
+              const userPayload = {
+                email: cleanEmail,
+                password: userData.password || Math.random().toString(36).slice(-8),
+                firstName: userData.firstName,
+                lastName: userData.lastName,
+                phone: userData.phone || '',
+                role: mappedRole,
+                userType: mappedRole,
+                locationAccess: userData.locationAccess
+              };
+              if (customer.customerType === 'branch') {
+                userPayload.customerId = customer.mainAdminId || customer.parentCustomerId;
+                userPayload.branchId = customer._id;
+              } else {
+                userPayload.customerId = customer._id;
+              }
+              const user = new User(userPayload);
+              await user.save();
+              console.log('New user created:', user._id);
+            }
           }
         } catch (userError) {
           console.error('Error processing user:', userError.message);
@@ -303,12 +383,20 @@ const createUser = async (req, res) => {
     }
 
     const tempPassword = generateSecurePassword();
+
+    // If creating under a branch, set customerId to parent and branchId to this branch
+    const userData = { ...req.body, password: tempPassword };
+    if (customer.customerType === 'branch') {
+      userData.customerId = customer.mainAdminId || customer.parentCustomerId;
+      userData.branchId = customer._id;
+      userData.role = userData.role || 'central_admin';
+      userData.userType = userData.role;
+    } else {
+      userData.customerId = customer._id;
+      userData.userType = userData.role || userData.userType;
+    }
     
-    const user = new User({
-      ...req.body,
-      customerId: customer._id,
-      password: tempPassword
-    });
+    const user = new User(userData);
     await user.save();
 
     res.status(201).json({
@@ -334,17 +422,29 @@ const getCustomerUsers = async (req, res) => {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
-    const users = await User.find({ customerId: customer._id }).select('-password');
+    // If this is a branch, find users by branchId; otherwise by customerId (HQ only, exclude branch users)
+    const query = customer.customerType === 'branch'
+      ? { branchId: customer._id }
+      : { customerId: customer._id, $or: [{ branchId: null }, { branchId: { $exists: false } }] };
+
+    const users = await User.find(query)
+      .select('-password')
+      .populate('branchId', 'branchName branchCode');
 
     res.json({
       users: users.map(user => ({
         _id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
         name: `${user.firstName} ${user.lastName}`,
         email: user.email,
         phone: user.phone,
         role: user.role,
+        userType: user.userType,
         customerId: user.customerId,
+        branchId: user.branchId,
         branchIds: user.branchIds || [],
+        profileImage: user.profileImage || null,
         isActive: user.isActive,
         createdAt: user.createdAt
       }))
@@ -362,35 +462,39 @@ const updateCustomerUser = async (req, res) => {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
-    const user = await User.findOneAndUpdate(
-      { _id: req.params.userId, customerId: customer._id },
-      {
-        firstName: req.body.name?.split(' ')[0] || req.body.firstName,
-        lastName: req.body.name?.split(' ').slice(1).join(' ') || req.body.lastName,
-        email: req.body.email,
-        phone: req.body.phone,
-        role: req.body.role,
-        branchIds: req.body.branchIds
-      },
-      { new: true, runValidators: true }
-    ).select('-password');
+    const user = await User.findOne({ _id: req.params.userId, customerId: customer._id });
 
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
 
+    user.firstName = req.body.name?.split(' ')[0] || req.body.firstName || user.firstName;
+    user.lastName = req.body.name?.split(' ').slice(1).join(' ') || req.body.lastName || user.lastName;
+    user.email = req.body.email || user.email;
+    if (req.body.phone) user.phone = req.body.phone;
+    if (req.body.role) {
+      user.role = req.body.role;
+      user.userType = req.body.role;
+    }
+    if (req.body.branchIds) user.branchIds = req.body.branchIds;
+    if (req.body.password && req.body.password.trim()) user.password = req.body.password;
+
+    await user.save();
+    const u = user.toObject();
+    delete u.password;
+
     res.json({
       message: 'User updated successfully',
       user: {
-        _id: user._id,
-        name: `${user.firstName} ${user.lastName}`,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        customerId: user.customerId,
-        branchIds: user.branchIds || [],
-        isActive: user.isActive,
-        createdAt: user.createdAt
+        _id: u._id,
+        name: `${u.firstName} ${u.lastName}`,
+        email: u.email,
+        phone: u.phone,
+        role: u.role,
+        customerId: u.customerId,
+        branchIds: u.branchIds || [],
+        isActive: u.isActive,
+        createdAt: u.createdAt
       }
     });
   } catch (error) {

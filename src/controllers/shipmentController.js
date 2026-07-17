@@ -1,6 +1,6 @@
 const shipmentService = require('../services/shipmentService');
 const Shipment = require('../models/Shipment');
-const { uploadToAzure } = require('../services/fileUpload');
+const { uploadToS3 } = require('../services/s3Storage');
 
 /**
  * Create shipment
@@ -120,7 +120,7 @@ exports.updateShipmentStatus = async (req, res) => {
 };
 
 /**
- * Add tracking update
+ * Add tracking updates
  */
 exports.addTrackingUpdate = async (req, res) => {
   try {
@@ -155,12 +155,12 @@ exports.markDelivered = async (req, res) => {
     // Handle file uploads if present
     if (req.files) {
       if (req.files.receiverSignature) {
-        const signatureUrl = await uploadToAzure(req.files.receiverSignature[0], 'pod-signatures');
+        const signatureUrl = await uploadToS3(req.files.receiverSignature[0], 'pod-signatures');
         podData.receiverSignature = typeof signatureUrl === 'string' ? signatureUrl : signatureUrl.url;
       }
 
       if (req.files.deliveryPhoto) {
-        const photoUrl = await uploadToAzure(req.files.deliveryPhoto[0], 'pod-photos');
+        const photoUrl = await uploadToS3(req.files.deliveryPhoto[0], 'pod-photos');
         podData.deliveryPhoto = typeof photoUrl === 'string' ? photoUrl : photoUrl.url;
       }
     }

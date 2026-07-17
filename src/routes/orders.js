@@ -16,7 +16,7 @@ const {
   approveQuote
 } = require('../controllers/orderController');
 const { authenticate, authorize, hidePricingForBranchAdmin, filterBranchData, preventCrossBranchAccess } = require('../middleware/auth');
-const { upload } = require('../services/fileUpload');
+const { upload } = require('../services/s3Storage');
 const { 
   validate, 
   orderApprovalSchema,
@@ -117,10 +117,18 @@ router.get('/pending-approval',
         approvalStatus: 'pending'
       };
 
-      // Central admins only see orders for their own customer
+      // Central admins only see orders for their own customer + branch scope
       if (userRole === 'central_admin' && req.user.customerId) {
         const cid = req.user.customerId._id || req.user.customerId;
         query.customerId = cid;
+        // HQ central admin: only orders with branchId null (HQ-level)
+        // Branch central admin: only orders with their branchId
+        const userBranchId = req.user.branchId?._id || req.user.branchId || null;
+        if (userBranchId) {
+          query.branchId = userBranchId;
+        } else {
+          query.branchId = null;
+        }
       }
 
       const orders = await Order.find(query)

@@ -1,6 +1,6 @@
 const path = require('path');
 const env = process.env.NODE_ENV || 'local';
-// override: false ensures Azure App Settings (already in process.env) take priority
+// override: false ensures environment variables (already in process.env) take priority
 // .env file values are only used as fallback defaults
 require('dotenv').config({ path: path.resolve(__dirname, '..', `.env.${env}`), override: false });
 const express = require('express');
@@ -50,14 +50,48 @@ const clientVendorRoutes = require('./routes/clientVendor');
 const invoiceSettingRoutes = require('./routes/invoiceSettings');
 const paymentCycleRoutes = require('./routes/paymentCycles');
 const tatRoutes = require('./routes/tat.routes');
+const marginRoutes = require('./routes/margin');
+const paymentsRoutes = require('./routes/payments');
+const walletRoutes = require('./routes/wallet');
+const imageRoutes = require('./routes/images');
+const chatbotRoutes = require('./chatbot/routes');
 
 const app = express();
+
+// Swagger API docs — only loaded and served in local/development (reduces production memory & startup)
+if (env === 'local' || env === 'development') {
+  const swaggerUi = require('swagger-ui-express');
+  const swaggerSpec = require('./config/swagger');
+
+  app.get('/swagger-token', (req, res) => {
+    const token = process.env.SWAGGER_DEV_TOKEN;
+    if (!token) return res.status(404).json({ error: 'SWAGGER_DEV_TOKEN not set in env' });
+    res.json({ token });
+  });
+
+  app.use('/swagger', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+    swaggerOptions: { persistAuthorization: true },
+    customJsStr: `
+      fetch('/swagger-token').then(r => r.json()).then(data => {
+        if (data.token && window.ui) {
+          window.ui.preauthorizeApiKey('bearerAuth', data.token);
+          console.log('[Swagger] Auto-authorized via SWAGGER_DEV_TOKEN');
+        }
+      }).catch(() => {});
+    `
+  }));
+  app.get('/swagger.json', (req, res) => res.json(swaggerSpec));
+}
 
 // Connect to database
 connectDB().then(async () => {
   // Drop old global unique email index (replaced by compound email+vendorClientId)
   const dropOldEmailIndex = require('./migrations/dropOldEmailIndex');
   await dropOldEmailIndex();
+
+  // Migrate InvoiceSetting: remove vendorId, deduplicate
+  const migrateInvoiceSettings = require('./migrations/migrateInvoiceSettings');
+  await migrateInvoiceSettings();
 
   const { autoSeedDatabase } = require('./utils/autoSeed');
   await autoSeedDatabase();
@@ -66,18 +100,27 @@ connectDB().then(async () => {
   startSLAMonitoring();
 });
 
-// Security middleware
+// Security middleware — relax CSP only in dev for Swagger UI
+const cspDirectives = {
+  ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+  'img-src': ["'self'", 'data:', 'blob:', 'https://*.s3.ap-south-1.amazonaws.com', 'https://images.unsplash.com', 'https://d1843be6r77jim.cloudfront.net'],
+};
+if (env === 'local' || env === 'development') {
+  cspDirectives['img-src'].push('http://localhost:*');
+  cspDirectives['script-src'] = ["'self'", "'unsafe-inline'", "'unsafe-eval'"];
+  cspDirectives['style-src'] = ["'self'", "'unsafe-inline'"];
+}
 app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-      'img-src': ["'self'", 'data:', 'blob:', 'http://localhost:*', 'https://*.blob.core.windows.net', 'https://images.unsplash.com'],
-    },
-  },
+  contentSecurityPolicy: { directives: cspDirectives },
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 app.use(cors({
-  origin: '*',
+  origin: function(origin, callback) {
+    // Allow requests with no origin (mobile apps, curl, etc.)
+    if (!origin) return callback(null, true);
+    // Allow all origins in development, or whitelist in production
+    return callback(null, true);
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
@@ -148,6 +191,11 @@ app.use('/api/v1/client-vendor', clientVendorRoutes);
 app.use('/api/v1/invoice-settings', invoiceSettingRoutes);
 app.use('/api/v1/payment-cycles', paymentCycleRoutes);
 app.use('/api/v1', tatRoutes);
+app.use('/api/v1/margins', marginRoutes);
+app.use('/api/v1/payments', paymentsRoutes);
+app.use('/api/v1/wallet', walletRoutes);
+app.use('/api/v1/images', imageRoutes);
+app.use('/api/v1/chatbot', chatbotRoutes);
 
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');

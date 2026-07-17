@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const { sendEmail } = require('../services/emailService');
 const { generateSecurePassword } = require('../utils/generatePassword');
 const { USER_ROLES } = require('../config/constants');
+const { createDefaultVendorMapping } = require('../services/vendorMappingService');
 
 // Handles hardcoded 'admin' string which is not a valid ObjectId
 const toObjectId = (id) => {
@@ -23,11 +24,6 @@ exports.createRequest = async (req, res) => {
         !warehouseAddress?.street || !warehouseAddress?.city ||
         !warehouseAddress?.state || !warehouseAddress?.pincode) {
       return res.status(400).json({ success: false, error: 'Missing required fields' });
-    }
-
-    // Must have at least selected categories or custom categories text
-    if ((!categories || categories.length === 0) && !customCategories?.trim()) {
-      return res.status(400).json({ success: false, error: 'Please select or describe at least one category' });
     }
 
     const existing = await VendorRequest.findOne({
@@ -286,6 +282,13 @@ exports.updateStatus = async (req, res) => {
         isActive: true,
       });
       await user.save();
+
+      // Auto-create VendorMapping with all categories + all India
+      try {
+        await createDefaultVendorMapping(vendor._id, request.categories[0]?.leadTimeDays || 7);
+      } catch (mappingErr) {
+        console.error('[VendorRequest VendorMapping] Failed to create (non-fatal):', mappingErr.message);
+      }
 
       request.status = 'approved';
       request.vendorId = vendor._id;

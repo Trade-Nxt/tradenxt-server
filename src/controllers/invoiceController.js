@@ -16,36 +16,35 @@ exports.generateInvoice = async (req, res) => {
       return res.status(404).json({ error: 'Order not found' });
     }
 
-    // Determine the vendor ID from order
-    const resolvedVendorId = order.assignedVendorId || (order.vendors?.length > 0 ? order.vendors[0].vendorId : null);
-
-    if (!paymentTerms && order.customerId && resolvedVendorId) {
-      // Try direct customerId first
-      let setting = await InvoiceSetting.findOne({ customerId: order.customerId, vendorId: resolvedVendorId, isActive: true });
-      // If not found and order has a branchId, try with the main parent customer
+    if (!paymentTerms && order.customerId) {
+      // Check branch first, then parent
+      let lookupId = order.branchId || order.customerId;
+      let setting = await InvoiceSetting.findOne({ customerId: lookupId, isActive: true });
       if (!setting && order.branchId) {
         const Customer = require('../models/Customer');
-        const branch = await Customer.findById(order.branchId || order.customerId).select('parentCustomerId mainAdminId');
+        const branch = await Customer.findById(order.branchId).select('parentCustomerId mainAdminId');
         const parentId = branch?.parentCustomerId || branch?.mainAdminId;
-        if (parentId) {
-          setting = await InvoiceSetting.findOne({ customerId: parentId, vendorId: resolvedVendorId, isActive: true });
-        }
+        if (parentId) setting = await InvoiceSetting.findOne({ customerId: parentId, isActive: true });
       }
-      if (setting) {
-        paymentTerms = setting.paymentTerms;
-      }
+      if (setting) paymentTerms = setting.paymentTerms;
     }
     if (!paymentTerms) paymentTerms = 'Net 30';
+
+    // Determine the vendor ID from order (for setting vendorId on invoice)
+    const resolvedVendorId = order.assignedVendorId || (order.vendors?.length > 0 ? order.vendors[0].vendorId : null);
 
     const invoiceableStatuses = ['approved', 'processing', 'placed', 'shipped', 'delivered'];
     if (!invoiceableStatuses.includes(order.status)) {
       return res.status(400).json({ error: 'Invoice can only be generated for approved, processing, shipped or delivered orders' });
     }
 
-    // Check if invoice already exists
-    const existingInvoice = await Invoice.findOne({ orderId });
+    // Check if invoice already exists — return it instead of erroring
+    const existingInvoice = await Invoice.findOne({ orderId }).populate('customerId').populate('branchId').populate('orderId');
     if (existingInvoice) {
-      return res.status(400).json({ error: 'Invoice already exists for this order' });
+      return res.status(200).json({ 
+        message: 'Invoice already exists for this order',
+        invoice: existingInvoice 
+      });
     }
 
     // Calculate due date based on payment terms
@@ -210,11 +209,34 @@ exports.getAllInvoices = async (req, res) => {
     
     const filter = {};
     if (status) filter.status = status;
-    if (customerId) filter.customerId = customerId;
+
+    const role = req.user.role || req.user.userType;
+    if (role === 'branch_admin') {
+      // Branch admins see single invoices for their orders + consolidated invoices for their branch
+      const myOrderIds = await Order.find({ placedBy: req.user._id }).select('_id').lean();
+      const userBranchId = req.user.branchId?._id || req.user.branchId || null;
+      filter.$or = [
+        { orderId: { $in: myOrderIds.map(o => o._id) } },
+        { invoiceType: 'consolidated', branchId: userBranchId }
+      ];
+    } else if (role === 'central_admin') {
+      // Central admin sees invoices for their customer scope
+      const custId = req.user.customerId?._id || req.user.customerId;
+      filter.customerId = custId;
+      const userBranchId = req.user.branchId?._id || req.user.branchId || null;
+      if (userBranchId) {
+        // Branch-level central admin: only their branch
+        filter.branchId = userBranchId;
+      }
+      // HQ-level central admin (no branchId): sees all invoices for their customerId (all branches + HQ)
+    } else if (role === 'super_admin') {
+      if (customerId) filter.customerId = customerId;
+    }
 
     const invoices = await Invoice.find(filter)
       .populate('customerId', 'companyName')
-      .populate('orderId', 'orderNumber')
+      .populate({ path: 'orderId', select: 'orderNumber placedBy', populate: { path: 'placedBy', select: 'firstName lastName userType' } })
+      .populate('orderIds', 'orderNumber')
       .sort({ createdAt: -1 })
       .limit(limit * 1)
       .skip((page - 1) * limit);
@@ -239,16 +261,17 @@ exports.getInvoiceById = async (req, res) => {
     const invoice = await Invoice.findById(req.params.id)
       .populate('customerId')
       .populate('branchId')
-      .populate('orderId');
+      .populate('orderId')
+      .populate('orderIds', 'orderNumber orderType status totals createdAt deliveryChallanNumber');
 
     if (!invoice) {
       return res.status(404).json({ error: 'Invoice not found' });
     }
 
-    // Manually populate generatedBy, handling hardcoded admin
+    // Manually populate generatedBy, handling hardcoded admin/system
     const populatedInvoice = invoice.toObject();
     
-    if (populatedInvoice.generatedBy && populatedInvoice.generatedBy !== 'admin') {
+    if (populatedInvoice.generatedBy && populatedInvoice.generatedBy !== 'admin' && populatedInvoice.generatedBy !== 'system') {
       try {
         const User = require('../models/User');
         const user = await User.findById(populatedInvoice.generatedBy).select('firstName lastName email');
@@ -264,6 +287,13 @@ exports.getInvoiceById = async (req, res) => {
         firstName: 'TradeNXT',
         lastName: 'Admin',
         email: 'admin@tradenxt.com'
+      };
+    } else if (populatedInvoice.generatedBy === 'system') {
+      populatedInvoice.generatedBy = {
+        _id: 'system',
+        firstName: 'System',
+        lastName: 'Auto',
+        email: 'system@tradenxt.com'
       };
     }
 
@@ -300,10 +330,10 @@ exports.getInvoiceByOrderId = async (req, res) => {
       });
     }
 
-    // Manually populate generatedBy, handling hardcoded admin
+    // Manually populate generatedBy, handling hardcoded admin/system
     const populatedInvoice = invoice.toObject();
     
-    if (populatedInvoice.generatedBy && populatedInvoice.generatedBy !== 'admin') {
+    if (populatedInvoice.generatedBy && populatedInvoice.generatedBy !== 'admin' && populatedInvoice.generatedBy !== 'system') {
       try {
         const User = require('../models/User');
         const user = await User.findById(populatedInvoice.generatedBy).select('firstName lastName email');
@@ -319,6 +349,13 @@ exports.getInvoiceByOrderId = async (req, res) => {
         firstName: 'TradeNXT',
         lastName: 'Admin',
         email: 'admin@tradenxt.com'
+      };
+    } else if (populatedInvoice.generatedBy === 'system') {
+      populatedInvoice.generatedBy = {
+        _id: 'system',
+        firstName: 'System',
+        lastName: 'Auto',
+        email: 'system@tradenxt.com'
       };
     }
 
@@ -438,6 +475,37 @@ exports.getInvoiceChallans = async (req, res) => {
       .populate('orderId', 'orderNumber orderType status');
 
     res.json({ success: true, data: challans });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Manually trigger consolidated invoice generation (super_admin only)
+exports.triggerConsolidatedInvoicing = async (req, res) => {
+  try {
+    const { runConsolidatedInvoicing } = require('../services/consolidatedInvoiceService');
+    const results = await runConsolidatedInvoicing();
+    res.json({ success: true, data: results });
+  } catch (err) {
+    console.error('Manual consolidated invoicing error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// Get orders covered by a consolidated invoice
+exports.getConsolidatedOrders = async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+    if (invoice.invoiceType !== 'consolidated') {
+      return res.status(400).json({ error: 'Not a consolidated invoice' });
+    }
+
+    const orders = await Order.find({ _id: { $in: invoice.orderIds } })
+      .select('orderNumber orderType status totals createdAt deliveryChallanNumber assignedVendorName')
+      .sort({ createdAt: -1 });
+
+    res.json({ success: true, data: orders });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

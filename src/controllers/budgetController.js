@@ -48,7 +48,7 @@ const allocateBranchBudget = async (req, res) => {
 // Get main customer budget overview
 const getMainBudget = async (req, res) => {
   try {
-    const customerId = req.user.customerId;
+    const customerId = req.user.customerId?._id || req.user.customerId;
     const userRole = req.user.role;
     
     // If admin user, show all budgets across all customers
@@ -78,6 +78,26 @@ const getMainBudget = async (req, res) => {
       return res.status(400).json({ error: 'Customer ID not found' });
     }
 
+    const Order = require('../models/Order');
+
+    // Get HQ budget (budgetType: 'main')
+    const hqBudget = await Budget.findOne({
+      customerId,
+      budgetType: 'main',
+      isActive: true
+    });
+
+    // Compute HQ usedAmount from delivered orders
+    if (hqBudget) {
+      const hqResult = await Order.aggregate([
+        { $match: { customerId, branchId: null, status: 'delivered' } },
+        { $group: { _id: null, total: { $sum: '$totals.grandTotal' } } }
+      ]);
+      hqBudget.usedAmount = hqResult[0]?.total || 0;
+      hqBudget.availableAmount = hqBudget.allocatedAmount - hqBudget.usedAmount;
+      await hqBudget.save();
+    }
+
     // Get all branch budgets
     const branchBudgets = await Budget.find({
       customerId,
@@ -85,9 +105,22 @@ const getMainBudget = async (req, res) => {
       isActive: true
     }).populate('branchId', 'branchName branchCode');
 
-    // Calculate totals
-    const totalAllocated = branchBudgets.reduce((sum, b) => sum + b.allocatedAmount, 0);
-    const totalUsed = branchBudgets.reduce((sum, b) => sum + b.usedAmount, 0);
+    // Compute usedAmount for each branch budget
+    for (const bb of branchBudgets) {
+      const bId = bb.branchId?._id || bb.branchId;
+      const brResult = await Order.aggregate([
+        { $match: { branchId: bId, status: 'delivered' } },
+        { $group: { _id: null, total: { $sum: '$totals.grandTotal' } } }
+      ]);
+      bb.usedAmount = brResult[0]?.total || 0;
+      bb.availableAmount = bb.allocatedAmount - bb.usedAmount;
+      await bb.save();
+    }
+
+    // Combine HQ + branch budgets for totals
+    const allBudgets = hqBudget ? [hqBudget, ...branchBudgets] : branchBudgets;
+    const totalAllocated = allBudgets.reduce((sum, b) => sum + b.allocatedAmount, 0);
+    const totalUsed = allBudgets.reduce((sum, b) => sum + b.usedAmount, 0);
     const totalAvailable = totalAllocated - totalUsed;
 
     res.json({
@@ -97,6 +130,7 @@ const getMainBudget = async (req, res) => {
         totalAvailable,
         utilizationPercentage: totalAllocated > 0 ? (totalUsed / totalAllocated * 100).toFixed(2) : 0
       },
+      hqBudget: hqBudget || null,
       branchBudgets
     });
   } catch (error) {
@@ -108,13 +142,14 @@ const getMainBudget = async (req, res) => {
 const getBranchBudget = async (req, res) => {
   try {
     const { branchId } = req.params;
+    const Order = require('../models/Order');
 
     // Branch users can only see their own budget
-    if (req.user.userType === 'branch_user' && req.user.branchId.toString() !== branchId) {
+    if (req.user.userType === 'branch_user' && req.user.branchId && req.user.branchId.toString() !== branchId) {
       return res.status(403).json({ error: 'Access denied to this branch' });
     }
 
-    const budget = await Budget.findOne({
+    let budget = await Budget.findOne({
       branchId,
       isActive: true,
       startDate: { $lte: new Date() },
@@ -123,17 +158,48 @@ const getBranchBudget = async (req, res) => {
       .populate('allocatedBy', 'firstName lastName');
 
     if (!budget) {
-      // Check if any budget exists at all (possibly expired)
-      const anyBudget = await Budget.findOne({ branchId, isActive: true })
+      budget = await Budget.findOne({ branchId, isActive: true })
         .sort({ endDate: -1 })
         .populate('branchId', 'branchName branchCode')
         .populate('allocatedBy', 'firstName lastName');
 
-      if (anyBudget) {
-        return res.json({ budget: anyBudget, expired: true });
+      if (!budget) {
+        // If no branch budget found and this is a branch_admin, try HQ budget as fallback
+        if (req.user.role === 'branch_admin') {
+          const customerId = req.user.customerId?._id || req.user.customerId;
+          if (customerId) {
+            const hqBudget = await Budget.findOne({
+              customerId,
+              budgetType: 'main',
+              isActive: true
+            }).lean();
+            if (hqBudget) {
+              const result = await Order.aggregate([
+                { $match: { customerId: hqBudget.customerId, branchId: null, status: 'delivered' } },
+                { $group: { _id: null, total: { $sum: '$totals.grandTotal' } } }
+              ]);
+              hqBudget.usedAmount = result[0]?.total || 0;
+              hqBudget.availableAmount = hqBudget.allocatedAmount - hqBudget.usedAmount;
+              hqBudget.branchId = { branchName: 'Headquarters', branchCode: 'HQ' };
+              return res.json({ budget: hqBudget });
+            }
+          }
+        }
+        return res.json({ budget: null, message: 'No budget allocated for this branch' });
       }
+    }
 
-      return res.json({ budget: null, message: 'No budget allocated for this branch' });
+    // Compute usedAmount from delivered orders for this branch
+    const bId = budget.branchId?._id || budget.branchId;
+    const result = await Order.aggregate([
+      { $match: { branchId: bId, status: 'delivered' } },
+      { $group: { _id: null, total: { $sum: '$totals.grandTotal' } } }
+    ]);
+    const computedUsed = result[0]?.total || 0;
+    if (budget.usedAmount !== computedUsed) {
+      budget.usedAmount = computedUsed;
+      budget.availableAmount = budget.allocatedAmount - computedUsed;
+      await Budget.findByIdAndUpdate(budget._id, { usedAmount: computedUsed, availableAmount: budget.availableAmount });
     }
 
     res.json({ budget });
@@ -377,12 +443,191 @@ const reviewBudgetEnhancementRequest = async (req, res) => {
   }
 };
 
+// Allocate or update HQ budget
+const allocateHQBudget = async (req, res) => {
+  try {
+    const customerId = req.user.customerId?._id || req.user.customerId;
+    if (!customerId) {
+      return res.status(400).json({ error: 'Customer ID not found' });
+    }
+
+    const { allocatedAmount, period, startDate, endDate, notes } = req.body;
+
+    // Check if HQ budget already exists
+    let budget = await Budget.findOne({
+      customerId,
+      budgetType: 'main',
+      isActive: true
+    });
+
+    if (budget) {
+      // Update existing
+      if (allocatedAmount < budget.usedAmount) {
+        return res.status(400).json({
+          error: 'Cannot reduce budget below used amount',
+          usedAmount: budget.usedAmount
+        });
+      }
+      budget.allocatedAmount = allocatedAmount;
+      if (period) budget.period = period;
+      if (startDate) budget.startDate = new Date(startDate);
+      if (endDate) budget.endDate = new Date(endDate);
+      if (notes) budget.metadata.notes = notes;
+      await budget.save();
+      return res.json({ message: 'HQ budget updated successfully', budget });
+    }
+
+    // Create new
+    budget = new Budget({
+      customerId,
+      branchId: null,
+      budgetType: 'main',
+      allocatedAmount,
+      usedAmount: 0,
+      period: period || 'monthly',
+      startDate: startDate || new Date(),
+      endDate: endDate || new Date(new Date().setMonth(new Date().getMonth() + 1)),
+      allocatedBy: req.user._id,
+      isActive: true,
+      metadata: { notes: notes || '' }
+    });
+
+    await budget.save();
+    res.status(201).json({ message: 'HQ budget allocated successfully', budget });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
+// Get HQ budget
+const getHQBudget = async (req, res) => {
+  try {
+    const customerId = req.user.customerId?._id || req.user.customerId;
+    if (!customerId) {
+      return res.status(400).json({ error: 'Customer ID not found' });
+    }
+
+    const Order = require('../models/Order');
+    const budget = await Budget.findOne({
+      customerId,
+      budgetType: 'main',
+      isActive: true
+    }).lean();
+
+    if (budget) {
+      // Compute usedAmount from delivered HQ orders (branchId = null)
+      const result = await Order.aggregate([
+        { $match: { customerId: budget.customerId, branchId: null, status: 'delivered' } },
+        { $group: { _id: null, total: { $sum: '$totals.grandTotal' } } }
+      ]);
+      budget.usedAmount = result[0]?.total || 0;
+      budget.availableAmount = budget.allocatedAmount - budget.usedAmount;
+      // Persist updated values
+      await Budget.findByIdAndUpdate(budget._id, { usedAmount: budget.usedAmount, availableAmount: budget.availableAmount });
+      // Add synthetic branchId info so branch budget page can display it
+      budget.branchId = { branchName: 'Headquarters', branchCode: 'HQ' };
+    }
+
+    res.json({ budget: budget || null });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Recalculate all budgets for the customer (based on delivered orders)
+const recalculateBudgets = async (req, res) => {
+  try {
+    const customerId = req.user.customerId?._id || req.user.customerId;
+    if (!customerId) {
+      return res.status(400).json({ error: 'Customer ID not found' });
+    }
+
+    const Order = require('../models/Order');
+
+    // Get all active budgets for this customer
+    const budgets = await Budget.find({ customerId, isActive: true });
+
+    for (const budget of budgets) {
+      const query = {
+        customerId,
+        status: 'delivered',
+        budgetDeducted: true
+      };
+
+      if (budget.budgetType === 'branch') {
+        query.branchId = budget.branchId;
+      } else {
+        // HQ budget: orders with no branchId
+        query.branchId = null;
+      }
+
+      // Only count orders within budget period
+      if (budget.startDate && budget.endDate) {
+        query.createdAt = { $gte: budget.startDate, $lte: budget.endDate };
+      }
+
+      const result = await Order.aggregate([
+        { $match: query },
+        { $group: { _id: null, total: { $sum: '$totals.grandTotal' } } }
+      ]);
+
+      budget.usedAmount = result[0]?.total || 0;
+      await budget.save();
+    }
+
+    // Also mark all delivered orders that haven't been marked yet
+    await Order.updateMany(
+      { customerId, status: 'delivered', budgetDeducted: { $ne: true } },
+      { $set: { budgetDeducted: true } }
+    );
+
+    // Re-recalculate after marking
+    for (const budget of budgets) {
+      const query = {
+        customerId,
+        status: 'delivered'
+      };
+
+      if (budget.budgetType === 'branch') {
+        query.branchId = budget.branchId;
+      } else {
+        query.branchId = null;
+      }
+
+      if (budget.startDate && budget.endDate) {
+        query.createdAt = { $gte: budget.startDate, $lte: budget.endDate };
+      }
+
+      const result = await Order.aggregate([
+        { $match: query },
+        { $group: { _id: null, total: { $sum: '$totals.grandTotal' } } }
+      ]);
+
+      budget.usedAmount = result[0]?.total || 0;
+      await budget.save();
+    }
+
+    const updatedBudgets = await Budget.find({ customerId, isActive: true })
+      .populate('branchId', 'branchName branchCode');
+
+    res.json({
+      message: 'Budgets recalculated successfully',
+      budgets: updatedBudgets
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 module.exports = {
   allocateBranchBudget,
   getMainBudget,
   getBranchBudget,
   getBudgetOverview,
   updateBranchBudget,
+  allocateHQBudget,
+  getHQBudget,
+  recalculateBudgets,
   createBudgetEnhancementRequest,
   getBudgetEnhancementRequests,
   reviewBudgetEnhancementRequest

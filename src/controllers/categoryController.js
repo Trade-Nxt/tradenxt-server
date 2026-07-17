@@ -1,11 +1,25 @@
 const Category = require('../models/Category');
 const Product = require('../models/Product');
+const VendorMapping = require('../models/VendorMapping');
 const XLSX = require('xlsx');
+
+// Add new category IDs to all active vendor mappings
+const addCategoriesToAllMappings = async (categoryIds) => {
+  if (!categoryIds.length) return;
+  await VendorMapping.updateMany(
+    { isActive: true },
+    { $addToSet: { categories: { $each: categoryIds.map(id => ({ categoryId: id, isActive: true })) } } }
+  );
+};
 
 const createCategory = async (req, res) => {
   try {
     const category = new Category(req.body);
     await category.save();
+
+    // Auto-add to all vendor mappings
+    try { await addCategoriesToAllMappings([category._id]); } catch (e) { console.error('[Category] Failed to update vendor mappings:', e.message); }
+
     res.status(201).json({ message: 'Category created successfully', category });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -79,6 +93,38 @@ const updateCategory = async (req, res) => {
     res.json({ message: 'Category updated successfully', category });
   } catch (error) {
     res.status(400).json({ error: error.message });
+  }
+};
+
+const bulkDeleteCategories = async (req, res) => {
+  try {
+    const { categoryIds } = req.body;
+    if (!Array.isArray(categoryIds) || categoryIds.length === 0) {
+      return res.status(400).json({ error: 'categoryIds array is required' });
+    }
+
+    const categoriesWithProducts = await Product.aggregate([
+      { $match: { category: { $in: categoryIds.map(id => require('mongoose').Types.ObjectId.createFromHexString(id)) } } },
+      { $group: { _id: '$category' } }
+    ]);
+    const blockedIds = new Set(categoriesWithProducts.map(c => c._id.toString()));
+
+    const toDelete = categoryIds.filter(id => !blockedIds.has(id));
+    const skipped = categoryIds.filter(id => blockedIds.has(id));
+
+    let deletedCount = 0;
+    if (toDelete.length > 0) {
+      const result = await Category.deleteMany({ _id: { $in: toDelete } });
+      deletedCount = result.deletedCount;
+    }
+
+    res.json({
+      message: `${deletedCount} categories deleted, ${skipped.length} skipped (have associated products)`,
+      deletedCount,
+      skipped
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 };
 
@@ -216,6 +262,7 @@ const excelCategoryUpload = async (req, res) => {
     const existing = new Set((await Category.find().select('categoryId').lean()).map(c => c.categoryId));
 
     const results = { success: [], errors: [], skipped: [] };
+    const newCategoryIds = [];
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
@@ -257,11 +304,15 @@ const excelCategoryUpload = async (req, res) => {
         const category = new Category({ categoryId, level1MainCategory: level1, level2SubCategory: level2, level3ProductType: level3, hsnCode, isActive });
         await category.save();
         existing.add(categoryId);
+        newCategoryIds.push(category._id);
         results.success.push({ row: rowNum, categoryId, path: `${level1} > ${level2} > ${level3}` });
       } catch (err) {
         results.errors.push({ row: rowNum, error: err.message, data: row });
       }
     }
+
+    // Auto-add all new categories to vendor mappings
+    try { await addCategoriesToAllMappings(newCategoryIds); } catch (e) { console.error('[Category] Failed to update vendor mappings after bulk upload:', e.message); }
 
     res.json({
       message: `Category upload completed. ${results.success.length} added, ${results.skipped.length} skipped (duplicates), ${results.errors.length} failed.`,
@@ -289,6 +340,7 @@ module.exports = {
   getCategory,
   updateCategory,
   deleteCategory,
+  bulkDeleteCategories,
   getLevel1Categories,
   getLevel2Categories,
   getLevel3Categories,

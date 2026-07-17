@@ -36,7 +36,7 @@ const createSavedAddress = async (req, res) => {
       return res.status(400).json({ error: 'Invalid 6-digit pincode' });
     }
 
-    // Duplicate check
+    // Duplicate checks
     const existing = await SavedAddress.findOne({
       branchId,
       addressLine1: { $regex: new RegExp(`^${addressLine1.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },

@@ -12,7 +12,7 @@ const {
   downloadTemplate
 } = require('../controllers/productController');
 const { authenticate, authorize, hidePricingForBranchAdmin } = require('../middleware/auth');
-const { upload } = require('../services/azureStorage');
+const { upload } = require('../services/s3Storage');
 const multer = require('multer');
 const excelUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const { USER_ROLES } = require('../config/constants');
@@ -45,6 +45,10 @@ router.get('/excel-template',
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   downloadTemplate
 );
+
+// Image upload via presigned URL (CloudFront/Lambda flow)
+const imageRoutes = require('./images');
+router.use('/:productId/images-v2', imageRoutes);
 
 // Bulk operations
 router.post('/bulk-upload',

@@ -6,11 +6,6 @@ const invoiceSettingSchema = new mongoose.Schema({
     ref: 'Customer',
     required: true
   },
-  vendorId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Vendor',
-    required: true
-  },
   paymentTerms: {
     type: String,
     enum: ['Immediate', 'Net 15', 'Net 30', 'Net 45', 'Net 60'],
@@ -24,7 +19,7 @@ const invoiceSettingSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// One setting per client-vendor pair
-invoiceSettingSchema.index({ customerId: 1, vendorId: 1 }, { unique: true });
+// One setting per customer (HQ or branch)
+invoiceSettingSchema.index({ customerId: 1 }, { unique: true });
 
 module.exports = mongoose.model('InvoiceSetting', invoiceSettingSchema);

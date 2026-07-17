@@ -2,7 +2,7 @@ const Product = require('../models/Product');
 const Category = require('../models/Category');
 const CustomerProductCatalog = require('../models/CustomerProductCatalog');
 const Customer = require('../models/Customer');
-const { uploadToAzure } = require('../services/azureStorage');
+const { uploadToS3 } = require('../services/s3Storage');
 const XLSX = require('xlsx');
 
 const resolveImageUrl = (url) => {
@@ -171,14 +171,14 @@ const updateProduct = async (req, res) => {
 
 const deleteProduct = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const product = await Product.findByIdAndDelete(req.params.id);
     
     if (!product) {
       return res.status(404).json({ error: 'Product not found' });
     }
 
-    product.isActive = false;
-    await product.save();
+    // Also remove from all customer catalogs
+    await CustomerProductCatalog.deleteMany({ productId: req.params.id });
 
     res.json({ message: 'Product deleted successfully' });
   } catch (error) {
@@ -202,7 +202,7 @@ const uploadProductImages = async (req, res) => {
     }
 
     const uploadPromises = req.files.map(async (file, index) => {
-      const uploadResult = await uploadToAzure(file, `products/${product.sku || product._id}`);
+      const uploadResult = await uploadToS3(file, `products/${product.sku || product._id}`);
       return {
         url: uploadResult.url,
         alt: `${product.name} - Image ${product.images.length + index + 1}`,

@@ -1,7 +1,7 @@
 const VendorCatalogRequest = require('../models/VendorCatalogRequest');
 const Vendor = require('../models/Vendor');
 const User = require('../models/User');
-const { uploadToAzure } = require('../services/fileUpload');
+const { uploadToS3 } = require('../services/s3Storage');
 const { sendNotification } = require('../services/notificationService');
 
 // Vendor uploads a catalog file
@@ -11,7 +11,7 @@ const uploadCatalogFile = async (req, res) => {
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
-    const uploaded = await uploadToAzure(req.file, 'vendor-catalog');
+    const uploaded = await uploadToS3(req.file, 'vendor-catalog');
     const vendorId = req.user.vendorId || req.user._id;
 
     const request = await VendorCatalogRequest.create({

@@ -56,24 +56,6 @@ exports.manualAssignVendor = async (req, res) => {
         error: 'Vendor not found'
       });
     }
-
-    // Block assignment if invoice setting is not configured
-    const InvoiceSetting = require('../models/InvoiceSetting');
-    const Customer = require('../models/Customer');
-    // Resolve to main client for branch orders
-    let lookupClientId = order.customerId;
-    if (order.branchId) {
-      const branch = await Customer.findById(order.branchId || order.customerId).select('parentCustomerId mainAdminId');
-      if (branch?.parentCustomerId) lookupClientId = branch.parentCustomerId;
-      else if (branch?.mainAdminId) lookupClientId = branch.mainAdminId;
-    }
-    const invoiceSetting = await InvoiceSetting.findOne({ customerId: lookupClientId, vendorId, isActive: true });
-    if (!invoiceSetting) {
-      return res.status(400).json({
-        success: false,
-        error: 'Cannot assign vendor — invoice setting not configured for this client-vendor pair. Configure it in Invoice Settings.'
-      });
-    }
     
     // Get vendor mapping for capacity reservation
     const mapping = await VendorMapping.findOne({ vendorId, isActive: true });
@@ -109,14 +91,6 @@ exports.manualAssignVendor = async (req, res) => {
     
     await order.save();
     
-    // Auto-create VendorOrder for manual assignment
-    try {
-      const vendorOrderService = require('../services/vendorOrderService');
-      await vendorOrderService.createFromApprovedOrder(order);
-    } catch (voErr) {
-      console.error('VendorOrder creation after manual assignment failed:', voErr.message);
-    }
-    
     res.json({
       success: true,
       message: 'Vendor assigned manually',
@@ -146,6 +120,13 @@ exports.getEligibleVendors = async (req, res) => {
     
     const eligibleVendors = await findEligibleVendors(order);
     const scoredVendors = await scoreVendors(eligibleVendors, order);
+
+    // Read persisted vendor scores (calculated by vendorScoringService)
+    const { getVendorScore } = require('../services/vendorScoringService');
+    const vendorPriorityScores = {};
+    for (const sv of scoredVendors) {
+      vendorPriorityScores[sv.vendor._id.toString()] = getVendorScore(sv.vendor);
+    }
     
     res.json({
       success: true,
@@ -156,7 +137,8 @@ exports.getEligibleVendors = async (req, res) => {
         leadTimeDays: sv.mapping.leadTimeDays || sv.vendor.leadTimeDays,
         pricingTier: sv.mapping.pricingTier,
         performance: sv.vendor.performance,
-        scores: sv.scores
+        scores: sv.scores,
+        priorityScore: vendorPriorityScores[sv.vendor._id.toString()] ?? sv.scores.total
       }))
     });
   } catch (error) {
@@ -283,6 +265,14 @@ exports.splitOrder = async (req, res) => {
     });
 
     await order.save();
+
+    // Deactivate any VendorOrders that were created for the parent order
+    // (they are now superseded by child order VendorOrders)
+    const VendorOrder = require('../models/VendorOrder');
+    await VendorOrder.updateMany(
+      { orderId: order._id, isActive: true },
+      { $set: { isActive: false, vendorStatus: 'cancelled' } }
+    );
 
     // Create VendorOrders for each child
     try {

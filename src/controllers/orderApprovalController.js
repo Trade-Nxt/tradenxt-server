@@ -12,14 +12,17 @@ const getPendingApprovalOrders = async (req, res) => {
       approvalStatus: 'pending'
     };
 
-    // Main admin can filter by branch
-    if (branchId) {
-      query.branchId = branchId;
-    }
-
     // Filter by main customer
     if (req.user.customerId) {
-      query.customerId = req.user.customerId._id;
+      query.customerId = req.user.customerId._id || req.user.customerId;
+    }
+
+    // Scope by branch level: HQ central admin sees only HQ orders, branch central admin sees only their branch
+    const userBranchId = req.user.branchId?._id || req.user.branchId || null;
+    if (userBranchId) {
+      query.branchId = userBranchId;
+    } else {
+      query.branchId = null;
     }
 
     const orders = await Order.find(query)
@@ -62,14 +65,20 @@ const approveOrder = async (req, res) => {
       return res.status(404).json({ error: 'Order not found or already processed' });
     }
 
+    // Verify central admin is at the same branch level as the order
+    const approverBranchId = (req.user.branchId?._id || req.user.branchId || null)?.toString() || null;
+    const orderBranchId = (order.branchId?._id || order.branchId || null)?.toString() || null;
+    if (approverBranchId !== orderBranchId) {
+      return res.status(403).json({ error: 'You can only approve orders from your own branch/headquarters.' });
+    }
+
     // Check budget availability
     if (order.branchId) {
+      const branchIdForBudget = order.branchId._id || order.branchId;
       const budget = await Budget.findOne({
-        branchId: order.branchId._id,
-        isActive: true,
-        startDate: { $lte: new Date() },
-        endDate: { $gte: new Date() }
-      });
+        branchId: branchIdForBudget,
+        isActive: true
+      }).sort({ createdAt: -1 });
 
       if (budget) {
         const availableAmount = budget.allocatedAmount - budget.usedAmount;
@@ -129,6 +138,13 @@ const rejectOrder = async (req, res) => {
 
     if (!order) {
       return res.status(404).json({ error: 'Order not found or already processed' });
+    }
+
+    // Verify central admin is at the same branch level as the order
+    const rejecterBranchId = (req.user.branchId?._id || req.user.branchId || null)?.toString() || null;
+    const orderBranchIdForReject = (order.branchId?.toString()) || null;
+    if (rejecterBranchId !== orderBranchIdForReject) {
+      return res.status(403).json({ error: 'You can only reject orders from your own branch/headquarters.' });
     }
 
     // Reject order

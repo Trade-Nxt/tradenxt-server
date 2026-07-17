@@ -74,8 +74,8 @@ exports.getPurchaseOrder = async (req, res) => {
     const igstAmt  = parseFloat((subTotal * igstRate / 100).toFixed(2));
     const total    = parseFloat((subTotal + igstAmt).toFixed(2));
 
-    // PO number: replace leading "VO" with "PO-"
-    const poNumber = vendorOrder.vendorOrderNumber.replace(/^VO/, 'PO-');
+    // PO number: replace leading "VO" with "PO"
+    const poNumber = vendorOrder.vendorOrderNumber.replace(/^VO/, 'PO');
 
     res.json({
       success: true,

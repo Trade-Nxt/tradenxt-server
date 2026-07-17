@@ -8,7 +8,8 @@ const createBranch = async (req, res) => {
   try {
     const { customerId } = req.params;
     const { branchName, contactDetails, addresses, initialBudget, mainCustomerId,
-            gstin, gstTradeName, billToAddress, shipToAddress } = req.body;
+            gstin, gstNumber, gstTradeName, panNumber, billToAddress, shipToAddress,
+            locations, settings, users } = req.body;
 
     // For admin users without customer ID, use first available customer or create demo data
     let targetCustomerId = customerId || mainCustomerId;
@@ -54,13 +55,43 @@ const createBranch = async (req, res) => {
       contactDetails,
       addresses,
       gstin:         gstin ? gstin.toUpperCase() : undefined,
+      gstNumber:     gstNumber || (gstin ? gstin.toUpperCase() : undefined),
       gstTradeName:  gstTradeName || '',
+      panNumber:     panNumber || '',
       billToAddress: billToAddress || {},
       shipToAddress: shipToAddress || {},
+      locations:     Array.isArray(locations) ? locations : [],
+      settings:      settings || {},
       isActive: true
     });
 
     await branch.save();
+
+    // Create users if provided
+    if (Array.isArray(users) && users.length > 0) {
+      for (const u of users) {
+        if (!u.email) continue;
+        if (!u.password || !u.password.trim()) continue;
+        const exists = await User.findOne({ email: u.email });
+        if (exists) continue;
+        const userRole = u.role || 'central_admin';
+        const newUser = new User({
+          email: u.email,
+          password: u.password,
+          firstName: u.firstName,
+          lastName: u.lastName,
+          phone: u.phone,
+          role: userRole,
+          userType: userRole,
+          customerId: branch.mainAdminId,
+          branchId: branch._id,
+          canApproveOrders: userRole === 'central_admin',
+          canCreateBranches: false,
+          isActive: true,
+        });
+        await newUser.save();
+      }
+    }
 
     // Create initial budget if provided
     if (initialBudget && initialBudget > 0) {
@@ -98,8 +129,13 @@ const getBranches = async (req, res) => {
     // If customerId is provided, filter by parent
     if (customerId) {
       query.parentCustomerId = customerId;
+    } else if (req.user && req.user.role !== 'super_admin') {
+      // Scope to the authenticated user's company
+      const userCustomerId = req.user.customerId?._id || req.user.customerId;
+      if (userCustomerId) {
+        query.parentCustomerId = userCustomerId;
+      }
     }
-    // For admin users without customerId, show all branches
     
     const { page = 1, limit = 10, search } = req.query;
 
@@ -110,12 +146,20 @@ const getBranches = async (req, res) => {
       ];
     }
 
-    const branches = await Customer.find(query)
+    const branchDocs = await Customer.find(query)
       .limit(limit * 1)
       .skip((page - 1) * limit)
       .sort({ createdAt: -1 });
 
     const total = await Customer.countDocuments(query);
+
+    // Attach users to each branch
+    const branches = await Promise.all(
+      branchDocs.map(async (branch) => {
+        const users = await User.find({ branchId: branch._id }).select('-password');
+        return { ...branch.toObject(), users };
+      })
+    );
 
     res.json({
       branches,
@@ -156,12 +200,14 @@ const updateBranch = async (req, res) => {
   try {
     const { id } = req.params;
     const updates = { ...req.body };
+    const usersToSync = req.body.users || [];
 
     // Prevent changing critical fields
     delete updates.customerType;
     delete updates.parentCustomerId;
     delete updates.mainAdminId;
     delete updates.branchCode;
+    delete updates.users; // users are managed separately
 
     const branch = await Customer.findOne({ _id: id, customerType: 'branch' });
     if (!branch) {
@@ -199,6 +245,39 @@ const updateBranch = async (req, res) => {
     // Apply all updates
     Object.assign(branch, updates);
     await branch.save();
+
+    // Sync users: create new ones, update existing ones
+    if (Array.isArray(usersToSync)) {
+      for (const u of usersToSync) {
+        if (!u.email) continue;
+        const exists = await User.findOne({ email: u.email });
+        if (exists) {
+          // Update mutable fields on existing user
+          if (u.firstName) exists.firstName = u.firstName;
+          if (u.lastName) exists.lastName = u.lastName;
+          if (u.phone) exists.phone = u.phone;
+          await exists.save();
+          continue;
+        }
+        if (!u.password || !u.password.trim()) continue;
+        const userRole = u.role || 'central_admin';
+        const newUser = new User({
+          email: u.email,
+          password: u.password,
+          firstName: u.firstName,
+          lastName: u.lastName,
+          phone: u.phone,
+          role: userRole,
+          userType: userRole,
+          customerId: branch.mainAdminId,
+          branchId: branch._id,
+          canApproveOrders: userRole === 'central_admin',
+          canCreateBranches: false,
+          isActive: true,
+        });
+        await newUser.save();
+      }
+    }
 
     res.json({ message: 'Branch updated successfully', branch });
   } catch (error) {
@@ -288,8 +367,8 @@ const createBranchUser = async (req, res) => {
     // Use provided password or generate temporary one
     const userPassword = password || Math.random().toString(36).slice(-8);
 
-    // Map role - only branch_admin exists for branch-level users
-    const userRole = 'branch_admin';
+    // Default to central_admin for branch-level users; allow override to branch_admin
+    const userRole = role === 'branch_admin' ? 'branch_admin' : 'central_admin';
 
     // Create user
     const user = new User({
@@ -299,10 +378,10 @@ const createBranchUser = async (req, res) => {
       lastName,
       phone: contactNo,
       role: userRole,
-      userType: 'branch_admin',
+      userType: userRole,
       customerId: branch.mainAdminId,
       branchId: branch._id,
-      canApproveOrders: false,
+      canApproveOrders: userRole === 'central_admin',
       canCreateBranches: false,
       isActive: true
     });

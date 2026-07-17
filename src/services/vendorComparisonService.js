@@ -3,6 +3,18 @@ const VendorMapping = require('../models/VendorMapping');
 const VendorRateContract = require('../models/VendorRateContract');
 const VendorRateCard = require('../models/VendorRateCard');
 const Product = require('../models/Product');
+const User = require('../models/User');
+const { getLeadTimeScore } = require('./vendorScoringService');
+
+// Attach profileImage from User model to each result's vendor object
+async function attachProfileImages(results) {
+  if (!results.length) return;
+  const vendorIds = results.map(r => r.vendor._id);
+  const users = await User.find({ vendorId: { $in: vendorIds }, userType: 'vendor' }).select('vendorId profileImage').lean();
+  const map = {};
+  users.forEach(u => { map[u.vendorId.toString()] = u.profileImage || null; });
+  results.forEach(r => { r.vendor.profileImage = map[r.vendor._id.toString()] || null; });
+}
 
 // Scoring weights (total = 1.0)
 const WEIGHTS = {
@@ -84,17 +96,17 @@ async function compareVendors({ productId, city, state, pincode, quantity = 1 })
       }
     }
 
-    // Calculate scores
+    // Read persisted performance metrics (calculated by vendorScoringService)
     const leadTimeDays = mapping.leadTimeDays || vendor.leadTimeDays || 7;
     const perf = vendor.performance || {};
-
-    const priceScore = effectivePrice ? calculatePriceScore(effectivePrice) : 0;
-    const leadTimeScore = calculateLeadTimeScore(leadTimeDays);
     const onTimeScore = perf.onTimeDeliveryRate || 0;
-    const ratingScore = ((perf.averageRating || 0) / 5) * 100;
     const slaScore = perf.slaComplianceRate || 0;
 
-    const totalScore = (
+    const priceScore = effectivePrice ? calculatePriceScore(effectivePrice) : 0;
+    const leadTimeScore = getLeadTimeScore(leadTimeDays);
+    const ratingScore = ((perf.averageRating || 0) / 5) * 100;
+
+    const totalScore = Math.round(
       priceScore * WEIGHTS.PRICE +
       leadTimeScore * WEIGHTS.LEAD_TIME +
       onTimeScore * WEIGHTS.ON_TIME_DELIVERY +
@@ -130,18 +142,18 @@ async function compareVendors({ productId, city, state, pincode, quantity = 1 })
       performance: {
         totalOrders: perf.totalOrders || 0,
         completedOrders: perf.completedOrders || 0,
-        onTimeDeliveryRate: perf.onTimeDeliveryRate || 0,
+        onTimeDeliveryRate: onTimeScore,
         averageRating: perf.averageRating || 0,
         acceptanceRate: perf.acceptanceRate || 0,
-        slaComplianceRate: perf.slaComplianceRate || 0
+        slaComplianceRate: slaScore
       },
       scores: {
-        price: Math.round(priceScore * 10) / 10,
-        leadTime: Math.round(leadTimeScore * 10) / 10,
-        onTimeDelivery: Math.round(onTimeScore * 10) / 10,
-        rating: Math.round(ratingScore * 10) / 10,
-        slaCompliance: Math.round(slaScore * 10) / 10,
-        total: Math.round(totalScore * 10) / 10
+        price: Math.round(priceScore),
+        leadTime: Math.round(leadTimeScore),
+        onTimeDelivery: Math.round(onTimeScore),
+        rating: Math.round(ratingScore),
+        slaCompliance: Math.round(slaScore),
+        total: totalScore
       },
       capacity: {
         available: mapping.hasCapacity(),
@@ -153,6 +165,7 @@ async function compareVendors({ productId, city, state, pincode, quantity = 1 })
 
   // Sort by total score descending
   results.sort((a, b) => b.scores.total - a.scores.total);
+  await attachProfileImages(results);
 
   // Mark recommendation
   const bestVendor = results.length > 0 ? results[0] : null;
@@ -219,7 +232,7 @@ async function compareVendorsForOrder(items, city, state, pincode) {
 
   // Calculate average scores
   const aggregated = Object.values(vendorScoreMap).map((v) => {
-    v.avgScore = v.scores.length > 0 ? Math.round((v.scores.reduce((a, b) => a + b, 0) / v.scores.length) * 10) / 10 : 0;
+    v.avgScore = v.scores.length > 0 ? Math.round(v.scores.reduce((a, b) => a + b, 0) / v.scores.length) : 0;
     delete v.scores;
     return v;
   });
@@ -243,19 +256,118 @@ function calculatePriceScore(price) {
   return score;
 }
 
-// Lead time score: shorter = higher
-function calculateLeadTimeScore(days) {
-  if (days <= 1) return 100;
-  if (days <= 3) return 90;
-  if (days <= 5) return 75;
-  if (days <= 7) return 60;
-  if (days <= 10) return 40;
-  if (days <= 14) return 20;
-  return 10;
+/**
+ * Compare vendors by category - find all vendors serving a category and rank them
+ * Uses persisted vendor scores from vendorScoringService
+ */
+async function compareVendorsByCategory({ categoryId, city, state, pincode }) {
+  const Category = require('../models/Category');
+  const category = await Category.findById(categoryId);
+  if (!category) throw new Error('Category not found');
+
+  const mappings = await VendorMapping.find({ isActive: true }).populate('vendorId');
+  const results = [];
+
+  for (const mapping of mappings) {
+    const vendor = mapping.vendorId;
+    if (!vendor || !vendor.isActive || !['active', 'approved'].includes(vendor.status)) continue;
+
+    // Check category match
+    const hasCategory = mapping.categories.some(
+      c => c.isActive && c.categoryId.toString() === categoryId.toString()
+    );
+    if (!hasCategory) continue;
+
+    // Check location if provided
+    if (city || state || pincode) {
+      if (!mapping.canServiceLocation(city || '', state || '', pincode || '')) continue;
+    }
+
+    const leadTimeDays = mapping.leadTimeDays || vendor.leadTimeDays || 7;
+    const perf = vendor.performance || {};
+    const leadTimeScore = getLeadTimeScore(leadTimeDays);
+    const onTimeScore = perf.onTimeDeliveryRate || 0;
+    const ratingScore = ((perf.averageRating || 0) / 5) * 100;
+    const slaScore = perf.slaComplianceRate || 0;
+
+    // Read persisted total score
+    const totalScore = perf.vendorScore ?? 50;
+
+    results.push({
+      vendor: { _id: vendor._id, vendorCode: vendor.vendorCode, companyName: vendor.companyName, city: vendor.address?.city, state: vendor.address?.state },
+      delivery: { leadTimeDays },
+      performance: { totalOrders: perf.totalOrders || 0, completedOrders: perf.completedOrders || 0, onTimeDeliveryRate: onTimeScore, averageRating: perf.averageRating || 0, slaComplianceRate: slaScore },
+      scores: { leadTime: Math.round(leadTimeScore), onTimeDelivery: Math.round(onTimeScore), rating: Math.round(ratingScore), slaCompliance: Math.round(slaScore), total: totalScore },
+      capacity: { available: mapping.hasCapacity() }
+    });
+  }
+
+  results.sort((a, b) => b.scores.total - a.scores.total);
+  await attachProfileImages(results);
+
+  return {
+    category: { _id: category._id, categoryId: category.categoryId, level1: category.level1MainCategory, level2: category.level2SubCategory },
+    query: { city, state, pincode },
+    vendors: results,
+    bestVendor: results[0] || null,
+    totalEligible: results.length
+  };
+}
+
+/**
+ * Compare vendors by city - find all vendors serving a city and rank them
+ * Uses persisted vendor scores from vendorScoringService
+ */
+async function compareVendorsByCity({ city }) {
+  if (!city) throw new Error('City is required');
+
+  const mappings = await VendorMapping.find({ isActive: true }).populate('vendorId');
+  const results = [];
+
+  for (const mapping of mappings) {
+    const vendor = mapping.vendorId;
+    if (!vendor || !vendor.isActive || !['active', 'approved'].includes(vendor.status)) continue;
+
+    if (!mapping.canServiceLocation(city, '', '')) continue;
+
+    const leadTimeDays = mapping.leadTimeDays || vendor.leadTimeDays || 7;
+    const perf = vendor.performance || {};
+    const leadTimeScore = getLeadTimeScore(leadTimeDays);
+    const onTimeScore = perf.onTimeDeliveryRate || 0;
+    const ratingScore = ((perf.averageRating || 0) / 5) * 100;
+    const slaScore = perf.slaComplianceRate || 0;
+
+    // Read persisted total score
+    const totalScore = perf.vendorScore ?? 50;
+
+    // Get categories this vendor serves
+    const categoryIds = mapping.categories.filter(c => c.isActive).map(c => c.categoryId);
+
+    results.push({
+      vendor: { _id: vendor._id, vendorCode: vendor.vendorCode, companyName: vendor.companyName, city: vendor.address?.city, state: vendor.address?.state },
+      delivery: { leadTimeDays },
+      performance: { totalOrders: perf.totalOrders || 0, completedOrders: perf.completedOrders || 0, onTimeDeliveryRate: onTimeScore, averageRating: perf.averageRating || 0, slaComplianceRate: slaScore },
+      scores: { leadTime: Math.round(leadTimeScore), onTimeDelivery: Math.round(onTimeScore), rating: Math.round(ratingScore), slaCompliance: Math.round(slaScore), total: totalScore },
+      capacity: { available: mapping.hasCapacity() },
+      categoriesServed: categoryIds.length
+    });
+  }
+
+  results.sort((a, b) => b.scores.total - a.scores.total);
+  await attachProfileImages(results);
+
+  return {
+    city,
+    vendors: results,
+    bestVendor: results[0] || null,
+    totalEligible: results.length
+  };
 }
 
 module.exports = {
   compareVendors,
   compareVendorsForOrder,
+  compareVendorsByCategory,
+  compareVendorsByCity,
   WEIGHTS
 };

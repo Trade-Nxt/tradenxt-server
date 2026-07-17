@@ -26,7 +26,6 @@ async function findEligibleVendors(order) {
 
   // Determine the main client ID (could be the order's customerId or its parent)
   const Customer = require('../models/Customer');
-  const InvoiceSetting = require('../models/InvoiceSetting');
   let clientId = order.customerId;
   if (order.branchId) {
     const branch = await Customer.findById(order.branchId || order.customerId).select('parentCustomerId mainAdminId');
@@ -44,18 +43,8 @@ async function findEligibleVendors(order) {
 
   if (clientVendorIds.length === 0) return eligibleVendors;
 
-  // Only include vendors that have invoice settings configured
-  const invoiceSettings = await InvoiceSetting.find({
-    customerId: clientId,
-    vendorId: { $in: clientVendorIds },
-    isActive: true
-  }).select('vendorId');
-  const configuredVendorIds = new Set(invoiceSettings.map(s => s.vendorId.toString()));
-
-  if (configuredVendorIds.size === 0) return eligibleVendors;
-
   const vendorMappings = await VendorMapping.find({
-    vendorId: { $in: [...configuredVendorIds].map(id => id) },
+    vendorId: { $in: clientVendorIds },
     isActive: true
   }).populate('vendorId');
 
@@ -173,12 +162,12 @@ async function scoreVendors(eligibleVendors, order) {
       vendor,
       mapping,
       scores: {
-        price: Math.round(priceScore * 10) / 10,
-        leadTime: Math.round(leadTimeScore * 10) / 10,
-        onTimeDelivery: Math.round(deliveryScore * 10) / 10,
-        rating: Math.round(ratingScore * 10) / 10,
-        capacity: Math.round(capacityScore * 10) / 10,
-        total: Math.round(totalScore * 10) / 10
+        price: Math.round(priceScore),
+        leadTime: Math.round(leadTimeScore),
+        onTimeDelivery: Math.round(deliveryScore),
+        rating: Math.round(ratingScore),
+        capacity: Math.round(capacityScore),
+        total: Math.round(totalScore)
       },
       pricing: {
         totalVendorPrice: Math.round(totalVendorPrice * 100) / 100,
