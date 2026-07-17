@@ -46,6 +46,10 @@ router.get('/excel-template',
   downloadTemplate
 );
 
+// Image upload via presigned URL (CloudFront/Lambda flow)
+const imageRoutes = require('./images');
+router.use('/:productId/images-v2', imageRoutes);
+
 // Bulk operations
 router.post('/bulk-upload',
   authorize([USER_ROLES.SUPER_ADMIN]),

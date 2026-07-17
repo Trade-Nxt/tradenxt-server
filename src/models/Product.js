@@ -47,7 +47,13 @@ const productSchema = new mongoose.Schema({
     isPrimary: {
       type: Boolean,
       default: false
-    }
+    },
+    source: {
+      type: String,
+      enum: ['legacy', 'cloudfront'],
+      default: 'legacy'
+    },
+    imagePrefix: String
   }],
   pricing: {
     basePrice: {

@@ -53,6 +53,7 @@ const tatRoutes = require('./routes/tat.routes');
 const marginRoutes = require('./routes/margin');
 const paymentsRoutes = require('./routes/payments');
 const walletRoutes = require('./routes/wallet');
+const imageRoutes = require('./routes/images');
 const chatbotRoutes = require('./chatbot/routes');
 
 const app = express();
@@ -102,7 +103,7 @@ connectDB().then(async () => {
 // Security middleware — relax CSP only in dev for Swagger UI
 const cspDirectives = {
   ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-  'img-src': ["'self'", 'data:', 'blob:', 'https://*.s3.ap-south-1.amazonaws.com', 'https://images.unsplash.com'],
+  'img-src': ["'self'", 'data:', 'blob:', 'https://*.s3.ap-south-1.amazonaws.com', 'https://images.unsplash.com', 'https://d1843be6r77jim.cloudfront.net'],
 };
 if (env === 'local' || env === 'development') {
   cspDirectives['img-src'].push('http://localhost:*');
@@ -193,6 +194,7 @@ app.use('/api/v1', tatRoutes);
 app.use('/api/v1/margins', marginRoutes);
 app.use('/api/v1/payments', paymentsRoutes);
 app.use('/api/v1/wallet', walletRoutes);
+app.use('/api/v1/images', imageRoutes);
 app.use('/api/v1/chatbot', chatbotRoutes);
 
 // Order-scoped challan routes
