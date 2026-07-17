@@ -96,6 +96,38 @@ const updateCategory = async (req, res) => {
   }
 };
 
+const bulkDeleteCategories = async (req, res) => {
+  try {
+    const { categoryIds } = req.body;
+    if (!Array.isArray(categoryIds) || categoryIds.length === 0) {
+      return res.status(400).json({ error: 'categoryIds array is required' });
+    }
+
+    const categoriesWithProducts = await Product.aggregate([
+      { $match: { category: { $in: categoryIds.map(id => require('mongoose').Types.ObjectId.createFromHexString(id)) } } },
+      { $group: { _id: '$category' } }
+    ]);
+    const blockedIds = new Set(categoriesWithProducts.map(c => c._id.toString()));
+
+    const toDelete = categoryIds.filter(id => !blockedIds.has(id));
+    const skipped = categoryIds.filter(id => blockedIds.has(id));
+
+    let deletedCount = 0;
+    if (toDelete.length > 0) {
+      const result = await Category.deleteMany({ _id: { $in: toDelete } });
+      deletedCount = result.deletedCount;
+    }
+
+    res.json({
+      message: `${deletedCount} categories deleted, ${skipped.length} skipped (have associated products)`,
+      deletedCount,
+      skipped
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 const deleteCategory = async (req, res) => {
   try {
     const productCount = await Product.countDocuments({ category: req.params.id });
@@ -308,6 +340,7 @@ module.exports = {
   getCategory,
   updateCategory,
   deleteCategory,
+  bulkDeleteCategories,
   getLevel1Categories,
   getLevel2Categories,
   getLevel3Categories,
