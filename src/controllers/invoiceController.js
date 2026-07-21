@@ -202,39 +202,98 @@ exports.generateInvoice = async (req, res) => {
   }
 };
 
-// Get all invoices (admin)
-exports.getAllInvoices = async (req, res) => {
+// Helper: mark sent invoices as overdue if dueDate has passed
+// Scoped only by invoiceType so all eligible invoices are synced regardless of client/branch filter
+async function syncOverdueStatus(invoiceTypeFilter) {
+  await Invoice.updateMany(
+    { ...invoiceTypeFilter, status: 'sent', dueDate: { $lt: new Date() } },
+    { $set: { status: 'overdue' } }
+  );
+}
+
+// Get consolidated invoices only
+exports.getConsolidatedInvoices = async (req, res) => {
   try {
-    const { status, customerId, page = 1, limit = 20 } = req.query;
-    
-    const filter = {};
-    if (status) filter.status = status;
+    const { customerId, branchId, status, page = 1, limit = 20 } = req.query;
+    const baseFilter = { invoiceType: 'consolidated' };
 
     const role = req.user.role || req.user.userType;
     if (role === 'branch_admin') {
-      // Branch admins see single invoices for their orders + consolidated invoices for their branch
-      const myOrderIds = await Order.find({ placedBy: req.user._id }).select('_id').lean();
-      const userBranchId = req.user.branchId?._id || req.user.branchId || null;
-      filter.$or = [
-        { orderId: { $in: myOrderIds.map(o => o._id) } },
-        { invoiceType: 'consolidated', branchId: userBranchId }
-      ];
-    } else if (role === 'central_admin') {
-      // Central admin sees invoices for their customer scope
+      // branch_admin: only their own branch's consolidated invoices
       const custId = req.user.customerId?._id || req.user.customerId;
-      filter.customerId = custId;
       const userBranchId = req.user.branchId?._id || req.user.branchId || null;
-      if (userBranchId) {
-        // Branch-level central admin: only their branch
-        filter.branchId = userBranchId;
-      }
-      // HQ-level central admin (no branchId): sees all invoices for their customerId (all branches + HQ)
+      baseFilter.customerId = custId;
+      baseFilter.branchId = userBranchId;
+    } else if (role === 'central_admin') {
+      const custId = req.user.customerId?._id || req.user.customerId;
+      const userBranchId = req.user.branchId?._id || req.user.branchId || null;
+      baseFilter.customerId = custId;
+      // central_admin: HQ (branchId=null) sees HQ invoices; branch sees their branch invoices
+      if (branchId === 'none') baseFilter.branchId = null;
+      else if (branchId) baseFilter.branchId = branchId;
+      else baseFilter.branchId = userBranchId;
     } else if (role === 'super_admin') {
-      if (customerId) filter.customerId = customerId;
+      if (customerId) baseFilter.customerId = customerId;
+      if (branchId === 'none') baseFilter.branchId = null;
+      else if (branchId) baseFilter.branchId = branchId;
     }
+
+    await syncOverdueStatus({ invoiceType: 'consolidated' });
+
+    const filter = { ...baseFilter };
+    if (status) filter.status = status;
 
     const invoices = await Invoice.find(filter)
       .populate('customerId', 'companyName')
+      .populate('branchId', 'companyName branchName parentCustomerId')
+      .populate('orderIds', 'orderNumber')
+      .sort({ createdAt: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit);
+
+    const total = await Invoice.countDocuments(filter);
+    res.json({ invoices, totalPages: Math.ceil(total / limit), currentPage: page, total });
+  } catch (error) {
+    console.error('Get consolidated invoices error:', error);
+    res.status(500).json({ error: 'Failed to fetch consolidated invoices' });
+  }
+};
+
+// Get all invoices (admin)
+exports.getAllInvoices = async (req, res) => {
+  try {
+    const { status, customerId, branchId, page = 1, limit = 20 } = req.query;
+
+    const baseFilter = { invoiceType: { $in: ['single', 'combined'] }, isVendorInvoice: { $ne: true } };
+
+    const role = req.user.role || req.user.userType;
+    if (role === 'branch_admin') {
+      // branch_admin: only invoices for orders they personally placed (mirrors orders scoping)
+      const custId = req.user.customerId?._id || req.user.customerId;
+      const myOrderIds = await Order.find({ customerId: custId, placedBy: req.user._id }).distinct('_id');
+      baseFilter.orderId = { $in: myOrderIds };
+    } else if (role === 'central_admin') {
+      const custId = req.user.customerId?._id || req.user.customerId;
+      const userBranchId = req.user.branchId?._id || req.user.branchId || null;
+      baseFilter.customerId = custId;
+      // central_admin: HQ (branchId=null) sees HQ invoices; branch sees their branch invoices
+      if (branchId === 'none') baseFilter.branchId = null;
+      else if (branchId) baseFilter.branchId = branchId;
+      else baseFilter.branchId = userBranchId;
+    } else if (role === 'super_admin') {
+      if (customerId) baseFilter.customerId = customerId;
+      if (branchId === 'none') baseFilter.branchId = null;
+      else if (branchId) baseFilter.branchId = branchId;
+    }
+
+    await syncOverdueStatus({ invoiceType: { $in: ['single', 'combined'] } });
+
+    const filter = { ...baseFilter };
+    if (status) filter.status = status;
+
+    const invoices = await Invoice.find(filter)
+      .populate('customerId', 'companyName')
+      .populate('branchId', 'companyName branchName parentCustomerId')
       .populate({ path: 'orderId', select: 'orderNumber placedBy', populate: { path: 'placedBy', select: 'firstName lastName userType' } })
       .populate('orderIds', 'orderNumber')
       .sort({ createdAt: -1 })
@@ -243,12 +302,25 @@ exports.getAllInvoices = async (req, res) => {
 
     const total = await Invoice.countDocuments(filter);
 
-    res.json({
-      invoices,
-      totalPages: Math.ceil(total / limit),
-      currentPage: page,
-      total
+    // Attach consolidated invoice reference to each single invoice
+    const orderIds = invoices.map(i => i.orderId?._id).filter(Boolean);
+    const consolidatedInvoices = orderIds.length
+      ? await Invoice.find({ invoiceType: 'consolidated', orderIds: { $in: orderIds } }).select('_id invoiceNumber orderIds')
+      : [];
+    const orderToConsolidated = {};
+    for (const ci of consolidatedInvoices) {
+      for (const oid of ci.orderIds) {
+        orderToConsolidated[oid.toString()] = { _id: ci._id, invoiceNumber: ci.invoiceNumber };
+      }
+    }
+    const enriched = invoices.map(inv => {
+      const plain = inv.toObject();
+      const oid = plain.orderId?._id?.toString();
+      if (oid && orderToConsolidated[oid]) plain.consolidatedInvoice = orderToConsolidated[oid];
+      return plain;
     });
+
+    res.json({ invoices: enriched, totalPages: Math.ceil(total / limit), currentPage: page, total });
   } catch (error) {
     console.error('Get invoices error:', error);
     res.status(500).json({ error: 'Failed to fetch invoices' });

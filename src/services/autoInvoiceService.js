@@ -7,25 +7,22 @@ const Product = require('../models/Product');
 const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60, 'Immediate': 0 };
 
 async function generateInvoiceForOrder(order, generatedByUserId) {
-  // Skip if invoice already exists for this order
-  const existing = await Invoice.findOne({ orderId: order._id });
+  // Skip if single invoice already exists for this order
+  const existing = await Invoice.findOne({ orderId: order._id, invoiceType: 'single' });
   if (existing) {
     console.log(`Invoice ${existing.invoiceNumber} already exists for order ${order.orderNumber}, skipping.`);
     return existing;
   }
 
-  // Reload order with populated items if needed
   if (!order.populated('items.productId')) {
     await order.populate('items.productId', 'name sku pricing');
   }
 
-  // Resolve payment terms from InvoiceSetting
+  // Resolve payment terms
   let paymentTerms = 'Immediate';
-  let setting = null;
-
   if (order.customerId) {
     const lookupId = order.branchId || order.customerId;
-    setting = await InvoiceSetting.findOne({ customerId: lookupId, isActive: true });
+    let setting = await InvoiceSetting.findOne({ customerId: lookupId, isActive: true });
     if (!setting && order.branchId) {
       const branch = await Customer.findById(order.branchId).select('parentCustomerId mainAdminId');
       const parentId = branch?.parentCustomerId || branch?.mainAdminId;
@@ -35,9 +32,7 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
   }
 
   const cycleDays = TERMS_DAYS[paymentTerms] ?? 30;
-  const isNetTerms = paymentTerms !== 'Immediate';
 
-  // Determine HQ vs branch
   const customer = await Customer.findById(order.customerId)
     .select('companyName customerType parentCustomerId mainAdminId billToAddress gstin gstTradeName');
   const isBranch = customer?.customerType === 'branch';
@@ -49,86 +44,39 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
   dueDate.setDate(dueDate.getDate() + cycleDays);
 
   // Build line items
-  let items = [];
-  let subtotal = 0, totalDiscount = 0, taxableAmount = 0, gstTotal = 0, grandTotal = 0;
+  let items = [], subtotal = 0, totalDiscount = 0, taxableAmount = 0, gstTotal = 0, grandTotal = 0;
 
   if (order.orderType === 'adhoc' && order.adhocDetails?.quotedPrice) {
     const ad = order.adhocDetails;
     const lineTotal = ad.quotedPrice * ad.quantity;
     items = [{
-      name: ad.itemName,
-      sku: ad.hsnCode || 'ADHOC',
-      quantity: ad.quantity,
-      unitPrice: ad.quotedPrice,
-      discountAmount: 0,
-      taxableAmount: lineTotal,
-      gstRate: ad.gstPercentage || 0,
-      gstAmount: ad.gstAmount || 0,
-      totalAmount: ad.grandTotalWithGst || lineTotal,
-      challanNumber: order.deliveryChallanNumber || ''
+      name: ad.itemName, sku: ad.hsnCode || 'ADHOC', quantity: ad.quantity,
+      unitPrice: ad.quotedPrice, discountAmount: 0, taxableAmount: lineTotal,
+      gstRate: ad.gstPercentage || 0, gstAmount: ad.gstAmount || 0,
+      totalAmount: ad.grandTotalWithGst || lineTotal, challanNumber: order.deliveryChallanNumber || ''
     }];
-    subtotal = lineTotal;
-    taxableAmount = lineTotal;
-    gstTotal = ad.gstAmount || 0;
-    grandTotal = ad.grandTotalWithGst || lineTotal;
+    subtotal = lineTotal; taxableAmount = lineTotal;
+    gstTotal = ad.gstAmount || 0; grandTotal = ad.grandTotalWithGst || lineTotal;
   } else if (order.items?.length > 0) {
     for (const item of order.items) {
       items.push({
         name: item.name || item.productId?.name || 'Item',
         sku: item.sku || item.productId?.sku || '',
         hsnCode: item.productId?.pricing?.hsnCode || item.hsnCode || '',
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        discountAmount: item.discountAmount || 0,
-        taxableAmount: item.taxableAmount,
-        gstRate: item.gstRate,
-        gstAmount: item.gstAmount,
-        totalAmount: item.totalAmount,
+        quantity: item.quantity, unitPrice: item.unitPrice,
+        discountAmount: item.discountAmount || 0, taxableAmount: item.taxableAmount,
+        gstRate: item.gstRate, gstAmount: item.gstAmount, totalAmount: item.totalAmount,
         challanNumber: order.deliveryChallanNumber || ''
       });
     }
-    subtotal = order.totals?.subtotal || 0;
-    totalDiscount = order.totals?.totalDiscount || 0;
-    taxableAmount = order.totals?.taxableAmount || 0;
-    gstTotal = order.totals?.gstTotal || 0;
+    subtotal = order.totals?.subtotal || 0; totalDiscount = order.totals?.totalDiscount || 0;
+    taxableAmount = order.totals?.taxableAmount || 0; gstTotal = order.totals?.gstTotal || 0;
     grandTotal = order.totals?.grandTotal || 0;
   }
 
-  const invoiceData = {
-    invoiceDate,
-    dueDate,
-    amount: grandTotal,
-    paymentTerms,
-    items,
-    totals: { subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal },
-    generatedBy: generatedByUserId,
-    status: 'sent',
-    deliveryChallanNumber: order.deliveryChallanNumber || null
-  };
-
-  // Net terms → consolidated invoice type with billing period and orderIds
-  if (isNetTerms) {
-    invoiceData.invoiceType = 'consolidated';
-    invoiceData.orderIds = [order._id];
-    invoiceData.customerId = hqId;
-    if (branchId) invoiceData.branchId = branchId;
-    const periodEnd = new Date();
-    periodEnd.setHours(23, 59, 59, 999);
-    invoiceData.billingPeriod = { startDate: invoiceDate, endDate: periodEnd };
-    invoiceData.notes = `Invoice for order ${order.orderNumber} delivered on ${invoiceDate.toLocaleDateString('en-IN')}`;
-  } else {
-    // Immediate — single invoice linked directly to orderId
-    invoiceData.invoiceType = 'single';
-    invoiceData.orderId = order._id;
-    if (order.customerId) invoiceData.customerId = order.customerId;
-    if (order.branchId) invoiceData.branchId = order.branchId;
-  }
-
-  // Billing address
+  // Build billing/shipping address
   let billAddr = order.billingAddress;
-  let gstin = order.branchGstin || '';
-  let gstTradeName = order.gstTradeName || '';
-
+  let gstin = order.branchGstin || '', gstTradeName = order.gstTradeName || '';
   if (!billAddr?.addressLine1) {
     const lookupId = order.branchId || order.customerId;
     if (lookupId) {
@@ -141,36 +89,40 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
     }
   }
 
+  const invoiceData = {
+    invoiceType: 'single',
+    orderId: order._id,
+    customerId: order.customerId,
+    branchId: order.branchId || null,
+    invoiceDate, dueDate,
+    amount: grandTotal, paymentTerms,
+    items, totals: { subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal },
+    generatedBy: generatedByUserId,
+    status: 'sent',
+    deliveryChallanNumber: order.deliveryChallanNumber || null,
+    notes: `Invoice for order ${order.orderNumber}`
+  };
+
   if (billAddr?.addressLine1) {
     invoiceData.billingAddress = {
       branchName: customer?.companyName || '',
-      addressLine1: billAddr.addressLine1 || '',
-      addressLine2: billAddr.addressLine2 || '',
-      city: billAddr.city || '',
-      state: billAddr.state || '',
-      pincode: billAddr.pincode || '',
-      country: billAddr.country || 'India',
-      gstin,
-      gstTradeName
+      addressLine1: billAddr.addressLine1 || '', addressLine2: billAddr.addressLine2 || '',
+      city: billAddr.city || '', state: billAddr.state || '',
+      pincode: billAddr.pincode || '', country: billAddr.country || 'India',
+      gstin, gstTradeName
     };
   }
-
   if (order.shippingAddress?.addressLine1) {
     invoiceData.shippingAddress = {
-      addressLine1: order.shippingAddress.addressLine1 || '',
-      addressLine2: order.shippingAddress.addressLine2 || '',
-      city: order.shippingAddress.city || '',
-      state: order.shippingAddress.state || '',
-      pincode: order.shippingAddress.pincode || '',
-      country: order.shippingAddress.country || 'India'
+      addressLine1: order.shippingAddress.addressLine1 || '', addressLine2: order.shippingAddress.addressLine2 || '',
+      city: order.shippingAddress.city || '', state: order.shippingAddress.state || '',
+      pincode: order.shippingAddress.pincode || '', country: order.shippingAddress.country || 'India'
     };
   }
 
   const resolvedVendorId = order.assignedVendorId || (order.vendors?.length > 0 ? order.vendors[0].vendorId : null);
-
   const invoice = new Invoice(invoiceData);
   if (resolvedVendorId) invoice.vendorId = resolvedVendorId;
-
   await invoice.save();
 
   // Attach to payment cycle (non-fatal)
@@ -189,20 +141,184 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
     console.error('Invoice-Payment link failed (non-fatal):', linkErr.message);
   }
 
-  // Update order with invoice reference
+  // Update order
   order.invoiceId = invoice._id;
   order.invoiceStatus = 'generated';
   await order.save({ validateModifiedOnly: true });
 
-  // Update delivery challan invoice status
+  // Update delivery challan
   const DeliveryChallan = require('../models/DeliveryChallan');
   await DeliveryChallan.findOneAndUpdate(
     { orderId: order._id, status: 'generated' },
     { invoiceStatus: 'invoiced', invoiceId: invoice._id, invoicedAt: new Date() }
   );
 
-  console.log(`Auto-generated invoice ${invoice.invoiceNumber} for order ${order.orderNumber} (${paymentTerms})`);
+  console.log(`Auto-generated single invoice ${invoice.invoiceNumber} for order ${order.orderNumber}`);
+
+  // Immediate terms: each order is its own closed cycle — always a fresh consolidated invoice.
+  // Net terms: find the open cycle for this billing entity and merge into it.
+  if (paymentTerms === 'Immediate') {
+    await createImmediateConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId });
+  } else {
+    await upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId });
+  }
+
   return invoice;
+}
+
+/**
+ * Immediate terms: always create a fresh consolidated invoice per order.
+ * dueDate = invoiceDate (cycle closes instantly), payment triggers immediately.
+ */
+async function createImmediateConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId }) {
+  try {
+    const billingEntity = branchId
+      ? await Customer.findById(branchId).select('companyName gstin gstTradeName billToAddress')
+      : customer;
+
+    const invoiceDate = new Date();
+    const dueDate = new Date(invoiceDate); // cycleDays = 0, due immediately
+
+    const consolidatedData = {
+      invoiceType: 'consolidated',
+      customerId: hqId,
+      branchId: branchId || null,
+      orderIds: [order._id],
+      invoiceDate, dueDate,
+      amount: grandTotal, paymentTerms,
+      items,
+      totals: { subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal },
+      billingPeriod: { startDate: invoiceDate, endDate: dueDate },
+      generatedBy: generatedByUserId,
+      status: 'sent',
+      notes: `Consolidated invoice · 1 order (immediate)`
+    };
+
+    if (billingEntity?.billToAddress?.addressLine1) {
+      consolidatedData.billingAddress = {
+        branchName:   billingEntity.companyName || '',
+        addressLine1: billingEntity.billToAddress.addressLine1 || '',
+        addressLine2: billingEntity.billToAddress.addressLine2 || '',
+        city:         billingEntity.billToAddress.city         || '',
+        state:        billingEntity.billToAddress.state        || '',
+        pincode:      billingEntity.billToAddress.pincode      || '',
+        country:      billingEntity.billToAddress.country      || 'India',
+        gstin:        billingEntity.gstin        || '',
+        gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
+      };
+    }
+
+    const consolidated = new Invoice(consolidatedData);
+    await consolidated.save();
+
+    // Trigger payment immediately since dueDate <= now
+    try {
+      const { createPaymentForConsolidatedInvoice } = require('./paymentService');
+      await createPaymentForConsolidatedInvoice(consolidated);
+    } catch (e) {
+      console.error('Immediate payment creation failed (non-fatal):', e.message);
+    }
+
+    console.log(`Created immediate consolidated invoice ${consolidated.invoiceNumber} for order ${order.orderNumber}`);
+  } catch (err) {
+    console.error('Immediate consolidated invoice creation failed (non-fatal):', err.message);
+  }
+}
+
+/**
+ * Find the open consolidated invoice grouped by GSTIN and add the order to it.
+ * If none exists, create a new one.
+ *
+ * Grouping key: GSTIN of the billing entity (branch or HQ).
+ * - Branch orders → use branch's GSTIN + branchId
+ * - HQ orders     → use HQ's GSTIN, branchId = null
+ * - Two branches sharing the same GSTIN → same consolidated invoice
+ */
+async function upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId }) {
+  try {
+    // Resolve the billing entity: branch (if order has branchId) or HQ
+    const billingEntity = branchId
+      ? await Customer.findById(branchId).select('companyName gstin gstTradeName billToAddress customerType')
+      : customer;
+
+    const gstin = billingEntity?.gstin || null;
+
+    // Find an open consolidated invoice whose cycle hasn't expired yet.
+    // "Expired" means dueDate has passed — that cycle is closed, start a new one.
+    const now = new Date();
+    const filter = {
+      invoiceType: 'consolidated',
+      customerId: hqId,
+      paymentTerms,           // never merge Immediate into a Net cycle or vice versa
+      status: { $in: ['draft', 'sent'] },
+      dueDate: { $gte: now }  // cycle still open (gte so same-day due dates are included)
+    };
+
+    if (gstin) {
+      filter['billingAddress.gstin'] = gstin;
+    } else {
+      filter.branchId = branchId || null;
+    }
+
+    const existing = await Invoice.findOne(filter).sort({ createdAt: -1 });
+
+    if (existing) {
+      existing.items.push(...items);
+      existing.orderIds.push(order._id);
+      existing.amount = (existing.amount || 0) + grandTotal;
+      existing.totals = {
+        subtotal:      (existing.totals?.subtotal      || 0) + subtotal,
+        totalDiscount: (existing.totals?.totalDiscount || 0) + totalDiscount,
+        taxableAmount: (existing.totals?.taxableAmount || 0) + taxableAmount,
+        gstTotal:      (existing.totals?.gstTotal      || 0) + gstTotal,
+        grandTotal:    (existing.totals?.grandTotal    || 0) + grandTotal
+      };
+      existing.notes = `Consolidated invoice · ${existing.orderIds.length} orders`;
+      await existing.save();
+      console.log(`Updated consolidated invoice ${existing.invoiceNumber} with order ${order.orderNumber} (GSTIN: ${gstin || 'none'})`);
+    } else {
+      const invoiceDate = new Date();
+      const dueDate = new Date(invoiceDate);
+      dueDate.setDate(dueDate.getDate() + cycleDays);
+
+      const consolidatedData = {
+        invoiceType: 'consolidated',
+        customerId: hqId,
+        branchId: branchId || null,
+        orderIds: [order._id],
+        invoiceDate, dueDate,
+        amount: grandTotal, paymentTerms,
+        items,
+        totals: { subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal },
+        billingPeriod: { startDate: invoiceDate, endDate: dueDate },
+        generatedBy: generatedByUserId,
+        status: 'sent',
+        notes: `Consolidated invoice · 1 order`
+      };
+
+      // Billing address from the branch or HQ — GSTIN is the grouping anchor
+      const addrSource = billingEntity;
+      if (addrSource?.billToAddress?.addressLine1) {
+        consolidatedData.billingAddress = {
+          branchName:   addrSource.companyName || '',
+          addressLine1: addrSource.billToAddress.addressLine1 || '',
+          addressLine2: addrSource.billToAddress.addressLine2 || '',
+          city:         addrSource.billToAddress.city         || '',
+          state:        addrSource.billToAddress.state        || '',
+          pincode:      addrSource.billToAddress.pincode      || '',
+          country:      addrSource.billToAddress.country      || 'India',
+          gstin:        addrSource.gstin        || '',
+          gstTradeName: addrSource.gstTradeName || addrSource.companyName || ''
+        };
+      }
+
+      const consolidated = new Invoice(consolidatedData);
+      await consolidated.save();
+      console.log(`Created consolidated invoice ${consolidated.invoiceNumber} for order ${order.orderNumber} (GSTIN: ${gstin || 'none'})`);
+    }
+  } catch (err) {
+    console.error('Consolidated invoice upsert failed (non-fatal):', err.message);
+  }
 }
 
 module.exports = { generateInvoiceForOrder };

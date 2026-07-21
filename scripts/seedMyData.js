@@ -257,7 +257,7 @@ const run = async () => {
     }],
     settings: {
       accessModes: ['web', 'mobile'],
-      paymentTerms: 'net_30',
+      paymentTerms: 'advance',
       approvalRequired: true,
       byvEnabled: false
     },
@@ -1057,7 +1057,7 @@ const run = async () => {
 
   await InvoiceSetting.create([
     { customerId: pranshuMain._id, paymentTerms: 'Net 30', isActive: true },
-    { customerId: pranshuMumbai._id, paymentTerms: 'Net 15', isActive: true },
+    { customerId: pranshuMumbai._id, paymentTerms: 'Immediate', isActive: true },
     { customerId: pranshuHyderabad._id, paymentTerms: 'Net 30', isActive: true },
     { customerId: nexusMain._id, paymentTerms: 'Net 45', isActive: true },
     { customerId: nexusIndore._id, paymentTerms: 'Net 30', isActive: true }
@@ -1145,6 +1145,1593 @@ const run = async () => {
 
   console.log('📊 Budgets: 3');
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // HELPERS for order seeding
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const Order = require('../src/models/Order');
+  const Invoice = require('../src/models/Invoice');
+  const DeliveryChallan = require('../src/models/DeliveryChallan');
+  const ClientPayment = require('../src/models/ClientPayment');
+  const VendorOrder = require('../src/models/VendorOrder');
+  const VendorPayment = require('../src/models/VendorPayment');
+  const WalletTransaction = require('../src/models/WalletTransaction');
+
+  await Order.deleteMany({});
+  await Invoice.deleteMany({});
+  await DeliveryChallan.deleteMany({});
+  await ClientPayment.deleteMany({});
+  await VendorOrder.deleteMany({});
+  await VendorPayment.deleteMany({});
+  await WalletTransaction.deleteMany({});
+
+  const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60, 'Immediate': 0 };
+
+  // Returns a random Date between two dates
+  const rndDate = (from, to) => new Date(from.getTime() + Math.random() * (to.getTime() - from.getTime()));
+  const JAN1  = new Date('2026-01-01T08:00:00.000Z');
+  const TODAY = new Date('2026-07-20T18:00:00.000Z');
+
+  // Build order line items + totals from product list
+  const buildItems = (lines) => {
+    let subtotal = 0, totalDiscount = 0, taxableAmount = 0, gstTotal = 0, grandTotal = 0;
+    const items = lines.map(({ prod, qty }) => {
+      const unitPrice    = prod.pricing.basePrice;
+      const discAmt      = 0;
+      const taxable      = unitPrice * qty;
+      const gstAmt       = parseFloat((taxable * prod.pricing.gstRate / 100).toFixed(2));
+      const total        = parseFloat((taxable + gstAmt).toFixed(2));
+      subtotal      += taxable;
+      taxableAmount += taxable;
+      gstTotal      += gstAmt;
+      grandTotal    += total;
+      return {
+        productId: prod._id, sku: prod.sku, name: prod.name,
+        quantity: qty, unitPrice, discountPercent: 0, discountAmount: discAmt,
+        taxableAmount: taxable, gstRate: prod.pricing.gstRate, gstAmount: gstAmt, totalAmount: total
+      };
+    });
+    return { items, totals: { subtotal: parseFloat(subtotal.toFixed(2)), totalDiscount, taxableAmount: parseFloat(taxableAmount.toFixed(2)), gstTotal: parseFloat(gstTotal.toFixed(2)), grandTotal: parseFloat(grandTotal.toFixed(2)) } };
+  };
+
+  // Product shorthand
+  const p = (sku) => allProducts.find(x => x.sku === sku);
+
+  // Consolidated invoice upsert (mirrors autoInvoiceService logic)
+  const consolidatedMap = {}; // key: gstin|fallback -> invoiceDoc
+  const upsertConsolidated = async ({ hqId, branchId, billingEntity, paymentTerms, cycleDays, orderDoc, items, totals, placedDate, adminId }) => {
+    const gstin = billingEntity?.gstin || billingEntity?.gstNumber || null;
+    const key   = branchId ? (gstin || `${hqId}-${branchId}`) : (gstin || `${hqId}-hq`);
+
+    const dueDate = new Date(placedDate);
+    dueDate.setDate(dueDate.getDate() + cycleDays);
+
+    const billingAddress = billingEntity?.billToAddress?.addressLine1 ? {
+      branchName:   billingEntity.companyName || '',
+      addressLine1: billingEntity.billToAddress.addressLine1 || '',
+      addressLine2: billingEntity.billToAddress.addressLine2 || '',
+      city:         billingEntity.billToAddress.city         || '',
+      state:        billingEntity.billToAddress.state        || '',
+      pincode:      billingEntity.billToAddress.pincode      || '',
+      country:      'India',
+      gstin:        billingEntity.gstin || billingEntity.gstNumber || '',
+      gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
+    } : {};
+
+    // Immediate/advance: always a fresh consolidated invoice per order (same-day due date)
+    if (paymentTerms === 'Immediate') {
+      await Invoice.create({
+        invoiceType: 'consolidated', customerId: hqId, branchId: branchId || null,
+        orderIds: [orderDoc._id], invoiceDate: placedDate, dueDate,
+        amount: totals.grandTotal, paymentTerms, items: [...items],
+        totals: { ...totals }, billingPeriod: { startDate: placedDate, endDate: dueDate },
+        generatedBy: adminId, status: 'sent', billingAddress,
+        notes: `Consolidated invoice · 1 order (immediate)`
+      });
+      return;
+    }
+
+    // Net terms: merge into open cycle or start a new one
+    let existing = consolidatedMap[key];
+    if (existing && new Date(existing.dueDate) <= placedDate) {
+      existing = null;
+      delete consolidatedMap[key];
+    }
+
+    if (existing) {
+      existing.items.push(...items);
+      existing.orderIds.push(orderDoc._id);
+      existing.amount = parseFloat((existing.amount + totals.grandTotal).toFixed(2));
+      existing.totals.subtotal      = parseFloat((existing.totals.subtotal      + totals.subtotal).toFixed(2));
+      existing.totals.totalDiscount = parseFloat((existing.totals.totalDiscount + totals.totalDiscount).toFixed(2));
+      existing.totals.taxableAmount = parseFloat((existing.totals.taxableAmount + totals.taxableAmount).toFixed(2));
+      existing.totals.gstTotal      = parseFloat((existing.totals.gstTotal      + totals.gstTotal).toFixed(2));
+      existing.totals.grandTotal    = parseFloat((existing.totals.grandTotal    + totals.grandTotal).toFixed(2));
+      existing.notes = `Consolidated invoice · ${existing.orderIds.length} orders`;
+      if (!existing.customerId) existing.customerId = hqId;
+      if (existing.branchId === undefined) existing.branchId = branchId || null;
+      await existing.save();
+    } else {
+      const inv = await Invoice.create({
+        invoiceType: 'consolidated', customerId: hqId, branchId: branchId || null,
+        orderIds: [orderDoc._id], invoiceDate: placedDate, dueDate,
+        amount: totals.grandTotal, paymentTerms, items: [...items],
+        totals: { ...totals }, billingPeriod: { startDate: placedDate, endDate: dueDate },
+        generatedBy: adminId, status: 'sent', billingAddress,
+        notes: `Consolidated invoice · 1 order`
+      });
+      consolidatedMap[key] = inv;
+    }
+  };
+
+  // Full order creation helper
+  const createOrder = async ({ num, placedByEmail, custId, branchId, hqId, billingEntity, vendor, lines, orderDate, paymentTerms }) => {
+    const placedBy = userByEmail(placedByEmail);
+    const adminId  = userByEmail('admin@tradenxt.com');
+    const { items, totals } = buildItems(lines);
+    const cycleDays = TERMS_DAYS[paymentTerms] ?? 30;
+    const deliveryDate = new Date(orderDate);
+    deliveryDate.setDate(deliveryDate.getDate() + vendor.leadTimeDays);
+
+    // Billing + shipping address snapshot from billingEntity
+    const ba = billingEntity.billToAddress || {};
+    const billingAddress = { addressLine1: ba.addressLine1||'', addressLine2: ba.addressLine2||'', city: ba.city||'', state: ba.state||'', pincode: ba.pincode||'', country: 'India' };
+    const shippingAddress = { ...billingAddress };
+
+    // 1. Order
+    const order = await Order.create({
+      orderType: 'catalogue',
+      customerId: custId,
+      branchId: branchId || null,
+      placedBy,
+      items,
+      totals,
+      billingAddress,
+      shippingAddress,
+      branchGstin: billingEntity.gstin || billingEntity.gstNumber || '',
+      gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || '',
+      status: 'delivered',
+      approvalStatus: 'approved',
+      approvedBy: adminId,
+      approvedAt: orderDate,
+      requiresApproval: false,
+      assignedVendorId: vendor._id,
+      assignedVendorName: vendor.companyName,
+      vendors: [{ vendorId: vendor._id, vendorName: vendor.companyName, assignedItems: items.map(i => i.productId), status: 'delivered', expectedDelivery: deliveryDate }],
+      routingStatus: 'assigned',
+      invoiceStatus: 'not_generated',
+      createdAt: orderDate,
+      updatedAt: deliveryDate,
+      timeline: [
+        { status: 'approved',    timestamp: orderDate,    updatedBy: adminId, comments: 'Order approved' },
+        { status: 'processing',  timestamp: new Date(orderDate.getTime() + 86400000), updatedBy: adminId, comments: 'Processing' },
+        { status: 'shipped',     timestamp: new Date(orderDate.getTime() + 86400000 * 3), updatedBy: adminId, comments: 'Shipped' },
+        { status: 'delivered',   timestamp: deliveryDate, updatedBy: adminId, comments: 'Delivered' }
+      ]
+    });
+
+    // 2. Delivery Challan
+    const challan = await DeliveryChallan.create({
+      orderId: order._id,
+      challanDate: deliveryDate,
+      challanType: 'Sale',
+      deliverTo: {
+        branchName:   billingEntity.companyName || billingEntity.branchName || '',
+        addressLine1: ba.addressLine1 || '',
+        addressLine2: ba.addressLine2 || '',
+        city:         ba.city         || '',
+        state:        ba.state        || '',
+        pincode:      ba.pincode      || '',
+        country:      'India',
+        gstin:        billingEntity.gstin || billingEntity.gstNumber || '',
+        gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
+      },
+      placeOfSupply: ba.state || '',
+      items: items.map((it, i) => ({ srNo: i + 1, itemName: it.name, hsnCode: '', quantity: it.quantity, unit: 'pcs' })),
+      totalItemsCount: items.length,
+      branchId: branchId || null,
+      generatedBy: adminId,
+      status: 'generated',
+      invoiceStatus: 'uninvoiced'
+    });
+
+    // 3. Single Invoice (client-facing)
+    const dueDate = new Date(deliveryDate);
+    dueDate.setDate(dueDate.getDate() + cycleDays);
+    const invoice = await Invoice.create({
+      invoiceType: 'single',
+      orderId: order._id,
+      customerId: custId,
+      branchId: branchId || null,
+      invoiceDate: deliveryDate,
+      dueDate,
+      amount: totals.grandTotal,
+      paymentTerms,
+      items: items.map(it => ({ ...it, challanNumber: challan.challanNumber })),
+      totals,
+      billingAddress: {
+        branchName:   billingEntity.companyName || '',
+        addressLine1: ba.addressLine1 || '',
+        addressLine2: ba.addressLine2 || '',
+        city:         ba.city         || '',
+        state:        ba.state        || '',
+        pincode:      ba.pincode      || '',
+        country:      'India',
+        gstin:        billingEntity.gstin || billingEntity.gstNumber || '',
+        gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
+      },
+      shippingAddress,
+      generatedBy: adminId,
+      status: 'sent',
+      deliveryChallanNumber: challan.challanNumber,
+      notes: `Invoice for order ${order.orderNumber}`
+    });
+
+    // 4. Update order + challan with invoice ref
+    await Order.findByIdAndUpdate(order._id, { invoiceId: invoice._id, invoiceStatus: 'generated' });
+    await DeliveryChallan.findByIdAndUpdate(challan._id, { invoiceStatus: 'invoiced', invoiceId: invoice._id, invoicedAt: deliveryDate });
+
+    // 5. Consolidated invoice upsert (all terms — Immediate gets own per-order invoice)
+    await upsertConsolidated({
+      hqId, branchId, billingEntity, paymentTerms, cycleDays,
+      orderDoc: order, items: items.map(it => ({ ...it, challanNumber: challan.challanNumber })),
+      totals, placedDate: deliveryDate, adminId
+    });
+
+    // 6. ClientPayment — generated per consolidated invoice after all orders seeded (see post-seed pass below)
+    // vendorPrice for vendor-side docs = sum of product base prices
+    const vendorPrice   = parseFloat(items.reduce((s, it) => {
+      const prod = allProducts.find(p => p._id.toString() === it.productId.toString());
+      return s + (prod?.pricing?.basePrice || it.unitPrice) * it.quantity;
+    }, 0).toFixed(2));
+    const marginApplied = parseFloat((totals.taxableAmount - vendorPrice).toFixed(2));
+
+    // ── VENDOR-SIDE DOCUMENTS ──────────────────────────────────────────────
+
+    // 7. VendorOrder (Purchase Order sent to vendor)
+    const vendorOrder = await VendorOrder.create({
+      orderId: order._id,
+      vendorId: vendor._id,
+      items: items.map(it => ({
+        productId:   it.productId,
+        productName: it.name,
+        sku:         it.sku,
+        quantity:    it.quantity,
+        unit:        'pcs',
+        unitPrice:   parseFloat((it.unitPrice * 0.85).toFixed(2)),
+        totalPrice:  parseFloat((it.unitPrice * 0.85 * it.quantity).toFixed(2))
+      })),
+      totalAmount:         vendorPrice,
+      vendorStatus:        'delivered',
+      assignedAt:          orderDate,
+      acknowledgedAt:      new Date(orderDate.getTime() + 30 * 60 * 1000),
+      acceptedAt:          new Date(orderDate.getTime() + 60 * 60 * 1000),
+      expectedDeliveryDate: deliveryDate,
+      actualDeliveryDate:  deliveryDate,
+      tatDays:             vendor.leadTimeDays,
+      slaStatus:           'on_time',
+      deliveryAddress: {
+        branchName:   billingEntity.companyName || '',
+        addressLine1: ba.addressLine1 || '',
+        addressLine2: ba.addressLine2 || '',
+        city:         ba.city         || '',
+        state:        ba.state        || '',
+        pincode:      ba.pincode      || '',
+        country:      'India'
+      },
+      performanceMetrics: { acknowledgmentTime: 30, acceptanceTime: 60, fulfillmentTime: vendor.leadTimeDays, onTimeDelivery: true },
+      isActive: true
+    });
+
+    // 8. Vendor Invoice (visible on vendor portal)
+    const vendorInvoiceDue = new Date(deliveryDate);
+    vendorInvoiceDue.setDate(vendorInvoiceDue.getDate() + (vendor.creditDays || 30));
+    const vendorInvoice = await Invoice.create({
+      invoiceType:    'single',
+      isVendorInvoice: true,
+      vendorId:       vendor._id,
+      vendorOrderId:  vendorOrder._id,
+      orderId:        order._id,
+      invoiceDate:    deliveryDate,
+      dueDate:        vendorInvoiceDue,
+      amount:         vendorPrice,
+      paymentTerms:   'Net 30',
+      items: items.map(it => ({
+        productId:     it.productId,
+        sku:           it.sku,
+        name:          it.name,
+        quantity:      it.quantity,
+        unitPrice:     parseFloat((it.unitPrice * 0.85).toFixed(2)),
+        discountAmount: 0,
+        taxableAmount: parseFloat((it.unitPrice * 0.85 * it.quantity).toFixed(2)),
+        gstRate:       it.gstRate,
+        gstAmount:     parseFloat((it.unitPrice * 0.85 * it.quantity * it.gstRate / 100).toFixed(2)),
+        totalAmount:   parseFloat((it.unitPrice * 0.85 * it.quantity * (1 + it.gstRate / 100)).toFixed(2)),
+        challanNumber: challan.challanNumber
+      })),
+      totals: {
+        subtotal:      vendorPrice,
+        totalDiscount: 0,
+        taxableAmount: vendorPrice,
+        gstTotal:      parseFloat((vendorPrice * 0.18).toFixed(2)),
+        grandTotal:    parseFloat((vendorPrice * 1.18).toFixed(2))
+      },
+      billingAddress: {
+        branchName:   vendor.companyName,
+        addressLine1: vendor.address?.addressLine1 || '',
+        city:         vendor.address?.city         || '',
+        state:        vendor.address?.state        || '',
+        pincode:      vendor.address?.pincode      || '',
+        country:      'India',
+        gstin:        vendor.gstin || ''
+      },
+      generatedBy:          adminId,
+      status:               'sent',
+      deliveryChallanNumber: challan.challanNumber,
+      threeWayMatch: { status: 'matched', matchedAt: deliveryDate, matchScore: 100 },
+      notes: `Vendor invoice for order ${order.orderNumber}`
+    });
+
+    // 9. VendorPayment (settlement — payable, not yet settled)
+    const settlementDate = new Date(deliveryDate);
+    settlementDate.setDate(settlementDate.getDate() + (vendor.creditDays || 30));
+    const vendorPayment = await VendorPayment.create({
+      orderId:          order._id,
+      vendorId:         vendor._id,
+      vendorOrderId:    vendorOrder._id,
+      vendorPrice,
+      platformFeePercent: 2,
+      platformFeeAmount:  parseFloat((vendorPrice * 0.02).toFixed(2)),
+      netPayable:         parseFloat((vendorPrice * 0.98).toFixed(2)),
+      gstOnFee:           parseFloat((vendorPrice * 0.02 * 0.18).toFixed(2)),
+      status:             'delivery_confirmed',
+      settlementDate,
+      notes: `Payable for vendor order ${vendorOrder.vendorOrderNumber}`
+    });
+
+    // 10. WalletTransaction — hold on vendor escrow wallet (pending settlement)
+    const vendorWallet = await EscrowWallet.findOne({ ownerId: vendor._id, ownerType: 'vendor' });
+    if (vendorWallet) {
+      const netPayable = parseFloat((vendorPrice * 0.98).toFixed(2));
+      vendorWallet.holdAmount = parseFloat((vendorWallet.holdAmount + netPayable).toFixed(2));
+      await vendorWallet.save();
+      await WalletTransaction.create({
+        walletId:        vendorWallet._id,
+        type:            'hold',
+        amount:          netPayable,
+        balanceAfter:    vendorWallet.balance,
+        description:     `Payable held for order ${order.orderNumber} — ${vendor.companyName}`,
+        referenceType:   'vendor_settlement',
+        referenceId:     order._id,
+        approvalStatus:  'pending',
+        paymentMode:     'bank_transfer',
+        initiatedBy:     adminId
+      });
+    }
+
+    return order;
+  };
+
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 1 — Pranshu HQ central admin · Sharma Suppliers · Jan
+  await createOrder({
+    placedByEmail: 'central@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0006'), qty: 3 }, { prod: p('PRD0004'), qty: 5 }, { prod: p('PRD0001'), qty: 10 }],
+    orderDate: rndDate(new Date('2026-01-03T08:00:00Z'), new Date('2026-01-10T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 2 — Nexus HQ central admin · Capital Facilities · Jan
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0011'), qty: 4 }, { prod: p('PRD0016'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-01-05T08:00:00Z'), new Date('2026-01-12T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 3 — Mumbai branch admin · Sharma Suppliers · Jan
+  await createOrder({
+    placedByEmail: 'branch1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0008'), qty: 2 }, { prod: p('PRD0019'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-01-07T08:00:00Z'), new Date('2026-01-14T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 4 — Nexus Indore central admin · Capital Facilities · Jan
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0024'), qty: 3 }, { prod: p('PRD0036'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-01-08T08:00:00Z'), new Date('2026-01-15T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 5 — Hyderabad central admin · Gupta Office · Jan
+  await createOrder({
+    placedByEmail: 'centralhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0009'), qty: 4 }, { prod: p('PRD0032'), qty: 3 }, { prod: p('PRD0027'), qty: 2 }],
+    orderDate: rndDate(new Date('2026-01-10T08:00:00Z'), new Date('2026-01-17T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 1–5 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 6–10  (Jan–Feb 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 6 — Nexus HQ branch admin · Capital Facilities · Jan
+  await createOrder({
+    placedByEmail: 'anita@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0014'), qty: 1 }, { prod: p('PRD0020'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-01-12T08:00:00Z'), new Date('2026-01-19T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 7 — Pranshu HQ branch admin · Gupta Office · Jan
+  await createOrder({
+    placedByEmail: 'branch@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0002'), qty: 15 }, { prod: p('PRD0023'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-01-13T08:00:00Z'), new Date('2026-01-20T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 8 — Mumbai central admin · Sharma Suppliers · Jan
+  await createOrder({
+    placedByEmail: 'central1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0029'), qty: 2 }, { prod: p('PRD0040'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-01-15T08:00:00Z'), new Date('2026-01-22T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 9 — Nexus Indore branch admin · Capital Facilities · Jan
+  await createOrder({
+    placedByEmail: 'meena@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0038'), qty: 4 }, { prod: p('PRD0025'), qty: 2 }],
+    orderDate: rndDate(new Date('2026-01-17T08:00:00Z'), new Date('2026-01-24T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 10 — Hyderabad branch admin · Gupta Office · Jan
+  await createOrder({
+    placedByEmail: 'branchhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0033'), qty: 8 }, { prod: p('PRD0022'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-01-20T08:00:00Z'), new Date('2026-01-27T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 6–10 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 11–15  (Feb 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 11 — Pranshu HQ central admin · Sharma Suppliers · Feb
+  await createOrder({
+    placedByEmail: 'central@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0035'), qty: 1 }, { prod: p('PRD0017'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-02-02T08:00:00Z'), new Date('2026-02-09T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 12 — Nexus HQ central admin · Capital Facilities · Feb
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0013'), qty: 6 }, { prod: p('PRD0039'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-02-04T08:00:00Z'), new Date('2026-02-11T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 13 — Mumbai branch admin · Gupta Office · Feb
+  await createOrder({
+    placedByEmail: 'branchweb@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0030'), qty: 3 }, { prod: p('PRD0005'), qty: 20 }],
+    orderDate: rndDate(new Date('2026-02-06T08:00:00Z'), new Date('2026-02-13T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 14 — Nexus Indore central admin · Sharma Suppliers · Feb
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0007'), qty: 5 }, { prod: p('PRD0021'), qty: 10 }],
+    orderDate: rndDate(new Date('2026-02-10T08:00:00Z'), new Date('2026-02-17T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 15 — Hyderabad branch admin · Sharma Suppliers · Feb
+  await createOrder({
+    placedByEmail: 'branchhyd2@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0044'), qty: 2 }, { prod: p('PRD0018'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-02-12T08:00:00Z'), new Date('2026-02-19T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 11–15 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 16–20  (Feb–Mar 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 16 — Pranshu HQ branch admin · Gupta Office · Feb
+  await createOrder({
+    placedByEmail: 'branch2@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0031'), qty: 1 }, { prod: p('PRD0028'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-02-16T08:00:00Z'), new Date('2026-02-23T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 17 — Mumbai central admin · Sharma Suppliers · Feb
+  await createOrder({
+    placedByEmail: 'central1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0043'), qty: 1 }, { prod: p('PRD0019'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-02-18T08:00:00Z'), new Date('2026-02-25T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 18 — Nexus HQ branch admin · Capital Facilities · Feb
+  await createOrder({
+    placedByEmail: 'anita@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0015'), qty: 2 }, { prod: p('PRD0047'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-02-20T08:00:00Z'), new Date('2026-02-27T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 19 — Hyderabad central admin · Gupta Office · Mar
+  await createOrder({
+    placedByEmail: 'centralhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0001'), qty: 12 }, { prod: p('PRD0004'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-03-01T08:00:00Z'), new Date('2026-03-08T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 20 — Nexus Indore branch admin · Capital Facilities · Mar
+  await createOrder({
+    placedByEmail: 'meena@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0026'), qty: 5 }, { prod: p('PRD0037'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-03-03T08:00:00Z'), new Date('2026-03-10T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 16–20 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 21–25  (Mar 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 21 — Pranshu HQ central admin · Gupta Office · Mar
+  await createOrder({
+    placedByEmail: 'central@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0034'), qty: 1 }, { prod: p('PRD0002'), qty: 10 }],
+    orderDate: rndDate(new Date('2026-03-05T08:00:00Z'), new Date('2026-03-12T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 22 — Mumbai central admin · Sharma Suppliers · Mar
+  await createOrder({
+    placedByEmail: 'central1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0006'), qty: 2 }, { prod: p('PRD0041'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-03-07T08:00:00Z'), new Date('2026-03-14T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 23 — Nexus HQ central admin · Capital Facilities · Mar
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0011'), qty: 3 }, { prod: p('PRD0046'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-03-10T08:00:00Z'), new Date('2026-03-17T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 24 — Hyderabad branch admin · Gupta Office · Mar
+  await createOrder({
+    placedByEmail: 'branchhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0003'), qty: 6 }, { prod: p('PRD0048'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-03-12T08:00:00Z'), new Date('2026-03-19T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 25 — Nexus Indore central admin · Sharma Suppliers · Mar
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0010'), qty: 1 }, { prod: p('PRD0020'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-03-14T08:00:00Z'), new Date('2026-03-21T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 21–25 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 26–30  (Mar–Apr 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 26 — Pranshu HQ branch admin · Sharma Suppliers · Mar
+  await createOrder({
+    placedByEmail: 'branch@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0016'), qty: 8 }, { prod: p('PRD0021'), qty: 12 }],
+    orderDate: rndDate(new Date('2026-03-18T08:00:00Z'), new Date('2026-03-25T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 27 — Nexus HQ branch admin · Capital Facilities · Mar
+  await createOrder({
+    placedByEmail: 'anita@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0050'), qty: 2 }, { prod: p('PRD0036'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-03-20T08:00:00Z'), new Date('2026-03-27T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 28 — Mumbai branch admin · Gupta Office · Apr
+  await createOrder({
+    placedByEmail: 'branch1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0009'), qty: 5 }, { prod: p('PRD0042'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-04-01T08:00:00Z'), new Date('2026-04-08T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 29 — Hyderabad central admin · Sharma Suppliers · Apr
+  await createOrder({
+    placedByEmail: 'centralhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0012'), qty: 2 }, { prod: p('PRD0039'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-04-03T08:00:00Z'), new Date('2026-04-10T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 30 — Nexus Indore branch admin · Capital Facilities · Apr
+  await createOrder({
+    placedByEmail: 'meena@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0049'), qty: 4 }, { prod: p('PRD0017'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-04-05T08:00:00Z'), new Date('2026-04-12T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 26–30 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 31–35  (Apr 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 31 — Pranshu HQ central admin · Sharma Suppliers · Apr
+  await createOrder({
+    placedByEmail: 'central@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0004'), qty: 6 }, { prod: p('PRD0033'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-04-07T08:00:00Z'), new Date('2026-04-14T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 32 — Mumbai central admin · Gupta Office · Apr
+  await createOrder({
+    placedByEmail: 'central1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0029'), qty: 2 }, { prod: p('PRD0023'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-04-09T08:00:00Z'), new Date('2026-04-16T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 33 — Nexus HQ central admin · Capital Facilities · Apr
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0045'), qty: 1 }, { prod: p('PRD0038'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-04-11T08:00:00Z'), new Date('2026-04-18T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 34 — Hyderabad central admin · Gupta Office · Apr
+  await createOrder({
+    placedByEmail: 'centralhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0032'), qty: 4 }, { prod: p('PRD0027'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-04-14T08:00:00Z'), new Date('2026-04-21T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 35 — Nexus Indore central admin · Capital Facilities · Apr
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0025'), qty: 3 }, { prod: p('PRD0047'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-04-16T08:00:00Z'), new Date('2026-04-23T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 31–35 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 36–40  (Apr–May 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 36 — Pranshu HQ branch admin · Gupta Office · Apr
+  await createOrder({
+    placedByEmail: 'branch2@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0007'), qty: 5 }, { prod: p('PRD0022'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-04-20T08:00:00Z'), new Date('2026-04-27T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 37 — Mumbai branch admin · Sharma Suppliers · Apr
+  await createOrder({
+    placedByEmail: 'branchweb@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0008'), qty: 3 }, { prod: p('PRD0019'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-04-22T08:00:00Z'), new Date('2026-04-29T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 38 — Nexus HQ central admin · Capital Facilities · May
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0013'), qty: 4 }, { prod: p('PRD0016'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-05-02T08:00:00Z'), new Date('2026-05-09T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 39 — Hyderabad branch admin · Sharma Suppliers · May
+  await createOrder({
+    placedByEmail: 'branchhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0001'), qty: 10 }, { prod: p('PRD0028'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-05-05T08:00:00Z'), new Date('2026-05-12T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 40 — Nexus Indore branch admin · Sharma Suppliers · May
+  await createOrder({
+    placedByEmail: 'meena@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0030'), qty: 3 }, { prod: p('PRD0005'), qty: 20 }],
+    orderDate: rndDate(new Date('2026-05-07T08:00:00Z'), new Date('2026-05-14T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 36–40 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 41–45  (May 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 41 — Pranshu HQ central admin · Gupta Office · May
+  await createOrder({
+    placedByEmail: 'central@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0031'), qty: 1 }, { prod: p('PRD0041'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-05-10T08:00:00Z'), new Date('2026-05-17T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 42 — Mumbai central admin · Sharma Suppliers · May
+  await createOrder({
+    placedByEmail: 'central1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0040'), qty: 2 }, { prod: p('PRD0024'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-05-12T08:00:00Z'), new Date('2026-05-19T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 43 — Nexus HQ branch admin · Capital Facilities · May
+  await createOrder({
+    placedByEmail: 'anita@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0015'), qty: 1 }, { prod: p('PRD0020'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-05-14T08:00:00Z'), new Date('2026-05-21T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 44 — Hyderabad central admin · Sharma Suppliers · May
+  await createOrder({
+    placedByEmail: 'centralhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0011'), qty: 2 }, { prod: p('PRD0037'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-05-16T08:00:00Z'), new Date('2026-05-23T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 45 — Nexus Indore central admin · Capital Facilities · May
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0026'), qty: 4 }, { prod: p('PRD0036'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-05-18T08:00:00Z'), new Date('2026-05-25T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 41–45 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 46–50  (May–Jun 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 46 — Pranshu HQ branch admin · Sharma Suppliers · May
+  await createOrder({
+    placedByEmail: 'branch@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0014'), qty: 1 }, { prod: p('PRD0021'), qty: 10 }],
+    orderDate: rndDate(new Date('2026-05-20T08:00:00Z'), new Date('2026-05-27T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 47 — Mumbai branch admin · Gupta Office · May
+  await createOrder({
+    placedByEmail: 'branch1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0043'), qty: 1 }, { prod: p('PRD0005'), qty: 15 }],
+    orderDate: rndDate(new Date('2026-05-22T08:00:00Z'), new Date('2026-05-29T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 48 — Nexus HQ central admin · Capital Facilities · May
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0034'), qty: 1 }, { prod: p('PRD0046'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-05-24T08:00:00Z'), new Date('2026-05-31T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 49 — Hyderabad branch admin · Gupta Office · Jun
+  await createOrder({
+    placedByEmail: 'branchhyd2@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0002'), qty: 12 }, { prod: p('PRD0048'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-06-01T08:00:00Z'), new Date('2026-06-08T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 50 — Nexus Indore branch admin · Sharma Suppliers · Jun
+  await createOrder({
+    placedByEmail: 'meena@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0022'), qty: 6 }, { prod: p('PRD0039'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-06-03T08:00:00Z'), new Date('2026-06-10T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 46–50 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 51–55  (Jun 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 51 — Pranshu HQ central admin · Sharma Suppliers · Jun
+  await createOrder({
+    placedByEmail: 'central@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0035'), qty: 1 }, { prod: p('PRD0016'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-06-05T08:00:00Z'), new Date('2026-06-12T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 52 — Mumbai central admin · Gupta Office · Jun
+  await createOrder({
+    placedByEmail: 'central1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0009'), qty: 4 }, { prod: p('PRD0042'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-06-07T08:00:00Z'), new Date('2026-06-14T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 53 — Nexus HQ branch admin · Capital Facilities · Jun
+  await createOrder({
+    placedByEmail: 'anita@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0050'), qty: 2 }, { prod: p('PRD0017'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-06-09T08:00:00Z'), new Date('2026-06-16T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 54 — Hyderabad central admin · Gupta Office · Jun
+  await createOrder({
+    placedByEmail: 'centralhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0003'), qty: 5 }, { prod: p('PRD0033'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-06-11T08:00:00Z'), new Date('2026-06-18T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 55 — Nexus Indore central admin · Capital Facilities · Jun
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0049'), qty: 5 }, { prod: p('PRD0038'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-06-13T08:00:00Z'), new Date('2026-06-20T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 51–55 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 56–60  (Jun 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 56 — Pranshu HQ branch admin · Gupta Office · Jun
+  await createOrder({
+    placedByEmail: 'branch2@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0031'), qty: 2 }, { prod: p('PRD0027'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-06-15T08:00:00Z'), new Date('2026-06-22T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 57 — Mumbai branch admin · Sharma Suppliers · Jun
+  await createOrder({
+    placedByEmail: 'branchweb@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0006'), qty: 2 }, { prod: p('PRD0019'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-06-17T08:00:00Z'), new Date('2026-06-24T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 58 — Nexus HQ central admin · Capital Facilities · Jun
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0044'), qty: 2 }, { prod: p('PRD0036'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-06-19T08:00:00Z'), new Date('2026-06-26T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 59 — Hyderabad branch admin · Sharma Suppliers · Jun
+  await createOrder({
+    placedByEmail: 'branchhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0026'), qty: 5 }, { prod: p('PRD0018'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-06-21T08:00:00Z'), new Date('2026-06-28T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 60 — Nexus Indore branch admin · Sharma Suppliers · Jun
+  await createOrder({
+    placedByEmail: 'meena@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0007'), qty: 5 }, { prod: p('PRD0032'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-06-23T08:00:00Z'), new Date('2026-06-30T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 56–60 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 61–65  (Jun–Jul 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 61 — Pranshu HQ central admin · Gupta Office · Jun
+  await createOrder({
+    placedByEmail: 'central@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0010'), qty: 1 }, { prod: p('PRD0023'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-06-25T08:00:00Z'), new Date('2026-07-02T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 62 — Mumbai central admin · Sharma Suppliers · Jul
+  await createOrder({
+    placedByEmail: 'central1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0029'), qty: 2 }, { prod: p('PRD0041'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-07-01T08:00:00Z'), new Date('2026-07-06T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 63 — Nexus HQ central admin · Capital Facilities · Jul
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0011'), qty: 3 }, { prod: p('PRD0020'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-07-02T08:00:00Z'), new Date('2026-07-07T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 64 — Hyderabad central admin · Sharma Suppliers · Jul
+  await createOrder({
+    placedByEmail: 'centralhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0008'), qty: 4 }, { prod: p('PRD0047'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-07-03T08:00:00Z'), new Date('2026-07-08T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 65 — Nexus Indore central admin · Capital Facilities · Jul
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0024'), qty: 3 }, { prod: p('PRD0037'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-07-04T08:00:00Z'), new Date('2026-07-09T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 61–65 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 66–70  (Jul 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 66 — Pranshu HQ branch admin · Sharma Suppliers · Jul
+  await createOrder({
+    placedByEmail: 'branch@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0004'), qty: 5 }, { prod: p('PRD0021'), qty: 10 }],
+    orderDate: rndDate(new Date('2026-07-05T08:00:00Z'), new Date('2026-07-10T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 67 — Mumbai branch admin · Gupta Office · Jul
+  await createOrder({
+    placedByEmail: 'branch1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0030'), qty: 3 }, { prod: p('PRD0005'), qty: 20 }],
+    orderDate: rndDate(new Date('2026-07-06T08:00:00Z'), new Date('2026-07-11T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 68 — Nexus HQ branch admin · Capital Facilities · Jul
+  await createOrder({
+    placedByEmail: 'anita@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0045'), qty: 1 }, { prod: p('PRD0046'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-07-07T08:00:00Z'), new Date('2026-07-12T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 69 — Hyderabad branch admin · Gupta Office · Jul
+  await createOrder({
+    placedByEmail: 'branchhyd2@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0001'), qty: 10 }, { prod: p('PRD0028'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-07-08T08:00:00Z'), new Date('2026-07-13T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 70 — Nexus Indore branch admin · Sharma Suppliers · Jul
+  await createOrder({
+    placedByEmail: 'meena@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0033'), qty: 8 }, { prod: p('PRD0025'), qty: 2 }],
+    orderDate: rndDate(new Date('2026-07-09T08:00:00Z'), new Date('2026-07-14T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 66–70 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 71–75  (Jul 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 71 — Pranshu HQ central admin · Sharma Suppliers · Jul
+  await createOrder({
+    placedByEmail: 'central@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0043'), qty: 2 }, { prod: p('PRD0022'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-07-10T08:00:00Z'), new Date('2026-07-14T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 72 — Mumbai central admin · Gupta Office · Jul
+  await createOrder({
+    placedByEmail: 'central1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0007'), qty: 4 }, { prod: p('PRD0032'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-07-11T08:00:00Z'), new Date('2026-07-15T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 73 — Nexus HQ central admin · Capital Facilities · Jul
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0013'), qty: 4 }, { prod: p('PRD0039'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-07-12T08:00:00Z'), new Date('2026-07-16T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 74 — Hyderabad central admin · Gupta Office · Jul
+  await createOrder({
+    placedByEmail: 'centralhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0009'), qty: 5 }, { prod: p('PRD0042'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-07-13T08:00:00Z'), new Date('2026-07-17T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 75 — Nexus Indore central admin · Capital Facilities · Jul
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0048'), qty: 4 }, { prod: p('PRD0017'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-07-14T08:00:00Z'), new Date('2026-07-18T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 71–75 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 76–80  (Jul 2026 · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 76 — Pranshu HQ branch admin · Gupta Office · Jul
+  await createOrder({
+    placedByEmail: 'branch2@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0002'), qty: 15 }, { prod: p('PRD0027'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-07-14T08:00:00Z'), new Date('2026-07-17T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 77 — Mumbai branch admin · Sharma Suppliers · Jul
+  await createOrder({
+    placedByEmail: 'branchweb@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0040'), qty: 2 }, { prod: p('PRD0024'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-07-14T08:00:00Z'), new Date('2026-07-17T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 78 — Nexus HQ branch admin · Capital Facilities · Jul
+  await createOrder({
+    placedByEmail: 'anita@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0015'), qty: 1 }, { prod: p('PRD0038'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-07-15T08:00:00Z'), new Date('2026-07-18T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 79 — Hyderabad branch admin · Sharma Suppliers · Jul
+  await createOrder({
+    placedByEmail: 'branchhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0012'), qty: 2 }, { prod: p('PRD0016'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-07-15T08:00:00Z'), new Date('2026-07-18T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 80 — Nexus Indore branch admin · Gupta Office · Jul
+  await createOrder({
+    placedByEmail: 'meena@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0031'), qty: 1 }, { prod: p('PRD0041'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-07-16T08:00:00Z'), new Date('2026-07-19T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 76–80 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 81–85  (Feb–Mar 2026 backfill · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 81 — Pranshu HQ central admin · Gupta Office · Feb
+  await createOrder({
+    placedByEmail: 'central@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0006'), qty: 3 }, { prod: p('PRD0033'), qty: 10 }],
+    orderDate: rndDate(new Date('2026-02-03T08:00:00Z'), new Date('2026-02-10T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 82 — Mumbai central admin · Sharma Suppliers · Feb
+  await createOrder({
+    placedByEmail: 'central1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0008'), qty: 3 }, { prod: p('PRD0023'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-02-07T08:00:00Z'), new Date('2026-02-14T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 83 — Nexus HQ central admin · Capital Facilities · Mar
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0014'), qty: 2 }, { prod: p('PRD0036'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-03-02T08:00:00Z'), new Date('2026-03-09T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 84 — Hyderabad central admin · Sharma Suppliers · Mar
+  await createOrder({
+    placedByEmail: 'centralhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0044'), qty: 1 }, { prod: p('PRD0018'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-03-06T08:00:00Z'), new Date('2026-03-13T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 85 — Nexus Indore central admin · Gupta Office · Mar
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0009'), qty: 6 }, { prod: p('PRD0022'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-03-09T08:00:00Z'), new Date('2026-03-16T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 81–85 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 86–90  (Apr–May 2026 backfill · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 86 — Pranshu HQ branch admin · Sharma Suppliers · Apr
+  await createOrder({
+    placedByEmail: 'branch@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0001'), qty: 8 }, { prod: p('PRD0019'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-04-02T08:00:00Z'), new Date('2026-04-09T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 87 — Mumbai branch admin · Gupta Office · Apr
+  await createOrder({
+    placedByEmail: 'branch1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0030'), qty: 4 }, { prod: p('PRD0004'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-04-05T08:00:00Z'), new Date('2026-04-12T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 88 — Nexus HQ branch admin · Capital Facilities · Apr
+  await createOrder({
+    placedByEmail: 'anita@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0035'), qty: 1 }, { prod: p('PRD0047'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-04-08T08:00:00Z'), new Date('2026-04-15T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 89 — Hyderabad branch admin · Gupta Office · May
+  await createOrder({
+    placedByEmail: 'branchhyd2@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0029'), qty: 2 }, { prod: p('PRD0005'), qty: 15 }],
+    orderDate: rndDate(new Date('2026-05-03T08:00:00Z'), new Date('2026-05-10T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 90 — Nexus Indore branch admin · Capital Facilities · May
+  await createOrder({
+    placedByEmail: 'meena@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0050'), qty: 2 }, { prod: p('PRD0016'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-05-06T08:00:00Z'), new Date('2026-05-13T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 86–90 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 91–95  (Jan–Apr 2026 backfill · all entities · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 91 — Pranshu HQ central admin · Sharma Suppliers · Jan
+  await createOrder({
+    placedByEmail: 'central@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0013'), qty: 3 }, { prod: p('PRD0046'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-01-22T08:00:00Z'), new Date('2026-01-29T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 92 — Nexus HQ central admin · Capital Facilities · Feb
+  await createOrder({
+    placedByEmail: 'vikram@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0045'), qty: 1 }, { prod: p('PRD0020'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-02-23T08:00:00Z'), new Date('2026-03-02T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 93 — Hyderabad central admin · Gupta Office · Mar
+  await createOrder({
+    placedByEmail: 'centralhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0007'), qty: 6 }, { prod: p('PRD0041'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-03-20T08:00:00Z'), new Date('2026-03-27T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 94 — Nexus Indore central admin · Sharma Suppliers · Apr
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0043'), qty: 1 }, { prod: p('PRD0037'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-04-17T08:00:00Z'), new Date('2026-04-24T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 95 — Mumbai central admin · Gupta Office · Apr
+  await createOrder({
+    placedByEmail: 'central1@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0010'), qty: 1 }, { prod: p('PRD0028'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-04-25T08:00:00Z'), new Date('2026-05-02T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  console.log('📦 Orders 91–95 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 96–100  (May–Jul 2026 · all entities · mixed vendors · FINAL)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 96 — Pranshu HQ branch admin · Gupta Office · May
+  await createOrder({
+    placedByEmail: 'branch2@pranshu.com',
+    custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
+    billingEntity: pranshuMain,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0003'), qty: 6 }, { prod: p('PRD0021'), qty: 10 }],
+    orderDate: rndDate(new Date('2026-05-26T08:00:00Z'), new Date('2026-06-02T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 97 — Mumbai branch admin · Sharma Suppliers · Jun
+  await createOrder({
+    placedByEmail: 'branchweb@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuMumbai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0040'), qty: 2 }, { prod: p('PRD0019'), qty: 8 }],
+    orderDate: rndDate(new Date('2026-06-28T08:00:00Z'), new Date('2026-07-03T18:00:00Z')),
+    paymentTerms: 'Immediate'
+  });
+
+  // Order 98 — Nexus HQ branch admin · Capital Facilities · Jun
+  await createOrder({
+    placedByEmail: 'anita@nexustrading.in',
+    custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
+    billingEntity: nexusMain,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0026'), qty: 5 }, { prod: p('PRD0038'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-06-29T08:00:00Z'), new Date('2026-07-04T18:00:00Z')),
+    paymentTerms: 'Net 45'
+  });
+
+  // Order 99 — Hyderabad branch admin · Sharma Suppliers · Jul
+  await createOrder({
+    placedByEmail: 'branchhyd@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
+    billingEntity: pranshuHyderabad,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0002'), qty: 10 }, { prod: p('PRD0048'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-07-16T08:00:00Z'), new Date('2026-07-19T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 100 — Nexus Indore central admin · Capital Facilities · Jul
+  await createOrder({
+    placedByEmail: 'rohit@nexustrading.in',
+    custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
+    billingEntity: nexusIndore,
+    vendor: capitalFacilitiesVendor,
+    lines: [{ prod: p('PRD0011'), qty: 2 }, { prod: p('PRD0046'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-07-17T08:00:00Z'), new Date('2026-07-20T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('📦 Orders 96–100 seeded — ALL 100 ORDERS DONE 🎉');
+
   console.log('\n✅ Seed complete!\n');
   console.log(`  Categories: ${await Category.countDocuments()}`);
   console.log(`  Products: ${await Product.countDocuments()}`);
@@ -1155,17 +2742,82 @@ const run = async () => {
   console.log(`  Invoice Settings: ${await InvoiceSetting.countDocuments()}`);
   console.log(`  Catalog mappings: ${await CustomerProductCatalog.countDocuments()}`);
   console.log(`  Escrow Wallets: ${await EscrowWallet.countDocuments()} (3 vendors + 2 clients)`);
+  // ══════════════════════════════════════════════════════════════════════════
+  // POST-SEED: Create one ClientPayment per consolidated invoice
+  // ══════════════════════════════════════════════════════════════════════════
+  // Only create payments for closed cycles — dueDate has passed as of seed date (20 Jul 2026)
+  // Open cycles (dueDate in the future) are still accumulating orders; payment generates when cycle closes.
+  const SEED_TODAY = new Date('2026-07-20T18:00:00.000Z');
+  const consolidatedInvoices = await Invoice.find({
+    invoiceType: 'consolidated',
+    isVendorInvoice: { $ne: true },
+    dueDate: { $lte: SEED_TODAY }
+  });
+  for (const ci of consolidatedInvoices) {
+    const grandTotal = ci.amount || ci.totals?.grandTotal || 0;
+    const taxable    = ci.totals?.taxableAmount || ci.totals?.subtotal || 0;
+    const gstAmount  = ci.totals?.gstTotal || 0;
+
+    // Compute vendor cost from actual product base prices
+    let totalVendorCost = 0;
+    for (const item of (ci.items || [])) {
+      const prod = item.productId ? allProducts.find(p => p._id.toString() === item.productId.toString()) : null;
+      const basePrice = prod?.pricing?.basePrice || item.unitPrice || 0;
+      totalVendorCost += basePrice * (item.quantity || 1);
+    }
+    totalVendorCost = parseFloat(totalVendorCost.toFixed(2));
+
+    let vendorPrice, margin;
+    if (totalVendorCost > 0 && totalVendorCost <= taxable) {
+      vendorPrice = totalVendorCost;
+      margin      = parseFloat((taxable - vendorPrice).toFixed(2));
+    } else {
+      // Fallback: no product data or data mismatch
+      vendorPrice = parseFloat((taxable * 0.85).toFixed(2));
+      margin      = parseFloat((taxable * 0.15).toFixed(2));
+    }
+
+    await ClientPayment.create({
+      consolidatedInvoiceId: ci._id,
+      orderIds: ci.orderIds || [],
+      customerId: ci.customerId,
+      branchId: ci.branchId || null,
+      vendorPrice,
+      marginApplied: margin,
+      tradeNxtPrice: taxable,
+      gstAmount,
+      totalDue: grandTotal,
+      status: 'invoiced',
+      dueDate: ci.dueDate,
+      notes: `Payment for consolidated invoice ${ci.invoiceNumber}`
+    });
+  }
+  console.log(`✅ ClientPayments created: ${consolidatedInvoices.length} (one per consolidated invoice)`);
+
   console.log(`  Budgets: ${await Budget.countDocuments()}`);
+  console.log(`  Orders: ${await Order.countDocuments()}`);
+  console.log(`  Invoices (single client): ${await Invoice.countDocuments({ invoiceType: 'single', isVendorInvoice: { $ne: true } })}`);
+  console.log(`  Invoices (consolidated):  ${await Invoice.countDocuments({ invoiceType: 'consolidated' })}`);
+  console.log(`  Invoices (vendor):        ${await Invoice.countDocuments({ isVendorInvoice: true })}`);
+  console.log(`  Delivery Challans: ${await DeliveryChallan.countDocuments()}`);
+  console.log(`  Client Payments:   ${await ClientPayment.countDocuments()}`);
+  console.log(`  Vendor Orders (POs): ${await VendorOrder.countDocuments()}`);
+  console.log(`  Vendor Payments:     ${await VendorPayment.countDocuments()}`);
+  console.log(`  Wallet Transactions: ${await WalletTransaction.countDocuments()}`);
   console.log('\n🔐 All passwords: password123');
   console.log('   Super Admin:        admin@tradenxt.com');
   console.log("   --- Pranshu's Company ---");
   console.log('   Central HQ:         central@pranshu.com');
   console.log('   Branch HQ:          branch@pranshu.com / branch2@pranshu.com');
-  console.log('   Mumbai:             central1@pranshu.com / branch1@pranshu.com / branchweb@pranshu.com');
-  console.log('   Hyderabad:          centralhyd@pranshu.com / branchhyd@pranshu.com / branchhyd2@pranshu.com');
+  console.log('   Mumbai Central:     central1@pranshu.com');
+  console.log('   Mumbai Branch:      branch1@pranshu.com / branchweb@pranshu.com');
+  console.log('   Hyderabad Central:  centralhyd@pranshu.com');
+  console.log('   Hyderabad Branch:   branchhyd@pranshu.com / branchhyd2@pranshu.com');
   console.log('   --- Nexus Trading Co. ---');
-  console.log('   Central HQ (Delhi): vikram@nexustrading.in / anita@nexustrading.in');
-  console.log('   Indore Branch:      rohit@nexustrading.in / meena@nexustrading.in');
+  console.log('   Central HQ (Delhi): vikram@nexustrading.in');
+  console.log('   Branch HQ (Delhi):  anita@nexustrading.in');
+  console.log('   Indore Central:     rohit@nexustrading.in');
+  console.log('   Indore Branch:      meena@nexustrading.in');
   console.log('   --- Vendors ---');
   console.log('   Sharma Suppliers:          vendor2@pranshu.com (username: pranshus-ven0001)');
   console.log('   Gupta Office Solutions:    rajesh@guptaoffice.in (username: pranshus-ven0002)');
@@ -1175,3 +2827,4 @@ const run = async () => {
 };
 
 run().catch(e => { console.error('❌', e); process.exit(1); });
+

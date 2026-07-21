@@ -5,19 +5,24 @@ const clientPaymentSchema = new mongoose.Schema({
     type: String,
     unique: true
   },
-  orderId: {
+  // One payment per consolidated invoice — covers all orders in that cycle
+  consolidatedInvoiceId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Order',
+    ref: 'Invoice',
     required: true
   },
+  orderIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Order'
+  }],
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Customer',
     required: true
   },
-  invoiceId: {
+  branchId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Invoice',
+    ref: 'Customer',
     default: null
   },
   // Amounts
@@ -73,7 +78,8 @@ const clientPaymentSchema = new mongoose.Schema({
 });
 
 clientPaymentSchema.index({ customerId: 1, status: 1 });
-clientPaymentSchema.index({ orderId: 1 });
+clientPaymentSchema.index({ consolidatedInvoiceId: 1 }, { unique: true });
+clientPaymentSchema.index({ orderIds: 1 });
 clientPaymentSchema.index({ status: 1, dueDate: 1 });
 
 // Auto-generate payment number with retry on duplicate
@@ -82,12 +88,12 @@ clientPaymentSchema.pre('save', async function(next) {
     const year = new Date().getFullYear();
     for (let attempt = 0; attempt < 5; attempt++) {
       const count = await mongoose.model('ClientPayment').countDocuments();
-      const candidate = `PAY-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
+      const candidate = `BILL-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
       const exists = await mongoose.model('ClientPayment').exists({ paymentNumber: candidate });
       if (!exists) { this.paymentNumber = candidate; break; }
     }
     if (!this.paymentNumber) {
-      this.paymentNumber = `PAY-${year}-TNXT-${Date.now()}`;
+      this.paymentNumber = `BILL-${year}-TNXT-${Date.now()}`;
     }
   }
   next();

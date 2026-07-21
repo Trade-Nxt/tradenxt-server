@@ -12,6 +12,9 @@ router.post('/generate-combined', authenticate, invoiceController.generateCombin
 // Trigger consolidated NET invoice generation manually (super_admin only)
 router.post('/trigger-consolidated', authenticate, invoiceController.triggerConsolidatedInvoicing);
 
+// Get consolidated invoices
+router.get('/consolidated', authenticate, invoiceController.getConsolidatedInvoices);
+
 // Get all invoices (admin)
 router.get('/', authenticate, invoiceController.getAllInvoices);
 
