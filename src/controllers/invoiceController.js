@@ -1,6 +1,8 @@
 const Invoice = require('../models/Invoice');
 const Order = require('../models/Order');
 const DeliveryChallan = require('../models/DeliveryChallan');
+const User = require('../models/User');
+const Product = require('../models/Product');
 const { generateCombinedInvoice } = require('../services/invoiceService');
 
 // Generate invoice from approved order
@@ -345,7 +347,6 @@ exports.getInvoiceById = async (req, res) => {
     
     if (populatedInvoice.generatedBy && populatedInvoice.generatedBy !== 'admin' && populatedInvoice.generatedBy !== 'system') {
       try {
-        const User = require('../models/User');
         const user = await User.findById(populatedInvoice.generatedBy).select('firstName lastName email');
         if (user) {
           populatedInvoice.generatedBy = user;
@@ -357,21 +358,18 @@ exports.getInvoiceById = async (req, res) => {
       populatedInvoice.generatedBy = {
         _id: 'admin',
         firstName: 'TradeNXT',
-        lastName: 'Admin',
-        email: 'admin@tradenxt.com'
+        lastName: 'Admin'
       };
     } else if (populatedInvoice.generatedBy === 'system') {
       populatedInvoice.generatedBy = {
         _id: 'system',
         firstName: 'System',
-        lastName: 'Auto',
-        email: 'system@tradenxt.com'
+        lastName: 'Auto'
       };
     }
 
     // Enrich items with hsnCode from product if missing
     if (populatedInvoice.items?.length > 0) {
-      const Product = require('../models/Product');
       for (const item of populatedInvoice.items) {
         if (!item.hsnCode && item.sku) {
           const prod = await Product.findOne({ sku: item.sku }).select('pricing.hsnCode');
@@ -407,7 +405,6 @@ exports.getInvoiceByOrderId = async (req, res) => {
     
     if (populatedInvoice.generatedBy && populatedInvoice.generatedBy !== 'admin' && populatedInvoice.generatedBy !== 'system') {
       try {
-        const User = require('../models/User');
         const user = await User.findById(populatedInvoice.generatedBy).select('firstName lastName email');
         if (user) {
           populatedInvoice.generatedBy = user;
@@ -419,15 +416,13 @@ exports.getInvoiceByOrderId = async (req, res) => {
       populatedInvoice.generatedBy = {
         _id: 'admin',
         firstName: 'TradeNXT',
-        lastName: 'Admin',
-        email: 'admin@tradenxt.com'
+        lastName: 'Admin'
       };
     } else if (populatedInvoice.generatedBy === 'system') {
       populatedInvoice.generatedBy = {
         _id: 'system',
         firstName: 'System',
-        lastName: 'Auto',
-        email: 'system@tradenxt.com'
+        lastName: 'Auto'
       };
     }
 

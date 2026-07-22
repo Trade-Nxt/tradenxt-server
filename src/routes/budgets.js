@@ -25,13 +25,24 @@ router.use(filterBranchData);
 // Prevent cross-branch access
 router.use(preventCrossBranchAccess);
 
+// Middleware: block branch central admins (central_admin with a branchId)
+const blockBranchCentralAdmin = (req, res, next) => {
+  const isBranchCA = (req.user.role === 'central_admin' || req.user.userType === 'central_admin') && !!req.user.branchId;
+  if (isBranchCA) {
+    return res.status(403).json({ error: 'Access denied. Only HQ admins can perform this action.' });
+  }
+  next();
+};
+
 // Central admin routes
 router.post('/budgets/allocate-hq', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]), 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  blockBranchCentralAdmin,
   allocateHQBudget
 );
 router.get('/budgets/hq', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]), 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  blockBranchCentralAdmin,
   getHQBudget
 );
 router.post('/budgets/allocate-branch', 
@@ -43,11 +54,13 @@ router.get('/budgets/main',
   getMainBudget
 );
 router.get('/budgets/overview', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]), 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  blockBranchCentralAdmin,
   getBudgetOverview
 );
 router.post('/budgets/recalculate', 
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]), 
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  blockBranchCentralAdmin,
   recalculateBudgets
 );
 router.put('/budgets/branch/:branchId', 

@@ -1,9 +1,14 @@
 /**
- * Seed script — recreates the exact live data.
- * Run: node scripts/seedMyData.js
+ * Seed script — recreates the exact live data (with orders, invoices, payments).
+ * Run: node scripts/seedFullData.js
  */
 require('dotenv').config();
 const mongoose = require('mongoose');
+
+if (process.env.NODE_ENV === 'production') {
+  console.error('❌ Seed script is blocked in production. Exiting.');
+  process.exit(1);
+}
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/tradenxt';
 const User = require('../src/models/User');
@@ -1165,8 +1170,8 @@ const run = async () => {
   await VendorPayment.deleteMany({});
   await WalletTransaction.deleteMany({});
 
+  // Mirrors autoInvoiceService.js TERMS_DAYS — keep in sync if payment terms change
   const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60, 'Immediate': 0 };
-
   // Returns a random Date between two dates
   const rndDate = (from, to) => new Date(from.getTime() + Math.random() * (to.getTime() - from.getTime()));
   const JAN1  = new Date('2026-01-01T08:00:00.000Z');

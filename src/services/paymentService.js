@@ -6,6 +6,7 @@ const ClientMarginProfile = require('../models/ClientMarginProfile');
 const Order = require('../models/Order');
 const VendorOrder = require('../models/VendorOrder');
 const Product = require('../models/Product');
+const Invoice = require('../models/Invoice');
 
 // Default platform fee for vendors (can be made configurable per-vendor later)
 const DEFAULT_PLATFORM_FEE_PERCENT = 3;
@@ -22,7 +23,6 @@ async function createPaymentRecordsOnDelivery(order) {
     const customerId = order.customerId?._id || order.customerId;
 
     // ─── Trigger consolidated invoice payment only if cycle is closed ────────────
-    const Invoice = require('../models/Invoice');
     const consolidatedInvoice = await Invoice.findOne({
       invoiceType: 'consolidated',
       orderIds: orderId,

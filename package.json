@@ -21,7 +21,8 @@
     "create:test-user": "node scripts/createTestUser.js",
     "seed:categories": "node scripts/seedCategoriesHierarchical.js",
     "create:admin": "node scripts/createAdminUser.js",
-    "seed:mine": "node scripts/seedMyData.js"
+    "seed:mine": "node scripts/seedMyData.js",
+    "seed:basic": "node scripts/seedBasicData.js"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1075.0",

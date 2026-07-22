@@ -7,6 +7,14 @@ const allocateBranchBudget = async (req, res) => {
   try {
     const { branchId, allocatedAmount, period, startDate, endDate, notes } = req.body;
 
+    // Branch central admin cannot allocate budgets to other branches
+    if (isBranchCentralAdmin(req.user)) {
+      const userBranchId = (req.user.branchId?._id || req.user.branchId).toString();
+      if (branchId !== userBranchId) {
+        return res.status(403).json({ error: 'Access denied. You can only manage your own branch budget.' });
+      }
+    }
+
     // Verify branch exists
     const branch = await Customer.findOne({
       _id: branchId,
@@ -45,11 +53,39 @@ const allocateBranchBudget = async (req, res) => {
   }
 };
 
+// Helper: is this user a branch-level central admin (not HQ)?
+const isBranchCentralAdmin = (user) =>
+  (user.role === 'central_admin' || user.userType === 'central_admin') && !!user.branchId;
+
 // Get main customer budget overview
 const getMainBudget = async (req, res) => {
   try {
     const customerId = req.user.customerId?._id || req.user.customerId;
     const userRole = req.user.role;
+
+    // Branch central admin: only return their own branch budget
+    if (isBranchCentralAdmin(req.user)) {
+      const branchId = req.user.branchId?._id || req.user.branchId;
+      const Order = require('../models/Order');
+      const bb = await Budget.findOne({ branchId, isActive: true }).populate('branchId', 'branchName branchCode');
+      if (!bb) return res.json({ summary: null, branchBudgets: [] });
+      const brResult = await Order.aggregate([
+        { $match: { branchId, status: 'delivered' } },
+        { $group: { _id: null, total: { $sum: '$totals.grandTotal' } } }
+      ]);
+      bb.usedAmount = brResult[0]?.total || 0;
+      bb.availableAmount = bb.allocatedAmount - bb.usedAmount;
+      await bb.save();
+      return res.json({
+        summary: {
+          totalAllocated: bb.allocatedAmount,
+          totalUsed: bb.usedAmount,
+          totalAvailable: bb.availableAmount,
+          utilizationPercentage: bb.allocatedAmount > 0 ? (bb.usedAmount / bb.allocatedAmount * 100).toFixed(2) : 0
+        },
+        branchBudgets: [bb]
+      });
+    }
     
     // If admin user, show all budgets across all customers
     if (!customerId && (userRole === 'super_admin')) {
@@ -245,6 +281,14 @@ const updateBranchBudget = async (req, res) => {
   try {
     const { branchId } = req.params;
     const { allocatedAmount, period, startDate, endDate, notes } = req.body;
+
+    // Branch central admin cannot update other branches' budgets
+    if (isBranchCentralAdmin(req.user)) {
+      const userBranchId = (req.user.branchId?._id || req.user.branchId).toString();
+      if (branchId !== userBranchId) {
+        return res.status(403).json({ error: 'Access denied. You can only manage your own branch budget.' });
+      }
+    }
 
     const budget = await Budget.findOne({
       branchId,
@@ -446,6 +490,11 @@ const reviewBudgetEnhancementRequest = async (req, res) => {
 // Allocate or update HQ budget
 const allocateHQBudget = async (req, res) => {
   try {
+    // Branch central admins cannot touch HQ budget
+    if (isBranchCentralAdmin(req.user)) {
+      return res.status(403).json({ error: 'Access denied. Only HQ admins can manage the HQ budget.' });
+    }
+
     const customerId = req.user.customerId?._id || req.user.customerId;
     if (!customerId) {
       return res.status(400).json({ error: 'Customer ID not found' });
@@ -502,6 +551,11 @@ const allocateHQBudget = async (req, res) => {
 // Get HQ budget
 const getHQBudget = async (req, res) => {
   try {
+    // Branch central admins cannot see HQ budget
+    if (isBranchCentralAdmin(req.user)) {
+      return res.status(403).json({ error: 'Access denied. Only HQ admins can view the HQ budget.' });
+    }
+
     const customerId = req.user.customerId?._id || req.user.customerId;
     if (!customerId) {
       return res.status(400).json({ error: 'Customer ID not found' });

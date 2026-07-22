@@ -1,5 +1,10 @@
 const ClientPayment = require('../models/ClientPayment');
 const VendorPayment = require('../models/VendorPayment');
+const EscrowWallet = require('../models/EscrowWallet');
+const WalletTransaction = require('../models/WalletTransaction');
+const Invoice = require('../models/Invoice');
+const mongoose = require('mongoose');
+const { getOrCreateWallet } = require('./walletController');
 
 // ─── Client Payments (Receivables — Client owes TradeNXT) ─────────────────────
 
@@ -70,10 +75,6 @@ exports.markClientPaid = async (req, res) => {
     if (!payment) return res.status(404).json({ success: false, error: 'Payment not found' });
     if (payment.status === 'paid') return res.status(400).json({ success: false, error: 'Already paid' });
 
-    const EscrowWallet = require('../models/EscrowWallet');
-    const WalletTransaction = require('../models/WalletTransaction');
-    const { getOrCreateWallet } = require('./walletController');
-
     const isAdmin = req.user?.role === 'super_admin';
     const customerId = payment.customerId;
 
@@ -102,18 +103,22 @@ exports.markClientPaid = async (req, res) => {
       });
     }
 
-    const platformWallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
-    const updatedPlatform = await EscrowWallet.findByIdAndUpdate(
-      platformWallet._id, { $inc: { balance: payment.totalDue } }, { new: true }
-    );
-    await WalletTransaction.create({
-      walletId: platformWallet._id, type: 'credit', amount: payment.totalDue,
-      balanceAfter: updatedPlatform.balance,
-      description: `Client payment received for consolidated invoice${isAdmin ? ' (admin override)' : ''}`,
-      referenceType: 'order_payment', referenceId: payment.consolidatedInvoiceId,
-      approvalStatus: 'auto_approved',
-      initiatedBy: req.user?._id && req.user._id !== 'admin' ? req.user._id : null
-    });
+    // Only credit the platform wallet when a real client wallet debit occurred.
+    // Admin override records the payment without moving escrow funds (external payment).
+    if (!isAdmin) {
+      const platformWallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
+      const updatedPlatform = await EscrowWallet.findByIdAndUpdate(
+        platformWallet._id, { $inc: { balance: payment.totalDue } }, { new: true }
+      );
+      await WalletTransaction.create({
+        walletId: platformWallet._id, type: 'credit', amount: payment.totalDue,
+        balanceAfter: updatedPlatform.balance,
+        description: `Client payment received for consolidated invoice`,
+        referenceType: 'order_payment', referenceId: payment.consolidatedInvoiceId,
+        approvalStatus: 'auto_approved',
+        initiatedBy: req.user?._id && req.user._id !== 'admin' ? req.user._id : null
+      });
+    }
 
     // Mark payment and consolidated invoice as paid
     payment.status = 'paid';
@@ -122,7 +127,6 @@ exports.markClientPaid = async (req, res) => {
     payment.notes = notes || payment.notes;
     await payment.save();
 
-    const Invoice = require('../models/Invoice');
     const paidAt = new Date();
 
     // Mark consolidated invoice paid
@@ -178,10 +182,6 @@ exports.markVendorSettled = async (req, res) => {
     if (!payment) return res.status(404).json({ success: false, error: 'Payment not found' });
     if (payment.status === 'settled') return res.status(400).json({ success: false, error: 'Already settled' });
 
-    const EscrowWallet = require('../models/EscrowWallet');
-    const WalletTransaction = require('../models/WalletTransaction');
-    const { getOrCreateWallet } = require('./walletController');
-
     // Deduct from platform wallet atomically
     const platformWallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
     const updatedPlatform = await EscrowWallet.findOneAndUpdate(
@@ -207,7 +207,7 @@ exports.markVendorSettled = async (req, res) => {
       referenceType: 'vendor_settlement',
       referenceId: payment.orderId,
       approvalStatus: 'auto_approved',
-      initiatedBy: req.user?.id && req.user.id !== 'admin' ? req.user.id : null
+      initiatedBy: req.user?._id && req.user._id !== 'admin' ? req.user._id : null
     });
 
     // Credit vendor wallet atomically
@@ -229,7 +229,7 @@ exports.markVendorSettled = async (req, res) => {
       referenceType: 'vendor_settlement',
       referenceId: payment.orderId,
       approvalStatus: 'auto_approved',
-      initiatedBy: req.user?.id && req.user.id !== 'admin' ? req.user.id : null
+      initiatedBy: req.user?._id && req.user._id !== 'admin' ? req.user._id : null
     });
 
     // Mark payment as settled
@@ -343,7 +343,6 @@ exports.getMyVendorPayments = async (req, res) => {
     const vendorId = req.vendorId;
     if (!vendorId) return res.status(400).json({ success: false, error: 'Vendor context required' });
 
-    const mongoose = require('mongoose');
     const { status, page = 1, limit = 20 } = req.query;
     const filter = { vendorId };
     if (status) filter.status = status;
@@ -376,7 +375,6 @@ exports.getMyClientPayments = async (req, res) => {
     const customerId = req.customerId;
     if (!customerId) return res.status(400).json({ success: false, error: 'Customer context required' });
 
-    const mongoose = require('mongoose');
     const { status, page = 1, limit = 20 } = req.query;
     const filter = { customerId };
     if (status) filter.status = status;

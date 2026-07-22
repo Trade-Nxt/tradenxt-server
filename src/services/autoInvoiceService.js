@@ -3,6 +3,7 @@ const Order = require('../models/Order');
 const Customer = require('../models/Customer');
 const InvoiceSetting = require('../models/InvoiceSetting');
 const Product = require('../models/Product');
+const DeliveryChallan = require('../models/DeliveryChallan');
 
 const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60, 'Immediate': 0 };
 
@@ -147,7 +148,6 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
   await order.save({ validateModifiedOnly: true });
 
   // Update delivery challan
-  const DeliveryChallan = require('../models/DeliveryChallan');
   await DeliveryChallan.findOneAndUpdate(
     { orderId: order._id, status: 'generated' },
     { invoiceStatus: 'invoiced', invoiceId: invoice._id, invoicedAt: new Date() }
@@ -275,6 +275,15 @@ async function upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount
       };
       existing.notes = `Consolidated invoice · ${existing.orderIds.length} orders`;
       await existing.save();
+      // If the cycle's dueDate has already passed, trigger payment creation immediately
+      if (existing.dueDate <= new Date()) {
+        try {
+          const { createPaymentForConsolidatedInvoice } = require('./paymentService');
+          await createPaymentForConsolidatedInvoice(existing);
+        } catch (e) {
+          console.error('Payment creation on expired cycle update failed (non-fatal):', e.message);
+        }
+      }
       console.log(`Updated consolidated invoice ${existing.invoiceNumber} with order ${order.orderNumber} (GSTIN: ${gstin || 'none'})`);
     } else {
       const invoiceDate = new Date();

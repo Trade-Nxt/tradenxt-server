@@ -1,5 +1,9 @@
 const mongoose = require('mongoose');
 
+// Counter model for atomic sequence generation — registered once at module load
+const Counter = mongoose.models.Counter ||
+  mongoose.model('Counter', new mongoose.Schema({ _id: String, seq: { type: Number, default: 0 } }), 'counters');
+
 const clientPaymentSchema = new mongoose.Schema({
   paymentNumber: {
     type: String,
@@ -82,19 +86,16 @@ clientPaymentSchema.index({ consolidatedInvoiceId: 1 }, { unique: true });
 clientPaymentSchema.index({ orderIds: 1 });
 clientPaymentSchema.index({ status: 1, dueDate: 1 });
 
-// Auto-generate payment number with retry on duplicate
+// Auto-generate payment number atomically using a counter document
 clientPaymentSchema.pre('save', async function(next) {
   if (!this.paymentNumber) {
     const year = new Date().getFullYear();
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const count = await mongoose.model('ClientPayment').countDocuments();
-      const candidate = `BILL-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
-      const exists = await mongoose.model('ClientPayment').exists({ paymentNumber: candidate });
-      if (!exists) { this.paymentNumber = candidate; break; }
-    }
-    if (!this.paymentNumber) {
-      this.paymentNumber = `BILL-${year}-TNXT-${Date.now()}`;
-    }
+    const counter = await Counter.findOneAndUpdate(
+      { _id: `clientPayment_${year}` },
+      { $inc: { seq: 1 } },
+      { new: true, upsert: true }
+    );
+    this.paymentNumber = `BILL-${year}-TNXT-${String(counter.seq).padStart(8, '0')}`;
   }
   next();
 });
