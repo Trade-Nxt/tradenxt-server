@@ -1097,15 +1097,15 @@ const run = async () => {
   // BUDGETS (3)
   // ══════════════════════════════════════════════════════════════════════════
 
-  // Budget for Hyderabad branch (monthly, 1 lakh)
+  // Budget for Hyderabad branch (monthly, 2 lakh)
   await Budget.create({
     customerId: pranshuMain._id,
     branchId: pranshuHyderabad._id,
     budgetType: 'branch',
     parentBudgetId: null,
-    allocatedAmount: 100000,
+    allocatedAmount: 200000,
     usedAmount: 0,
-    availableAmount: 100000,
+    availableAmount: 200000,
     period: 'monthly',
     startDate: new Date('2026-07-08T00:00:00.000Z'),
     endDate: new Date('2026-08-07T00:00:00.000Z'),
@@ -1114,15 +1114,15 @@ const run = async () => {
     metadata: { notes: '', restrictions: [], autoRenew: false }
   });
 
-  // Budget for Mumbai branch (yearly, 2.5 lakh)
+  // Budget for Mumbai branch (yearly, 5 lakh)
   await Budget.create({
     customerId: pranshuMain._id,
     branchId: pranshuMumbai._id,
     budgetType: 'branch',
     parentBudgetId: null,
-    allocatedAmount: 250000,
+    allocatedAmount: 500000,
     usedAmount: 0,
-    availableAmount: 250000,
+    availableAmount: 500000,
     period: 'yearly',
     startDate: new Date('2026-07-08T00:00:00.000Z'),
     endDate: new Date('2027-07-08T00:00:00.000Z'),
@@ -1131,15 +1131,15 @@ const run = async () => {
     metadata: { notes: '', restrictions: [], autoRenew: false }
   });
 
-  // Budget for HQ main (quarterly, 1.5 lakh)
+  // Budget for HQ main (quarterly, 5 lakh)
   await Budget.create({
     customerId: pranshuMain._id,
     branchId: null,
     budgetType: 'main',
     parentBudgetId: null,
-    allocatedAmount: 150000,
+    allocatedAmount: 500000,
     usedAmount: 0,
-    availableAmount: 150000,
+    availableAmount: 500000,
     period: 'quarterly',
     startDate: new Date('2026-07-08T00:00:00.000Z'),
     endDate: new Date('2026-10-06T00:00:00.000Z'),
@@ -1296,6 +1296,7 @@ const run = async () => {
       branchGstin: billingEntity.gstin || billingEntity.gstNumber || '',
       gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || '',
       status: 'delivered',
+      budgetDeducted: true,
       approvalStatus: 'approved',
       approvedBy: adminId,
       approvedAt: orderDate,

@@ -290,8 +290,10 @@ async function routeOrder(orderId) {
     const order = await Order.findById(orderId);
     if (!order) throw new Error('Order not found');
 
-    // If vendor(s) were already assigned AND order is already approved, skip
+    // If vendor(s) were already manually assigned, skip scoring and create VendorOrders directly
     if (order.vendors && order.vendors.length > 0 && order.routingStatus === 'assigned') {
+      const vendorOrderService = require('./vendorOrderService');
+      await vendorOrderService.createFromApprovedOrder(order);
       return {
         success: true,
         message: 'Vendor already assigned',

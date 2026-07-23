@@ -1034,6 +1034,11 @@ const assignVendor = async (req, res) => {
       expectedDelivery: expectedDelivery ? new Date(expectedDelivery) : null
     });
 
+    // Mark as assigned so routeOrder skips the scoring engine on approval
+    order.routingStatus = 'assigned';
+    order.assignedVendorId = vendorId;
+    order.assignedVendorName = vendorName;
+
     // Add timeline entry
     order.timeline.push({
       status: 'vendor_assigned',
@@ -1044,6 +1049,17 @@ const assignVendor = async (req, res) => {
     });
 
     await order.save();
+
+    // If the order is already approved, immediately create the VendorOrder
+    // so it appears on the vendor portal without waiting for a re-approval
+    if (order.status === ORDER_STATUS.APPROVED) {
+      try {
+        const vendorOrderService = require('../services/vendorOrderService');
+        await vendorOrderService.createFromApprovedOrder(order);
+      } catch (voErr) {
+        console.error('VendorOrder creation after vendor assignment failed (non-fatal):', voErr.message);
+      }
+    }
 
     res.json({
       message: 'Vendor assigned successfully',
