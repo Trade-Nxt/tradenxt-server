@@ -55,6 +55,7 @@ const paymentsRoutes = require('./routes/payments');
 const walletRoutes = require('./routes/wallet');
 const imageRoutes = require('./routes/images');
 const chatbotRoutes = require('./chatbot/routes');
+const billParserRoutes = require('./routes/billParser');
 
 const app = express();
 
@@ -92,6 +93,10 @@ connectDB().then(async () => {
   // Migrate InvoiceSetting: remove vendorId, deduplicate
   const migrateInvoiceSettings = require('./migrations/migrateInvoiceSettings');
   await migrateInvoiceSettings();
+
+  // Fix wallet transactions: invoice payments recorded as order_payment → invoice_payment
+  const migrateInvoicePaymentTransactions = require('./migrations/migrateInvoicePaymentTransactions');
+  await migrateInvoicePaymentTransactions();
 
   const { autoSeedDatabase } = require('./utils/autoSeed');
   await autoSeedDatabase();
@@ -196,6 +201,7 @@ app.use('/api/v1/payments', paymentsRoutes);
 app.use('/api/v1/wallet', walletRoutes);
 app.use('/api/v1/images', imageRoutes);
 app.use('/api/v1/chatbot', chatbotRoutes);
+app.use('/api/v1/bill-parser', billParserRoutes);
 
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');

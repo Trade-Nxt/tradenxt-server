@@ -35,12 +35,11 @@ const walletTransactionSchema = new mongoose.Schema({
   },
   referenceType: {
     type: String,
-    enum: ['add_funds', 'order_payment', 'vendor_settlement', 'withdrawal', 'refund', 'platform_fee', 'margin_credit', 'manual'],
+    enum: ['add_funds', 'order_payment', 'invoice_payment', 'vendor_settlement', 'withdrawal', 'refund', 'platform_fee', 'margin_credit', 'manual'],
     default: 'manual'
   },
   referenceId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Order',
     default: null
   },
   // Approval (for client/vendor fund additions)

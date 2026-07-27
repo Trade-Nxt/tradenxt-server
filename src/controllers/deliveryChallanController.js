@@ -2,7 +2,9 @@ const DeliveryChallan = require('../models/DeliveryChallan');
 
 exports.getChallanByOrder = async (req, res) => {
   try {
-    const challan = await DeliveryChallan.findOne({ orderId: req.params.orderId });
+    const challan = await DeliveryChallan.findOne({ orderId: req.params.orderId })
+      .populate('orderId', 'orderNumber orderType status')
+      .populate('invoiceId', 'invoiceNumber');
     if (!challan) return res.status(404).json({ success: false, message: 'No delivery challan found for this order' });
     res.json({ success: true, data: challan });
   } catch (err) {
@@ -13,7 +15,8 @@ exports.getChallanByOrder = async (req, res) => {
 exports.getChallanById = async (req, res) => {
   try {
     const challan = await DeliveryChallan.findById(req.params.id)
-      .populate('orderId', 'orderNumber orderType status');
+      .populate('orderId', 'orderNumber orderType status')
+      .populate('invoiceId', 'invoiceNumber');
     if (!challan) return res.status(404).json({ success: false, message: 'Challan not found' });
     res.json({ success: true, data: challan });
   } catch (err) {

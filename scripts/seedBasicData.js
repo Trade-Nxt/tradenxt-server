@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Seed script - seeds basic data (no orders, invoices, or payments).
  * Run: npm run seed:basic
  */
@@ -6,7 +6,7 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 
 if (process.env.NODE_ENV === 'production') {
-  console.error('âŒ Seed script is blocked in production. Exiting.');
+  console.error('❌ Seed script is blocked in production. Exiting.');
   process.exit(1);
 }
 
@@ -24,14 +24,14 @@ const Budget = require('../src/models/Budget');
 
 const run = async () => {
   await mongoose.connect(MONGODB_URI);
-  console.log('âœ… Connected to MongoDB');
+  console.log('✅ Connected to MongoDB');
 
   await Promise.all([User.deleteMany({}), Customer.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), CustomerProductCatalog.deleteMany({}), Vendor.deleteMany({}), VendorMapping.deleteMany({}), InvoiceSetting.deleteMany({}), EscrowWallet.deleteMany({}), Budget.deleteMany({})]);
-  console.log('ðŸ—‘ï¸  Cleared existing data');
+  console.log('🗑️  Cleared existing data');
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
   // CATEGORIES (10)
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
 
   const categories = await Category.create([
     { categoryId: 'OF-0001', level1MainCategory: 'Office Supplies', level2SubCategory: 'Writing Instruments', level3ProductType: 'Pens & Markers', hsnCode: '96081000' },
@@ -46,14 +46,14 @@ const run = async () => {
     { categoryId: 'SF-0001', level1MainCategory: 'Safety & PPE', level2SubCategory: 'Hand Protection', level3ProductType: 'Gloves', hsnCode: '40151900' }
   ]);
 
-  console.log(`ðŸ“‚ Categories: ${categories.length}`);
+  console.log(`📂 Categories: ${categories.length}`);
 
   // Helper to find category _id by categoryId
   const catId = (code) => categories.find(c => c.categoryId === code)._id;
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-  // PRODUCTS (50) â€” batch 1 of 5 (products 1â€“10)
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
+  // PRODUCTS (50) — batch 1 of 5 (products 1–10)
+  // ══════════════════════════════════════════════════════════════════════════
 
   const products = await Product.create([
     { sku: 'PRD0001', name: 'Cello Butterflow Ball Pen (Blue) - Pack of 10', categoryId: catId('OF-0001'), brand: 'Cello', pricing: { basePrice: 120, mrp: 150, gstRate: 18, hsnCode: '96081000' }, inventory: { unit: 'pack', packSize: 10, packLabel: '10 Pens', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
@@ -68,7 +68,7 @@ const run = async () => {
     { sku: 'PRD0010', name: 'Samsung 870 EVO 500GB SATA SSD', categoryId: catId('IT-0002'), brand: 'Samsung', pricing: { basePrice: 3200, mrp: 3999, gstRate: 18, hsnCode: '84717020' }, inventory: { unit: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
   ]);
 
-  // Products 11â€“20 (Furniture + Cleaning)
+  // Products 11–20 (Furniture + Cleaning)
   const products2 = await Product.create([
     { sku: 'PRD0011', name: 'Green Soul Jupiter Superb Office Chair (Black)', categoryId: catId('FN-0001'), brand: 'Green Soul', pricing: { basePrice: 8999, mrp: 12999, gstRate: 18, hsnCode: '94013000' }, inventory: { unit: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
     { sku: 'PRD0012', name: 'INNOWIN Jazz Ergonomic Mesh Chair', categoryId: catId('FN-0001'), brand: 'INNOWIN', pricing: { basePrice: 6500, mrp: 7999, gstRate: 18, hsnCode: '94013000' }, inventory: { unit: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
@@ -82,7 +82,7 @@ const run = async () => {
     { sku: 'PRD0020', name: 'Scotch-Brite Disinfecting Wipes (Pack of 75)', categoryId: catId('CL-0002'), brand: 'Scotch-Brite', pricing: { basePrice: 220, mrp: 275, gstRate: 12, hsnCode: '48182000' }, inventory: { unit: 'pack', packSize: 75, packLabel: '75 Wipes', packUom: 'piece', minOrderQty: 3, inStock: true, stockStatus: 'in_stock' }, isActive: true },
   ]);
 
-  // Products 21â€“30 (Packaging + Safety + more Office/IT)
+  // Products 21–30 (Packaging + Safety + more Office/IT)
   const products3 = await Product.create([
     { sku: 'PRD0021', name: 'BOPP Self-Adhesive Packaging Tape 48mm x 65m (Brown)', categoryId: catId('PK-0001'), brand: 'Superfix', pricing: { basePrice: 42, mrp: 55, gstRate: 18, hsnCode: '39191000' }, inventory: { unit: 'roll', minOrderQty: 12, inStock: true, stockStatus: 'in_stock' }, isActive: true },
     { sku: 'PRD0022', name: '3M Scotch Heavy Duty Shipping Tape 50mm x 50m', categoryId: catId('PK-0001'), brand: '3M', pricing: { basePrice: 135, mrp: 165, gstRate: 18, hsnCode: '39191000' }, inventory: { unit: 'roll', minOrderQty: 6, inStock: true, stockStatus: 'in_stock' }, isActive: true },
@@ -96,7 +96,7 @@ const run = async () => {
     { sku: 'PRD0030', name: 'Kingston DataTraveler 128GB USB 3.2 Flash Drive', categoryId: catId('IT-0002'), brand: 'Kingston', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '84717020' }, inventory: { unit: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
   ]);
 
-  // Products 31â€“40 (mixed categories)
+  // Products 31–40 (mixed categories)
   const products4 = await Product.create([
     { sku: 'PRD0031', name: 'Crucial BX500 1TB SATA SSD', categoryId: catId('IT-0002'), brand: 'Crucial', pricing: { basePrice: 4800, mrp: 5699, gstRate: 18, hsnCode: '84717020' }, inventory: { unit: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
     { sku: 'PRD0032', name: 'Double A A4 Paper 80 GSM (500 Sheets)', categoryId: catId('OF-0002'), brand: 'Double A', pricing: { basePrice: 350, mrp: 420, gstRate: 12, hsnCode: '48201000' }, inventory: { unit: 'pack', packSize: 500, packLabel: '500 Sheets', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
@@ -110,7 +110,7 @@ const run = async () => {
     { sku: 'PRD0040', name: 'Logitech Pebble Mouse 2 M750 (Graphite)', categoryId: catId('IT-0001'), brand: 'Logitech', pricing: { basePrice: 2195, mrp: 2699, gstRate: 18, hsnCode: '84716060' }, inventory: { unit: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
   ]);
 
-  // Products 41â€“50 (mixed categories)
+  // Products 41–50 (mixed categories)
   const products5 = await Product.create([
     { sku: 'PRD0041', name: 'Zebra Sarasa Clip Gel Pen 0.5mm (Pack of 5 - Blue)', categoryId: catId('OF-0001'), brand: 'Zebra', pricing: { basePrice: 275, mrp: 325, gstRate: 18, hsnCode: '96081000' }, inventory: { unit: 'pack', packSize: 5, packLabel: '5 Pens', packUom: 'piece', minOrderQty: 3, inStock: true, stockStatus: 'in_stock' }, isActive: true },
     { sku: 'PRD0042', name: 'Uniball Signo 207 Retractable Gel Pen (Black)', categoryId: catId('OF-0001'), brand: 'Uniball', pricing: { basePrice: 110, mrp: 140, gstRate: 18, hsnCode: '96081000' }, inventory: { unit: 'piece', minOrderQty: 5, inStock: true, stockStatus: 'in_stock' }, isActive: true },
@@ -125,11 +125,11 @@ const run = async () => {
   ]);
 
   const allProducts = [...products, ...products2, ...products3, ...products4, ...products5];
-  console.log(`ðŸ“¦ Total Products: ${allProducts.length}`);
+  console.log(`📦 Total Products: ${allProducts.length}`);
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-  // CUSTOMER 1 â€” Pranshu's Company (Indore HQ, Mumbai branch, Hyderabad branch)
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
+  // CUSTOMER 1 — Pranshu's Company (Indore HQ, Mumbai branch, Hyderabad branch)
+  // ══════════════════════════════════════════════════════════════════════════
 
   const pranshuMain = await Customer.create({
     companyName: "Pranshu's Company",
@@ -343,9 +343,9 @@ const run = async () => {
     isActive: true
   });
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-  // CUSTOMER 2 â€” Nexus Trading Co. (Delhi HQ, Indore branch)
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
+  // CUSTOMER 2 — Nexus Trading Co. (Delhi HQ, Indore branch)
+  // ══════════════════════════════════════════════════════════════════════════
 
   const nexusMain = await Customer.create({
     companyName: 'Nexus Trading Co.',
@@ -488,12 +488,12 @@ const run = async () => {
     isActive: true
   });
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
   // USERS
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
 
   const users = await User.create([
-    // â”€â”€ Super Admin â”€â”€
+    // ── Super Admin ──
     {
       email: 'admin@tradenxt.com',
       password: 'password123',
@@ -504,7 +504,7 @@ const run = async () => {
       isActive: true
     },
 
-    // â”€â”€ Pranshu's Company â€” HQ Users â”€â”€
+    // ── Pranshu's Company — HQ Users ──
     {
       email: 'central@pranshu.com',
       password: 'password123',
@@ -539,7 +539,7 @@ const run = async () => {
       isActive: true
     },
 
-    // â”€â”€ Pranshu's Company â€” Mumbai Branch Users â”€â”€
+    // ── Pranshu's Company — Mumbai Branch Users ──
     {
       email: 'central1@pranshu.com',
       password: 'password123',
@@ -577,7 +577,7 @@ const run = async () => {
       isActive: true
     },
 
-    // â”€â”€ Pranshu's Company â€” Hyderabad Branch Users â”€â”€
+    // ── Pranshu's Company — Hyderabad Branch Users ──
     {
       email: 'centralhyd@pranshu.com',
       password: 'password123',
@@ -616,7 +616,7 @@ const run = async () => {
       isActive: true
     },
 
-    // â”€â”€ Nexus Trading Co. â€” HQ Users (Delhi) â”€â”€
+    // ── Nexus Trading Co. — HQ Users (Delhi) ──
     {
       email: 'vikram@nexustrading.in',
       password: 'password123',
@@ -640,7 +640,7 @@ const run = async () => {
       isActive: true
     },
 
-    // â”€â”€ Nexus Trading Co. â€” Indore Branch Users â”€â”€
+    // ── Nexus Trading Co. — Indore Branch Users ──
     {
       email: 'rohit@nexustrading.in',
       password: 'password123',
@@ -671,9 +671,9 @@ const run = async () => {
   // User references
   const userByEmail = (email) => users.find(u => u.email === email)._id;
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-  // CUSTOMER PRODUCT CATALOG â€” assign all products to all customers
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
+  // CUSTOMER PRODUCT CATALOG — assign all products to all customers
+  // ══════════════════════════════════════════════════════════════════════════
 
   const allCustomers = [pranshuMain, pranshuMumbai, pranshuHyderabad, nexusMain, nexusIndore];
   const catalogOps = [];
@@ -689,11 +689,11 @@ const run = async () => {
     }
   }
   await CustomerProductCatalog.bulkWrite(catalogOps);
-  console.log(`ðŸ“Ž Catalog entries: ${catalogOps.length}`);
+  console.log(`📎 Catalog entries: ${catalogOps.length}`);
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-  // VENDOR â€” Sharma Suppliers (linked to Pranshu's Company)
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
+  // VENDOR — Sharma Suppliers (linked to Pranshu's Company)
+  // ══════════════════════════════════════════════════════════════════════════
 
   const sharmaSuppliersVendor = await Vendor.create({
     companyName: 'Sharma Suppliers',
@@ -745,7 +745,7 @@ const run = async () => {
     isActive: true
   });
 
-  // Vendor Mapping â€” all categories, all-India
+  // Vendor Mapping — all categories, all-India
   await VendorMapping.create({
     vendorId: sharmaSuppliersVendor._id,
     categories: categories.map(c => ({ categoryId: c._id, priority: 5, isActive: true })),
@@ -767,7 +767,7 @@ const run = async () => {
     isActive: true
   });
 
-  // Vendor User â€” Sharma Suppliers (with credentials set)
+  // Vendor User — Sharma Suppliers (with credentials set)
   await User.create({
     email: 'vendor2@pranshu.com',
     username: 'pranshus-ven0001',
@@ -783,13 +783,13 @@ const run = async () => {
     isActive: true
   });
 
-  console.log(`ðŸ­ Vendor: ${sharmaSuppliersVendor.companyName} (${sharmaSuppliersVendor.vendorCode})`);
+  console.log(`🏭 Vendor: ${sharmaSuppliersVendor.companyName} (${sharmaSuppliersVendor.vendorCode})`);
   console.log(`   Mapped to: ${pranshuMain.companyName} | All categories | All-India service`);
   console.log(`   Credentials set (password123)`);
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-  // VENDOR 2 â€” Gupta Office Solutions (linked to Pranshu's Company)
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
+  // VENDOR 2 — Gupta Office Solutions (linked to Pranshu's Company)
+  // ══════════════════════════════════════════════════════════════════════════
 
   const guptaOfficeVendor = await Vendor.create({
     companyName: 'Gupta Office Solutions',
@@ -883,13 +883,13 @@ const run = async () => {
     isActive: true
   });
 
-  console.log(`ðŸ­ Vendor: ${guptaOfficeVendor.companyName} (${guptaOfficeVendor.vendorCode})`);
+  console.log(`🏭 Vendor: ${guptaOfficeVendor.companyName} (${guptaOfficeVendor.vendorCode})`);
   console.log(`   Mapped to: ${pranshuMain.companyName} | 5 categories | MP + Rajasthan`);
   console.log(`   Credentials set (password123)`);
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-  // VENDOR 3 â€” Capital Facilities Services (linked to Nexus Trading Co.)
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
+  // VENDOR 3 — Capital Facilities Services (linked to Nexus Trading Co.)
+  // ══════════════════════════════════════════════════════════════════════════
 
   const capitalFacilitiesVendor = await Vendor.create({
     companyName: 'Capital Facilities Services',
@@ -983,12 +983,12 @@ const run = async () => {
     isActive: true
   });
 
-  console.log(`ðŸ­ Vendor: ${capitalFacilitiesVendor.companyName} (${capitalFacilitiesVendor.vendorCode})`);
+  console.log(`🏭 Vendor: ${capitalFacilitiesVendor.companyName} (${capitalFacilitiesVendor.vendorCode})`);
   console.log(`   Mapped to: ${nexusMain.companyName} | 6 categories | NCR region`);
   console.log(`   Credentials set (password123)`);
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
   // ESCROW WALLETS (5)
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
 
   // Escrow Wallet for Sharma Suppliers vendor
   await EscrowWallet.create({
@@ -1011,29 +1011,18 @@ const run = async () => {
     }]
   });
 
-  // Escrow Wallet for Pranshu's Company client
-  await EscrowWallet.create({
-    ownerType: 'client',
-    ownerId: pranshuMain._id,
-    ownerRef: 'Customer',
-    ownerName: "Pranshu's Company",
-    balance: 0,
-    holdAmount: 0,
-    isActive: true,
-    bankAccounts: []
-  });
+  // Escrow Wallets for Pranshu's Company � one per entity (HQ + branches)
+  await EscrowWallet.create([
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (HQ)", branchId: null, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Mumbai)", branchId: pranshuMumbai._id, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Hyderabad)", branchId: pranshuHyderabad._id, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] }
+  ]);
 
-  // Escrow Wallet for Nexus Trading Co. client
-  await EscrowWallet.create({
-    ownerType: 'client',
-    ownerId: nexusMain._id,
-    ownerRef: 'Customer',
-    ownerName: 'Nexus Trading Co.',
-    balance: 0,
-    holdAmount: 0,
-    isActive: true,
-    bankAccounts: []
-  });
+  // Escrow Wallets for Nexus Trading Co. � one per entity (HQ + branch)
+  await EscrowWallet.create([
+    { ownerType: 'client', ownerId: nexusMain._id, ownerRef: 'Customer', ownerName: 'Nexus Trading Co. (HQ)', branchId: null, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: nexusMain._id, ownerRef: 'Customer', ownerName: 'Nexus Trading Co. (Indore)', branchId: nexusIndore._id, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] }
+  ]);
 
   // Escrow Wallet for Gupta Office Solutions vendor
   await EscrowWallet.create({
@@ -1056,9 +1045,9 @@ const run = async () => {
     }]
   });
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-  // INVOICE SETTINGS â€” one per customer/branch (no vendor link)
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
+  // INVOICE SETTINGS — one per customer/branch (no vendor link)
+  // ══════════════════════════════════════════════════════════════════════════
 
   await InvoiceSetting.create([
     { customerId: pranshuMain._id, paymentTerms: 'Net 30', isActive: true },
@@ -1068,7 +1057,7 @@ const run = async () => {
     { customerId: nexusIndore._id, paymentTerms: 'Net 30', isActive: true }
   ]);
 
-  console.log('ðŸ“‹ Invoice Settings: 5 (one per customer/branch)');
+  console.log('📋 Invoice Settings: 5 (one per customer/branch)');
 
   // Escrow Wallet for Capital Facilities Services vendor
   await EscrowWallet.create({
@@ -1091,11 +1080,11 @@ const run = async () => {
     }]
   });
 
-  console.log('ðŸ’° Escrow Wallets: 5 (3 vendors + 2 clients)');
+  console.log('Escrow Wallets: 8 (3 vendors + 3 Pranshu + 2 Nexus)');
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
   // BUDGETS (3)
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ══════════════════════════════════════════════════════════════════════════
 
   // Budget for Hyderabad branch (monthly, 1 lakh)
   await Budget.create({
@@ -1148,8 +1137,8 @@ const run = async () => {
     metadata: { notes: '', restrictions: [], autoRenew: false }
   });
 
-  console.log('ðŸ“Š Budgets: 3');
-  console.log('\nðŸ” All passwords: password123');
+  console.log('📊 Budgets: 3');
+  console.log('\n🔐 All passwords: password123');
   console.log('   Super Admin:        admin@tradenxt.com');
   console.log("   --- Pranshu's Company ---");
   console.log('   Central HQ:         central@pranshu.com');
@@ -1171,5 +1160,5 @@ const run = async () => {
   await mongoose.disconnect();
 };
 
-run().catch(e => { console.error('âŒ', e); process.exit(1); });
+run().catch(e => { console.error('❌', e); process.exit(1); });
 

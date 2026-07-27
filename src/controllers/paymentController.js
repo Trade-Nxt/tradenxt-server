@@ -5,6 +5,9 @@ const WalletTransaction = require('../models/WalletTransaction');
 const Invoice = require('../models/Invoice');
 const mongoose = require('mongoose');
 const { getOrCreateWallet } = require('./walletController');
+const { upload, uploadToS3 } = require('../services/s3Storage');
+
+exports.uploadMiddleware = upload.single('proof');
 
 // ─── Client Payments (Receivables — Client owes TradeNXT) ─────────────────────
 
@@ -68,6 +71,61 @@ exports.getClientPaymentById = async (req, res) => {
   }
 };
 
+exports.getClientPaymentByInvoice = async (req, res) => {
+  try {
+    const payment = await ClientPayment.findOne({ consolidatedInvoiceId: req.params.invoiceId })
+      .select('-vendorPrice -marginApplied')
+      .populate('consolidatedInvoiceId', 'invoiceNumber invoiceDate dueDate paymentTerms amount orderIds');
+    if (!payment) return res.json({ success: true, data: null });
+
+    // Scope check for non-admin
+    if (req.customerId) {
+      const cid = String(req.customerId);
+      if (String(payment.customerId) !== cid) {
+        return res.status(403).json({ success: false, error: 'Access denied' });
+      }
+    }
+    res.json({ success: true, data: payment });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+exports.markClientPaidWithProof = async (req, res) => {
+  try {
+    const payment = await ClientPayment.findById(req.params.id);
+    if (!payment) return res.status(404).json({ success: false, error: 'Payment not found' });
+    if (payment.status === 'paid') return res.status(400).json({ success: false, error: 'Already paid' });
+
+    let proofData = null;
+    if (req.file) {
+      const uploaded = await uploadToS3(req.file, 'payment-proofs');
+      proofData = { ...uploaded, uploadedAt: new Date() };
+    }
+
+    const { paymentReference, notes } = req.body;
+    payment.status = 'paid';
+    payment.paidAt = new Date();
+    payment.paymentReference = paymentReference || `ADMIN-${Date.now()}`;
+    if (notes) payment.notes = notes;
+    if (proofData) payment.proofOfPayment = proofData;
+    await payment.save();
+
+    const paidAt = payment.paidAt;
+    await Invoice.findByIdAndUpdate(payment.consolidatedInvoiceId, { status: 'paid', paidAt });
+    if (payment.orderIds?.length > 0) {
+      await Invoice.updateMany(
+        { invoiceType: 'single', orderId: { $in: payment.orderIds }, isVendorInvoice: { $ne: true } },
+        { status: 'paid', paidAt }
+      );
+    }
+
+    res.json({ success: true, data: payment });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
 exports.markClientPaid = async (req, res) => {
   try {
     const { paymentReference, notes } = req.body;
@@ -77,9 +135,10 @@ exports.markClientPaid = async (req, res) => {
 
     const isAdmin = req.user?.role === 'super_admin';
     const customerId = payment.customerId;
+    const paymentBranchId = payment.branchId || null;
 
     if (!isAdmin) {
-      const clientWallet = await getOrCreateWallet('client', customerId, 'Customer', '');
+      const clientWallet = await getOrCreateWallet('client', customerId, 'Customer', '', paymentBranchId);
       const result = await EscrowWallet.findOneAndUpdate(
         { _id: clientWallet._id, $expr: { $gte: [{ $subtract: ['$balance', '$holdAmount'] }, payment.totalDue] } },
         { $inc: { balance: -payment.totalDue } },
@@ -96,8 +155,8 @@ exports.markClientPaid = async (req, res) => {
       await WalletTransaction.create({
         walletId: clientWallet._id, type: 'debit', amount: payment.totalDue,
         balanceAfter: result.balance,
-        description: `Payment for consolidated invoice`,
-        referenceType: 'order_payment', referenceId: payment.consolidatedInvoiceId,
+        description: `Invoice payment - ₹${payment.totalDue.toFixed(2)}`,
+        referenceType: 'invoice_payment', referenceId: payment.consolidatedInvoiceId,
         approvalStatus: 'auto_approved',
         initiatedBy: req.user?._id && req.user._id !== 'admin' ? req.user._id : null
       });

@@ -216,7 +216,7 @@ async function syncOverdueStatus(invoiceTypeFilter) {
 // Get consolidated invoices only
 exports.getConsolidatedInvoices = async (req, res) => {
   try {
-    const { customerId, branchId, status, page = 1, limit = 20 } = req.query;
+    const { customerId, branchId, status, search, page = 1, limit = 20 } = req.query;
     const baseFilter = { invoiceType: 'consolidated' };
 
     const role = req.user.role || req.user.userType;
@@ -244,6 +244,7 @@ exports.getConsolidatedInvoices = async (req, res) => {
 
     const filter = { ...baseFilter };
     if (status) filter.status = status;
+    if (search) filter.invoiceNumber = { $regex: search, $options: 'i' };
 
     const invoices = await Invoice.find(filter)
       .populate('customerId', 'companyName')
@@ -264,7 +265,7 @@ exports.getConsolidatedInvoices = async (req, res) => {
 // Get all invoices (admin)
 exports.getAllInvoices = async (req, res) => {
   try {
-    const { status, customerId, branchId, page = 1, limit = 20 } = req.query;
+    const { status, customerId, branchId, search, page = 1, limit = 20 } = req.query;
 
     const baseFilter = { invoiceType: { $in: ['single', 'combined'] }, isVendorInvoice: { $ne: true } };
 
@@ -292,6 +293,7 @@ exports.getAllInvoices = async (req, res) => {
 
     const filter = { ...baseFilter };
     if (status) filter.status = status;
+    if (search) filter.invoiceNumber = { $regex: search, $options: 'i' };
 
     const invoices = await Invoice.find(filter)
       .populate('customerId', 'companyName')

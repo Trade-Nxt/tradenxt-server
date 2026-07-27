@@ -8,8 +8,10 @@ router.use(authenticate);
 
 // ─── Admin routes (Dashboard) ─────────────────────────────────────────────────
 router.get('/client', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.getClientPayments);
+router.get('/client/by-invoice/:invoiceId', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.getClientPaymentByInvoice);
 router.get('/client/:id', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.getClientPaymentById);
 router.post('/client/:id/pay', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.markClientPaid);
+router.post('/client/:id/pay-with-proof', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.uploadMiddleware, ctrl.markClientPaidWithProof);
 
 router.get('/vendor', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.getVendorPayments);
 router.post('/vendor/:id/settle', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.markVendorSettled);
@@ -18,6 +20,11 @@ router.post('/vendor/:id/confirm-delivery', authorize([USER_ROLES.SUPER_ADMIN]),
 router.get('/escrow', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.getEscrowSummary);
 
 // ─── Client-facing routes (Web Portal) ────────────────────────────────────────
+router.get('/my-payments/by-invoice/:invoiceId', authorize([USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]), async (req, res) => {
+  req.customerId = req.user.customerId?._id || req.user.customerId;
+  return ctrl.getClientPaymentByInvoice(req, res);
+});
+
 router.get('/my-payments', authorize([USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]), async (req, res) => {
   req.customerId = req.user.customerId?._id || req.user.customerId;
   return ctrl.getMyClientPayments(req, res);

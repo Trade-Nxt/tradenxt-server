@@ -73,6 +73,12 @@ const clientPaymentSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  proofOfPayment: {
+    fileName: { type: String, default: null },
+    filePath: { type: String, default: null },
+    url:      { type: String, default: null },
+    uploadedAt: { type: Date, default: null }
+  },
   notes: {
     type: String,
     default: ''

@@ -11,7 +11,15 @@ router.use(authenticate);
 const setClientWalletContext = (req, res, next) => {
   const customerId = req.user.customerId?._id || req.user.customerId;
   if (!customerId) return res.status(400).json({ success: false, error: 'Customer context required' });
-  req.walletContext = { ownerType: 'client', ownerId: customerId, ownerRef: 'Customer', ownerName: req.user.companyName || req.user.firstName || 'Client' };
+  // branchId: null = HQ wallet, ObjectId = branch wallet
+  const branchId = req.user.branchId?._id || req.user.branchId || null;
+  req.walletContext = {
+    ownerType: 'client',
+    ownerId: customerId,
+    ownerRef: 'Customer',
+    ownerName: req.user.companyName || req.user.firstName || 'Client',
+    branchId
+  };
   next();
 };
 

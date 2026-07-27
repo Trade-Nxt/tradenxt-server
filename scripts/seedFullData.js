@@ -1011,29 +1011,18 @@ const run = async () => {
     }]
   });
 
-  // Escrow Wallet for Pranshu's Company client
-  await EscrowWallet.create({
-    ownerType: 'client',
-    ownerId: pranshuMain._id,
-    ownerRef: 'Customer',
-    ownerName: "Pranshu's Company",
-    balance: 0,
-    holdAmount: 0,
-    isActive: true,
-    bankAccounts: []
-  });
+  // Escrow Wallets for Pranshu's Company - one per entity (HQ + branches)
+  await EscrowWallet.create([
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (HQ)", branchId: null, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Mumbai)", branchId: pranshuMumbai._id, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Hyderabad)", branchId: pranshuHyderabad._id, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] }
+  ]);
 
-  // Escrow Wallet for Nexus Trading Co. client
-  await EscrowWallet.create({
-    ownerType: 'client',
-    ownerId: nexusMain._id,
-    ownerRef: 'Customer',
-    ownerName: 'Nexus Trading Co.',
-    balance: 0,
-    holdAmount: 0,
-    isActive: true,
-    bankAccounts: []
-  });
+  // Escrow Wallets for Nexus Trading Co. - one per entity (HQ + branch)
+  await EscrowWallet.create([
+    { ownerType: 'client', ownerId: nexusMain._id, ownerRef: 'Customer', ownerName: 'Nexus Trading Co. (HQ)', branchId: null, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: nexusMain._id, ownerRef: 'Customer', ownerName: 'Nexus Trading Co. (Indore)', branchId: nexusIndore._id, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] }
+  ]);
 
   // Escrow Wallet for Gupta Office Solutions vendor
   await EscrowWallet.create({
@@ -1091,7 +1080,7 @@ const run = async () => {
     }]
   });
 
-  console.log('💰 Escrow Wallets: 5 (3 vendors + 2 clients)');
+  console.log('Escrow Wallets: 8 (3 vendors + 3 Pranshu + 2 Nexus)');
 
   // ══════════════════════════════════════════════════════════════════════════
   // BUDGETS (3)
@@ -2747,7 +2736,7 @@ const run = async () => {
   console.log(`  Vendor Mappings: ${await VendorMapping.countDocuments()}`);
   console.log(`  Invoice Settings: ${await InvoiceSetting.countDocuments()}`);
   console.log(`  Catalog mappings: ${await CustomerProductCatalog.countDocuments()}`);
-  console.log(`  Escrow Wallets: ${await EscrowWallet.countDocuments()} (3 vendors + 2 clients)`);
+  console.log('Escrow Wallets: 8 (3 vendors + 3 Pranshu + 2 Nexus)');
   // ══════════════════════════════════════════════════════════════════════════
   // POST-SEED: Create one ClientPayment per consolidated invoice
   // ══════════════════════════════════════════════════════════════════════════
