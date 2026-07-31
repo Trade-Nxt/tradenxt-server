@@ -7,9 +7,36 @@ const Order = require('../models/Order');
 const VendorOrder = require('../models/VendorOrder');
 const Product = require('../models/Product');
 const Invoice = require('../models/Invoice');
+const VendorRateCard = require('../models/VendorRateCard');
+const VendorRateContract = require('../models/VendorRateContract');
 
 // Default platform fee for vendors (can be made configurable per-vendor later)
 const DEFAULT_PLATFORM_FEE_PERCENT = 3;
+
+/**
+ * Get the negotiated vendor price for an item.
+ * Priority: VendorRateContract > VendorRateCard > product.basePrice
+ */
+async function getVendorItemPrice(vendorId, productId, fallbackUnitPrice) {
+  try {
+    // Try rate contract first
+    const contract = await VendorRateContract.getActiveContract(vendorId, productId);
+    if (contract) {
+      const locked = contract.getLockedPrice(productId);
+      if (locked?.price) return locked.price;
+    }
+    // Try rate card
+    const rateCard = await VendorRateCard.getActiveRateCard(vendorId, productId);
+    if (rateCard) return rateCard.basePrice;
+  } catch { /* fall through */ }
+  // Fall back to product base price
+  try {
+    const product = await Product.findById(productId).select('pricing').lean();
+    return product?.pricing?.basePrice || fallbackUnitPrice;
+  } catch {
+    return fallbackUnitPrice;
+  }
+}
 
 /**
  * Called when an order is delivered.
@@ -37,11 +64,12 @@ async function createPaymentRecordsOnDelivery(order) {
     // Calculate vendor cost for vendor payment records
     const orderSubtotal = order.totals?.taxableAmount || order.totals?.subtotal || 0;
     const vendorOrders = await VendorOrder.find({ orderId: order._id, isActive: true });
+    const singleVendorId = order.assignedVendorId || (order.vendors?.[0]?.vendorId) || null;
     let totalVendorCost = 0;
     for (const item of (order.items || [])) {
-      const product = await Product.findById(item.productId).select('pricing');
-      const basePrice = product?.pricing?.basePrice || item.unitPrice;
-      totalVendorCost += basePrice * item.quantity;
+      const pid = item.productId?._id || item.productId;
+      const price = await getVendorItemPrice(singleVendorId, pid, item.unitPrice);
+      totalVendorCost += price * item.quantity;
     }
     if (totalVendorCost > orderSubtotal) totalVendorCost = orderSubtotal;
 
@@ -56,9 +84,9 @@ async function createPaymentRecordsOnDelivery(order) {
 
         let vendorItemCost = 0;
         for (const voItem of (vo.items || [])) {
-          const prod = await Product.findById(voItem.productId).select('pricing');
-          const base = prod?.pricing?.basePrice || voItem.unitPrice;
-          vendorItemCost += base * voItem.quantity;
+          const pid = voItem.productId?._id || voItem.productId;
+          const price = await getVendorItemPrice(vo.vendorId, pid, voItem.unitPrice);
+          vendorItemCost += price * voItem.quantity;
         }
 
         const platformFeePercent = DEFAULT_PLATFORM_FEE_PERCENT;
@@ -79,7 +107,7 @@ async function createPaymentRecordsOnDelivery(order) {
       // Single vendor
       const existingVP = await VendorPayment.findOne({ orderId });
       if (!existingVP) {
-        const vendorId = order.assignedVendorId || (order.vendors?.[0]?.vendorId) || null;
+        const vendorId = singleVendorId;
         if (vendorId) {
           const platformFeePercent = DEFAULT_PLATFORM_FEE_PERCENT;
           const platformFeeAmount = Math.round(totalVendorCost * platformFeePercent / 100 * 100) / 100;
@@ -124,35 +152,41 @@ async function createPaymentForConsolidatedInvoice(consolidatedInvoice) {
     const gstAmount  = totals.gstTotal || 0;
     const taxable    = totals.taxableAmount || totals.subtotal || 0;
 
-    // ── Compute vendorPrice + margin from real margin engine ──────────────────
-    // Walk each invoice line: vendor cost = product.basePrice * qty
-    // TradeNXT price = item.taxableAmount (already the marked-up taxable)
-    // margin = tradeNxtPrice - vendorCost per item
+    // ── Compute vendorPrice from vendor rate card / contract ────────────────
+    // vendorPrice = what TradeNXT pays the vendor (from vendor rate card/contract)
+    // tradeNxtPrice = what the client pays TradeNXT (from order item.unitPrice = client rate card price)
+    // margin = tradeNxtPrice - vendorPrice
     const DEFAULT_MARGIN_PCT = 15;
     let totalVendorCost = 0;
-    let marginEngineUsed = false;
+    let vendorCostResolved = false;
+
+    // Resolve the vendor for this invoice's orders
+    const orderIds = consolidatedInvoice.orderIds || [];
+    let resolvedVendorId = null;
+    if (orderIds.length > 0) {
+      try {
+        const firstOrder = await Order.findById(orderIds[0]).select('assignedVendorId vendors').lean();
+        resolvedVendorId = firstOrder?.assignedVendorId || firstOrder?.vendors?.[0]?.vendorId || null;
+      } catch { /* ignore */ }
+    }
 
     const items = consolidatedInvoice.items || [];
     if (items.length > 0) {
-      const customerId = consolidatedInvoice.customerId;
       for (const item of items) {
         const productId = item.productId;
         if (!productId) continue;
         try {
-          const prod = await Product.findById(productId).select('pricing').lean();
-          const basePrice = prod?.pricing?.basePrice || item.unitPrice || 0;
-          const vendorLineTotal = basePrice * (item.quantity || 1);
-          totalVendorCost += vendorLineTotal;
-          marginEngineUsed = true;
+          const vendorPrice = await getVendorItemPrice(resolvedVendorId, productId, item.unitPrice || 0);
+          totalVendorCost += vendorPrice * (item.quantity || 1);
+          vendorCostResolved = true;
         } catch { /* skip item */ }
       }
     }
 
     let vendorPrice, margin;
-    if (marginEngineUsed && totalVendorCost > 0) {
+    if (vendorCostResolved && totalVendorCost > 0) {
       vendorPrice = Math.round(totalVendorCost * 100) / 100;
       margin      = Math.round((taxable - vendorPrice) * 100) / 100;
-      // Safety: if margin is negative (data issue), fall back to default
       if (margin < 0) {
         vendorPrice = Math.round(taxable * (1 - DEFAULT_MARGIN_PCT / 100) * 100) / 100;
         margin      = Math.round(taxable * (DEFAULT_MARGIN_PCT / 100) * 100) / 100;

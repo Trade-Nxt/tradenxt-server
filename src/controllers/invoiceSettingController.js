@@ -1,4 +1,5 @@
 const InvoiceSetting = require('../models/InvoiceSetting');
+const { forceCloseOpenInvoices } = require('../services/autoInvoiceService');
 
 // Get all invoice settings
 exports.getAll = async (req, res) => {
@@ -27,6 +28,17 @@ exports.upsert = async (req, res) => {
     const { customerId, paymentTerms } = req.body;
     if (!customerId || !paymentTerms) {
       return res.status(400).json({ success: false, error: 'customerId and paymentTerms are required' });
+    }
+
+    // If an existing setting is being changed, force-close any open invoices/cycles first
+    const existing = await InvoiceSetting.findOne({ customerId });
+    if (existing && existing.paymentTerms !== paymentTerms) {
+      try {
+        const result = await forceCloseOpenInvoices(customerId);
+        console.log(`[InvoiceSetting] Force-closed ${result.invoicesClosed} invoice(s) and ${result.cyclesClosed} cycle(s) for customer ${customerId} due to setting change (${existing.paymentTerms} → ${paymentTerms})`);
+      } catch (closeErr) {
+        console.error('[InvoiceSetting] Force-close failed (non-fatal):', closeErr.message);
+      }
     }
 
     const setting = await InvoiceSetting.findOneAndUpdate(

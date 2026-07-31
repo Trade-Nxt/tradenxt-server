@@ -329,7 +329,7 @@ const createOrder = async (req, res) => {
       let gstRate = product.pricing.gstRate;
       const clientRateCard = customerId ? await ClientRateCard.getActiveRateCard(customerId, item.productId) : null;
       if (clientRateCard) {
-        unitPrice = clientRateCard.getEffectivePrice(branchId, item.quantity);
+        unitPrice = clientRateCard.basePrice;
         gstRate = clientRateCard.gstRate;
       }
 
@@ -1240,7 +1240,7 @@ const validateCartItems = async (req, res) => {
       // Resolve price: rate card > catalog > base
       let price = product.pricing.basePrice;
       if (clientRateCard) {
-        price = clientRateCard.getEffectivePrice(branchId, item.quantity || 1);
+        price = clientRateCard.basePrice;
       } else if (catalogEntry) {
         price = catalogEntry.customPrice;
       }

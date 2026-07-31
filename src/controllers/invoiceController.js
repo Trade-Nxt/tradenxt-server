@@ -208,9 +208,32 @@ exports.generateInvoice = async (req, res) => {
 // Scoped only by invoiceType so all eligible invoices are synced regardless of client/branch filter
 async function syncOverdueStatus(invoiceTypeFilter) {
   await Invoice.updateMany(
-    { ...invoiceTypeFilter, status: 'sent', dueDate: { $lt: new Date() } },
+    { ...invoiceTypeFilter, status: 'sent', dueDate: { $lte: new Date() } },
     { $set: { status: 'overdue' } }
   );
+}
+
+// Helper: sync single invoice statuses to match their consolidated invoice's status
+async function syncSingleInvoiceStatusFromConsolidated() {
+  // Find all overdue/paid consolidated invoices
+  const closedConsolidated = await Invoice.find({
+    invoiceType: 'consolidated',
+    status: { $in: ['overdue', 'paid'] },
+    orderIds: { $exists: true, $not: { $size: 0 } }
+  }).select('_id status dueDate orderIds');
+
+  for (const ci of closedConsolidated) {
+    if (!ci.orderIds?.length) continue;
+    // Sync status AND dueDate so "Xd overdue" is consistent with the consolidated
+    await Invoice.updateMany(
+      {
+        invoiceType: 'single',
+        orderId: { $in: ci.orderIds },
+        status: { $nin: [ci.status, 'paid', 'cancelled'] }
+      },
+      { $set: { status: ci.status, dueDate: ci.dueDate } }
+    );
+  }
 }
 
 // Get consolidated invoices only
@@ -241,6 +264,7 @@ exports.getConsolidatedInvoices = async (req, res) => {
     }
 
     await syncOverdueStatus({ invoiceType: 'consolidated' });
+    await syncSingleInvoiceStatusFromConsolidated();
 
     const filter = { ...baseFilter };
     if (status) filter.status = status;
@@ -290,6 +314,7 @@ exports.getAllInvoices = async (req, res) => {
     }
 
     await syncOverdueStatus({ invoiceType: { $in: ['single', 'combined'] } });
+    await syncSingleInvoiceStatusFromConsolidated();
 
     const filter = { ...baseFilter };
     if (status) filter.status = status;
@@ -309,7 +334,7 @@ exports.getAllInvoices = async (req, res) => {
     // Attach consolidated invoice reference to each single invoice
     const orderIds = invoices.map(i => i.orderId?._id).filter(Boolean);
     const consolidatedInvoices = orderIds.length
-      ? await Invoice.find({ invoiceType: 'consolidated', orderIds: { $in: orderIds } }).select('_id invoiceNumber orderIds')
+      ? await Invoice.find({ invoiceType: 'consolidated', orderIds: { $in: orderIds } }).select('_id invoiceNumber orderIds forceClosedDueToSettingChange')
       : [];
     const orderToConsolidated = {};
     for (const ci of consolidatedInvoices) {

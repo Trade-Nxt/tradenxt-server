@@ -4,6 +4,7 @@ const Customer = require('../models/Customer');
 const InvoiceSetting = require('../models/InvoiceSetting');
 const Product = require('../models/Product');
 const DeliveryChallan = require('../models/DeliveryChallan');
+const PaymentCycle = require('../models/PaymentCycle');
 
 const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60, 'Immediate': 0 };
 
@@ -61,6 +62,7 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
   } else if (order.items?.length > 0) {
     for (const item of order.items) {
       items.push({
+        productId: item.productId?._id || item.productId || null,
         name: item.name || item.productId?.name || 'Item',
         sku: item.sku || item.productId?.sku || '',
         hsnCode: item.productId?.pricing?.hsnCode || item.hsnCode || '',
@@ -330,4 +332,88 @@ async function upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount
   }
 }
 
-module.exports = { generateInvoiceForOrder };
+/**
+ * Force-close open consolidated invoices for exactly the billing entity whose setting changed.
+ *
+ * Isolation rules:
+ * - Branch setting changed  → close only invoices where branchId = that branch (HQ invoices and other branches untouched)
+ * - HQ setting changed      → close only invoices where branchId = null (branch-level invoices untouched)
+ *
+ * PaymentCycle uses customerId = hqId always, so we additionally filter by the
+ * invoices we just closed to avoid touching cycles that belong to other branches.
+ */
+async function forceCloseOpenInvoices(customerId) {
+  const { createPaymentForConsolidatedInvoice } = require('./paymentService');
+
+  const cust = await Customer.findById(customerId).select('customerType parentCustomerId mainAdminId');
+  const isBranch = cust?.customerType === 'branch';
+  const hqId = isBranch
+    ? (cust.parentCustomerId || cust.mainAdminId || customerId)
+    : customerId;
+
+  // Single timestamp used consistently across the entire function
+  const now = new Date();
+  const CLOSURE_REASON = 'Force closed due to invoice setting change';
+
+  // Scope the invoice query to exactly this billing entity:
+  // - branch setting changed → branchId = that branch's id
+  // - HQ setting changed     → branchId = null (HQ-level invoices only)
+  const openInvoices = await Invoice.find({
+    invoiceType: 'consolidated',
+    customerId: hqId,
+    branchId: isBranch ? customerId : null,
+    status: { $in: ['draft', 'sent'] },
+    dueDate: { $gt: now }
+  });
+
+  for (const invoice of openInvoices) {
+    invoice.dueDate = now;
+    invoice.billingPeriod = { ...invoice.billingPeriod?.toObject?.() || invoice.billingPeriod || {}, endDate: now };
+    invoice.forceClosedDueToSettingChange = true;
+    invoice.closureReason = CLOSURE_REASON;
+    invoice.notes = `${invoice.notes ? invoice.notes + ' | ' : ''}${CLOSURE_REASON}`;
+    await invoice.save();
+
+    // Also update dueDate on all single invoices that belong to this consolidated invoice
+    // so their "in Xd" display reflects the force-closure immediately
+    if (invoice.orderIds?.length > 0) {
+      await Invoice.updateMany(
+        { invoiceType: 'single', orderId: { $in: invoice.orderIds }, dueDate: { $gt: now } },
+        { dueDate: now }
+      );
+    }
+
+    try {
+      await createPaymentForConsolidatedInvoice(invoice);
+    } catch (e) {
+      console.error(`[ForceClose] Payment creation failed for invoice ${invoice.invoiceNumber} (non-fatal):`, e.message);
+    }
+
+    console.log(`[ForceClose] Closed consolidated invoice ${invoice.invoiceNumber} for ${isBranch ? `branch ${customerId}` : `HQ ${hqId}`}`);
+  }
+
+  // Early-return if nothing was closed — avoids accidentally closing all HQ cycles
+  if (openInvoices.length === 0) return { invoicesClosed: 0, cyclesClosed: 0 };
+
+  // PaymentCycle.customerId is always the HQ id.
+  // Scope to only the cycles that contain the invoices we just closed,
+  // so other branches' cycles under the same HQ are not touched.
+  const closedInvoiceIds = openInvoices.map(inv => inv._id);
+  const openCycles = await PaymentCycle.find({
+    customerId: hqId,
+    status: 'open',
+    invoices: { $in: closedInvoiceIds }
+  });
+
+  for (const cycle of openCycles) {
+    cycle.cycleEnd = now;
+    cycle.dueDate = now;
+    cycle.status = 'due';
+    await cycle.save();
+    console.log(`[ForceClose] Closed payment cycle ${cycle._id} for ${isBranch ? `branch ${customerId}` : `HQ ${hqId}`}`);
+  }
+
+  return { invoicesClosed: openInvoices.length, cyclesClosed: openCycles.length };
+}
+
+module.exports = { generateInvoiceForOrder, forceCloseOpenInvoices };

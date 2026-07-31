@@ -40,22 +40,39 @@ const getDashboard = async (req, res) => {
       Order.countDocuments({ createdAt: { $gte: startOfDay }, ...visibleOrderFilter })
     ]);
 
-    // Get revenue data
-    const revenueData = await Order.aggregate([
-      {
-        $match: {
-          status: { $nin: [ORDER_STATUS.CANCELLED, ORDER_STATUS.REJECTED, ORDER_STATUS.DRAFT] },
-          createdAt: { $gte: startOfMonth },
-          ...visibleOrderFilter
+    // Get revenue data — monthly revenue + all-time total revenue
+    const [revenueData, allTimeRevenueData] = await Promise.all([
+      Order.aggregate([
+        {
+          $match: {
+            status: { $nin: [ORDER_STATUS.CANCELLED, ORDER_STATUS.REJECTED, ORDER_STATUS.DRAFT] },
+            createdAt: { $gte: startOfMonth },
+            ...visibleOrderFilter
+          }
+        },
+        {
+          $group: {
+            _id: null,
+            totalRevenue: { $sum: '$totals.grandTotal' },
+            averageOrderValue: { $avg: '$totals.grandTotal' }
+          }
         }
-      },
-      {
-        $group: {
-          _id: null,
-          totalRevenue: { $sum: '$totals.grandTotal' },
-          averageOrderValue: { $avg: '$totals.grandTotal' }
+      ]),
+      Order.aggregate([
+        {
+          $match: {
+            status: { $nin: [ORDER_STATUS.CANCELLED, ORDER_STATUS.REJECTED, ORDER_STATUS.DRAFT] },
+            ...visibleOrderFilter
+          }
+        },
+        {
+          $group: {
+            _id: null,
+            totalRevenue: { $sum: '$totals.grandTotal' },
+            averageOrderValue: { $avg: '$totals.grandTotal' }
+          }
         }
-      }
+      ])
     ]);
 
     // Get top customers by order value
@@ -100,8 +117,12 @@ const getDashboard = async (req, res) => {
       }
     ]);
 
-    // Get order status distribution
+    // Get order status distribution — last 90 days only so it matches analytics period
+    const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
     const orderStatusDistribution = await Order.aggregate([
+      {
+        $match: { createdAt: { $gte: ninetyDaysAgo } }
+      },
       {
         $group: {
           _id: '$status',
@@ -119,6 +140,7 @@ const getDashboard = async (req, res) => {
       .limit(10);
 
     const revenue = revenueData[0] || { totalRevenue: 0, averageOrderValue: 0 };
+    const allTimeRevenue = allTimeRevenueData[0] || { totalRevenue: 0, averageOrderValue: 0 };
 
     res.json({
       summary: {
@@ -130,7 +152,8 @@ const getDashboard = async (req, res) => {
         monthlyOrders,
         todayOrders,
         monthlyRevenue: revenue.totalRevenue,
-        averageOrderValue: revenue.averageOrderValue
+        totalRevenue: allTimeRevenue.totalRevenue,
+        averageOrderValue: allTimeRevenue.averageOrderValue
       },
       topCustomers,
       orderStatusDistribution,
@@ -214,10 +237,18 @@ const getOrderAnalytics = async (req, res) => {
     const days = parseInt(period);
     const startDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
+    const visibleOrderFilter = {
+      $or: [
+        { requiresApproval: false },
+        { approvalStatus: { $ne: 'pending' } },
+        { 'approvals': { $not: { $elemMatch: { approverRole: 'central_admin', status: 'pending' } } } }
+      ]
+    };
+
     // Orders over time
     const orderTrends = await Order.aggregate([
       {
-        $match: { createdAt: { $gte: startDate } }
+        $match: { createdAt: { $gte: startDate }, ...visibleOrderFilter }
       },
       {
         $group: {

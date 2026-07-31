@@ -17,11 +17,6 @@ router.get('/item-override', ctrl.getItemOverrides);
 router.post('/item-override', ctrl.upsertItemOverride);
 router.delete('/item-override/:id', ctrl.deleteItemOverride);
 
-// Client Margin Profile
-router.get('/client-profile', ctrl.getClientProfiles);
-router.post('/client-profile', ctrl.upsertClientProfile);
-router.delete('/client-profile/:id', ctrl.deleteClientProfile);
-
 // Price Calculator (test/preview)
 router.post('/calculate', ctrl.calculatePrice);
 

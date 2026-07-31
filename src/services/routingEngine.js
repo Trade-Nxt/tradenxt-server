@@ -24,29 +24,9 @@ async function findEligibleVendors(order) {
   const state = order.shippingAddress?.state || '';
   const pincode = order.shippingAddress?.pincode || '';
 
-  // Determine the main client ID (could be the order's customerId or its parent)
-  const Customer = require('../models/Customer');
-  let clientId = order.customerId;
-  if (order.branchId) {
-    const branch = await Customer.findById(order.branchId || order.customerId).select('parentCustomerId mainAdminId');
-    if (branch?.parentCustomerId) clientId = branch.parentCustomerId;
-    else if (branch?.mainAdminId) clientId = branch.mainAdminId;
-  }
-
-  // Only fetch vendors that belong to this client
-  const clientVendors = await Vendor.find({
-    ownerClientId: clientId,
-    isActive: true,
-    status: { $in: ['active', 'approved'] }
-  }).select('_id');
-  const clientVendorIds = clientVendors.map(v => v._id);
-
-  if (clientVendorIds.length === 0) return eligibleVendors;
-
-  const vendorMappings = await VendorMapping.find({
-    vendorId: { $in: clientVendorIds },
-    isActive: true
-  }).populate('vendorId');
+  // Fetch ALL active vendors (not just client-owned BYV vendors)
+  // BYV vendors have ownerClientId set; TradeNXT vendors do not — both are eligible
+  const vendorMappings = await VendorMapping.find({ isActive: true }).populate('vendorId');
 
   const orderCategories = await getOrderCategories(order.items);
 
@@ -111,7 +91,7 @@ async function scoreVendors(eligibleVendors, order) {
       if (!itemPrice) {
         const rateCard = await VendorRateCard.getActiveRateCard(vendor._id, pid);
         if (rateCard) {
-          itemPrice = rateCard.getEffectivePrice(city, item.quantity || 1);
+          itemPrice = rateCard.basePrice;
           if (!priceSource) priceSource = 'rate_card';
         }
       }

@@ -22,7 +22,8 @@
     "seed:categories": "node scripts/seedCategoriesHierarchical.js",
     "create:admin": "node scripts/createAdminUser.js",
     "seed:basic": "node scripts/seedBasicData.js",
-    "seed:full": "node scripts/seedFullData.js"
+    "seed:full": "node scripts/seedFullData.js",
+    "seed:demo": "node scripts/seedDemoReadyData.js"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1075.0",

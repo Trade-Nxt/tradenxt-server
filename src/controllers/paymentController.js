@@ -212,7 +212,7 @@ exports.getVendorPayments = async (req, res) => {
     const { status, vendorId, page = 1, limit = 20 } = req.query;
     const filter = {};
     if (status) filter.status = status;
-    if (vendorId) filter.vendorId = vendorId;
+    if (vendorId) filter.vendorId = new mongoose.Types.ObjectId(String(vendorId));
 
     const payments = await VendorPayment.find(filter)
       .populate('vendorId', 'companyName vendorCode')
@@ -256,13 +256,20 @@ exports.markVendorSettled = async (req, res) => {
       });
     }
 
-    // Log platform debit transaction
+    // Mark payment as settled
+    payment.status = 'settled';
+    payment.settledAt = new Date();
+    payment.paymentReference = paymentReference || `SET-${Date.now()}`;
+    payment.notes = notes || payment.notes;
+    await payment.save();
+
+    // Log platform debit transaction (settlementNumber now available after save)
     await WalletTransaction.create({
       walletId: platformWallet._id,
       type: 'debit',
       amount: payment.netPayable,
       balanceAfter: updatedPlatform.balance,
-      description: `Vendor settlement for order`,
+      description: `Vendor settlement ${payment.settlementNumber} for order`,
       referenceType: 'vendor_settlement',
       referenceId: payment.orderId,
       approvalStatus: 'auto_approved',
@@ -284,19 +291,18 @@ exports.markVendorSettled = async (req, res) => {
       type: 'credit',
       amount: payment.netPayable,
       balanceAfter: updatedVendor.balance,
-      description: `Settlement received for order`,
+      description: `Settlement ${payment.settlementNumber} received for order`,
       referenceType: 'vendor_settlement',
       referenceId: payment.orderId,
       approvalStatus: 'auto_approved',
       initiatedBy: req.user?._id && req.user._id !== 'admin' ? req.user._id : null
     });
 
-    // Mark payment as settled
-    payment.status = 'settled';
-    payment.settledAt = new Date();
-    payment.paymentReference = paymentReference || `SET-${Date.now()}`;
-    payment.notes = notes || payment.notes;
-    await payment.save();
+    // Update vendor invoice status to settled
+    await Invoice.updateMany(
+      { vendorOrderId: payment.vendorOrderId, isVendorInvoice: true },
+      { status: 'settled', paidAt: payment.settledAt }
+    );
 
     res.json({ success: true, data: payment });
   } catch (err) {
@@ -385,10 +391,25 @@ exports.getEscrowSummary = async (req, res) => {
 };
 
 // ─── Recalculate Payment Records ─────────────────────────────────────────────
-// Payments are now per consolidated invoice — per-order recalculation is not applicable.
 
 exports.recalculatePayment = async (req, res) => {
-  res.json({ success: true, message: 'Payments are now per consolidated invoice.' });
+  try {
+    const payment = await ClientPayment.findById(req.params.id);
+    if (!payment) return res.status(404).json({ success: false, error: 'Payment not found' });
+    if (payment.status === 'paid') return res.status(400).json({ success: false, error: 'Cannot recalculate a paid payment' });
+
+    const { createPaymentForConsolidatedInvoice } = require('../services/paymentService');
+    const invoice = await require('../models/Invoice').findById(payment.consolidatedInvoiceId);
+    if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });
+
+    // Delete existing so idempotency check passes, then recreate
+    await ClientPayment.findByIdAndDelete(payment._id);
+    const recalculated = await createPaymentForConsolidatedInvoice(invoice);
+
+    res.json({ success: true, data: recalculated });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
 };
 
 exports.recalculateAllPayments = async (req, res) => {

@@ -87,7 +87,7 @@ async function compareVendors({ productId, city, state, pincode, quantity = 1 })
     if (!effectivePrice) {
       const rateCard = await VendorRateCard.getActiveRateCard(vendor._id, productId);
       if (rateCard) {
-        effectivePrice = rateCard.getEffectivePrice(city, quantity);
+        effectivePrice = rateCard.basePrice;
         gstRate = rateCard.gstRate;
         hsnCode = rateCard.hsnCode || '';
         unit = rateCard.unit;

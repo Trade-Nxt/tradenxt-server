@@ -435,6 +435,7 @@ router.get('/invoices/:id', async (req, res) => {
     const Invoice = require('../models/Invoice');
     const invoice = await Invoice.findById(req.params.id)
       .populate('orderId', 'orderNumber')
+      .populate('vendorOrderId', 'vendorOrderNumber')
       .populate('customerId', 'companyName');
 
     if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });

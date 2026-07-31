@@ -60,7 +60,7 @@ const invoiceSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['draft', 'sent', 'paid', 'overdue', 'cancelled'],
+    enum: ['draft', 'sent', 'paid', 'overdue', 'settled', 'cancelled'],
     default: 'draft'
   },
   paymentTerms: {
@@ -121,6 +121,16 @@ const invoiceSchema = new mongoose.Schema({
   },
   paidAt: {
     type: Date,
+    default: null
+  },
+
+  // Force-closure fields
+  forceClosedDueToSettingChange: {
+    type: Boolean,
+    default: false
+  },
+  closureReason: {
+    type: String,
     default: null
   },
 

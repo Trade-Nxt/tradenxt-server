@@ -124,6 +124,7 @@ async function generateForCustomer(setting) {
     } else if (order.items?.length > 0) {
       for (const item of order.items) {
         allItems.push({
+          productId: item.productId?._id || item.productId || null,
           name: item.name || item.productId?.name || 'Item',
           sku: item.sku || item.productId?.sku || '',
           quantity: item.quantity,

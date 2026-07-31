@@ -18,6 +18,7 @@ router.post('/vendor/:id/settle', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.mark
 router.post('/vendor/:id/confirm-delivery', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.confirmDelivery);
 
 router.get('/escrow', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.getEscrowSummary);
+router.post('/client/:id/recalculate', authorize([USER_ROLES.SUPER_ADMIN]), ctrl.recalculatePayment);
 
 // ─── Client-facing routes (Web Portal) ────────────────────────────────────────
 router.get('/my-payments/by-invoice/:invoiceId', authorize([USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]), async (req, res) => {

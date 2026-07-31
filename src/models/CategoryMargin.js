@@ -14,19 +14,19 @@ const categoryMarginSchema = new mongoose.Schema({
   marginMin: {
     type: Number,
     required: true,
-    min: 0,
+    min: -100,
     max: 100
   },
   marginMax: {
     type: Number,
     required: true,
-    min: 0,
+    min: -100,
     max: 100
   },
   marginDefault: {
     type: Number,
     required: true,
-    min: 0,
+    min: -100,
     max: 100
   },
   floorMin: {
@@ -48,16 +48,5 @@ const categoryMarginSchema = new mongoose.Schema({
 });
 
 categoryMarginSchema.index({ categoryId: 1 }, { unique: true });
-
-// Validate marginDefault is within band
-categoryMarginSchema.pre('validate', function (next) {
-  if (this.marginMin > this.marginMax) {
-    return next(new Error('marginMin cannot exceed marginMax'));
-  }
-  if (this.marginDefault < this.marginMin || this.marginDefault > this.marginMax) {
-    return next(new Error('marginDefault must be within marginMin and marginMax band'));
-  }
-  next();
-});
 
 module.exports = mongoose.model('CategoryMargin', categoryMarginSchema);
