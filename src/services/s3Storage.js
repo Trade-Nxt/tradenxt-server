@@ -71,7 +71,7 @@ const uploadToS3 = async (file, folder = 'documents') => {
     };
   } catch (s3Err) {
     // If credentials fail, fall back to local storage
-    if (s3Err.name === 'CredentialsProviderError' || s3Err.message?.includes('credentials')) {
+    if (s3Err.name === 'CredentialsProviderError' || s3Err.message?.toLowerCase().includes('credentials') || s3Err.message?.toLowerCase().includes('could not load')) {
       console.warn('[S3] Credentials not available, falling back to local storage');
       useS3 = false;
       return saveLocally(file, folder);

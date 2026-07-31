@@ -1,4 +1,6 @@
 const { BedrockRuntimeClient, InvokeModelCommand } = require('@aws-sdk/client-bedrock-runtime');
+const { uploadToS3 } = require('./s3Storage');
+const Invoice = require('../models/Invoice');
 
 const MODEL_ID = process.env.BILL_PARSER_MODEL_ID || 'global.anthropic.claude-sonnet-4-5-20250929-v1:0';
 const REGION = process.env.BILL_PARSER_AWS_REGION || process.env.CHATBOT_AWS_REGION || process.env.AWS_REGION || 'us-east-1';
@@ -88,15 +90,22 @@ async function invokeModel(imageBase64, mediaType) {
     accept: 'application/json'
   }));
 
-  const raw = JSON.parse(Buffer.from(response.body).toString('utf-8')).content[0].text;
+  const responseText = JSON.parse(Buffer.from(response.body).toString('utf-8'));
+  const raw = responseText?.content?.[0]?.text;
+  if (!raw) throw new Error('Empty response from Bedrock model');
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}') + 1;
-  return JSON.parse(raw.slice(start, end));
+  if (start === -1 || end === 0) throw new Error('No JSON object found in model response');
+  try {
+    return JSON.parse(raw.slice(start, end));
+  } catch {
+    throw new Error('Model returned malformed JSON');
+  }
 }
 
 async function parseBillImage(fileBuffer, mimetype) {
-  const ext = mimetype.split('/')[1];
-  const mediaType = ext === 'png' ? 'image/png' : 'image/jpeg';
+  const mediaTypeMap = { 'image/png': 'image/png', 'image/webp': 'image/webp', 'image/jpeg': 'image/jpeg' };
+  const mediaType = mediaTypeMap[mimetype] || 'image/jpeg';
   return invokeModel(fileBuffer.toString('base64'), mediaType);
 }
 
@@ -121,10 +130,17 @@ async function parseBillPdf(fileBuffer) {
     accept: 'application/json'
   }));
 
-  const raw = JSON.parse(Buffer.from(response.body).toString('utf-8')).content[0].text;
+  const responseText = JSON.parse(Buffer.from(response.body).toString('utf-8'));
+  const raw = responseText?.content?.[0]?.text;
+  if (!raw) throw new Error('Empty response from Bedrock model');
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}') + 1;
-  return JSON.parse(raw.slice(start, end));
+  if (start === -1 || end === 0) throw new Error('No JSON object found in model response');
+  try {
+    return JSON.parse(raw.slice(start, end));
+  } catch {
+    throw new Error('Model returned malformed JSON');
+  }
 }
 
 function calculateAccuracy(data) {
@@ -187,4 +203,46 @@ function calculateAccuracy(data) {
   };
 }
 
-module.exports = { parseBillImage, parseBillPdf, calculateAccuracy };
+async function parseAndAttachToInvoice(invoiceId, file) {
+  if (!invoiceId || !invoiceId.toString().match(/^[a-f\d]{24}$/i)) {
+    throw Object.assign(new Error('Invalid invoice ID'), { status: 400 });
+  }
+  const invoice = await Invoice.findById(invoiceId);
+  if (!invoice) throw Object.assign(new Error('Invoice not found'), { status: 404 });
+
+  // Upload file first (falls back to local storage if S3 not configured)
+  const uploaded = await uploadToS3(file, 'supplier-invoices');
+
+  // Attempt OCR — gracefully skip if Bedrock credentials are unavailable
+  let parsed = null;
+  let accuracy = { score: 0, tier: 'Low', breakdown: {} };
+  try {
+    const isPdf = file.mimetype === 'application/pdf';
+    parsed = isPdf
+      ? await parseBillPdf(file.buffer)
+      : await parseBillImage(file.buffer, file.mimetype);
+    accuracy = calculateAccuracy(parsed);
+  } catch (ocrErr) {
+    console.warn('[BillParser] OCR skipped:', ocrErr.message);
+  }
+
+  invoice.supplierInvoiceRaw = parsed;
+  invoice.supplierInvoiceAccuracy = accuracy;
+  invoice.supplierInvoiceFileUrl = uploaded.url;
+  invoice.supplierInvoiceUploadedAt = new Date();
+  invoice.markModified('supplierInvoiceRaw');
+  invoice.markModified('supplierInvoiceAccuracy');
+  await invoice.save();
+
+  // Re-run 3-way match now that OCR data is available (fire-and-forget)
+  setImmediate(() => {
+    const { performThreeWayMatch } = require('./threeWayMatchService');
+    performThreeWayMatch(invoiceId).catch(err =>
+      console.error(`[3WM] Re-match after OCR upload failed for invoice ${invoiceId}:`, err.message)
+    );
+  });
+
+  return { parsed, accuracy, fileUrl: uploaded.url };
+}
+
+module.exports = { parseBillImage, parseBillPdf, calculateAccuracy, parseAndAttachToInvoice };

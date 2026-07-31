@@ -30,7 +30,6 @@ const hsnSchema = new mongoose.Schema({
   timestamps: true
 });
 
-hsnSchema.index({ hsnCode: 1 }, { unique: true });
 hsnSchema.index({ description: 'text' });
 
 module.exports = mongoose.model('HSN', hsnSchema);

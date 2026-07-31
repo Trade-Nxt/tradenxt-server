@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const vendorOrderService = require('../services/vendorOrderService');
 const VendorOrder = require('../models/VendorOrder');
 const Vendor = require('../models/Vendor');
+const Invoice = require('../models/Invoice');
 const { uploadToS3 } = require('../services/s3Storage');
 
 /**
@@ -474,8 +475,6 @@ exports.getVendorInvoices = async (req, res) => {
         error: 'Vendor ID not found in user profile'
       });
     }
-
-    const Invoice = require('../models/Invoice');
 
     // Get all vendor orders for this vendor
     const vendorOrders = await VendorOrder.find({ vendorId })
