@@ -162,7 +162,6 @@ vendorRateContractSchema.pre('save', async function(next) {
 
 // Indexes
 vendorRateContractSchema.index({ vendorId: 1, status: 1 });
-vendorRateContractSchema.index({ contractNumber: 1 });
 vendorRateContractSchema.index({ status: 1, validTo: 1 });
 vendorRateContractSchema.index({ 'items.productId': 1 });
 vendorRateContractSchema.index({ parentContractId: 1 });

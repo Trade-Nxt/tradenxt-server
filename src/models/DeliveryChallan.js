@@ -77,8 +77,6 @@ deliveryChallanSchema.pre('save', async function (next) {
   next();
 });
 
-deliveryChallanSchema.index({ orderId: 1 });
-deliveryChallanSchema.index({ challanNumber: 1 });
 deliveryChallanSchema.index({ createdAt: -1 });
 deliveryChallanSchema.index({ branchId: 1 });
 deliveryChallanSchema.index({ invoiceStatus: 1 });

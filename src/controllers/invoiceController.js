@@ -121,7 +121,23 @@ exports.getConsolidatedInvoices = async (req, res) => {
 // Get all invoices (admin)
 exports.getAllInvoices = async (req, res) => {
   try {
-    const { status, customerId, branchId, search, page = 1, limit = 20 } = req.query;
+    const { status, customerId, branchId, search, page = 1, limit = 20, isVendorInvoice, threeWayMatchStatus } = req.query;
+
+    // ── Vendor invoice tab: separate query path ───────────────────────────────
+    if (isVendorInvoice === 'true') {
+      const filter = { isVendorInvoice: true };
+      if (threeWayMatchStatus) filter['threeWayMatch.status'] = threeWayMatchStatus;
+      if (search) filter.invoiceNumber = { $regex: search, $options: 'i' };
+      const invoices = await Invoice.find(filter)
+        .populate('vendorId', 'companyName vendorCode')
+        .populate('vendorOrderId', 'vendorOrderNumber')
+        .sort({ createdAt: -1 })
+        .limit(limit * 1)
+        .skip((page - 1) * limit)
+        .lean();
+      const total = await Invoice.countDocuments(filter);
+      return res.json({ invoices, totalPages: Math.ceil(total / limit), currentPage: page, total });
+    }
 
     const baseFilter = { invoiceType: { $in: ['single', 'combined'] }, isVendorInvoice: { $ne: true } };
 
