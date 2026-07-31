@@ -8,7 +8,7 @@ const PaymentCycle = require('../models/PaymentCycle');
 
 const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60, 'Immediate': 0 };
 
-async function generateInvoiceForOrder(order, generatedByUserId) {
+async function generateInvoiceForOrder(order, generatedByUserId, asOf) {
   // Skip if single invoice already exists for this order
   const existing = await Invoice.findOne({ orderId: order._id, invoiceType: 'single' });
   if (existing) {
@@ -41,7 +41,7 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
   const hqId = isBranch ? (customer.parentCustomerId || customer.mainAdminId) : order.customerId;
   const branchId = isBranch ? order.customerId : (order.branchId || null);
 
-  const invoiceDate = new Date();
+  const invoiceDate = asOf ? new Date(asOf) : new Date();
   const dueDate = new Date(invoiceDate);
   dueDate.setDate(dueDate.getDate() + cycleDays);
 
@@ -137,12 +137,7 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
   }
 
   // Link invoice to ClientPayment record (non-fatal)
-  try {
-    const { linkInvoiceToPayment } = require('../services/paymentService');
-    await linkInvoiceToPayment(order._id, invoice._id);
-  } catch (linkErr) {
-    console.error('Invoice-Payment link failed (non-fatal):', linkErr.message);
-  }
+  // Note: linkInvoiceToPayment is handled by createPaymentForConsolidatedInvoice after cycle closes
 
   // Update order
   order.invoiceId = invoice._id;
@@ -160,9 +155,9 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
   // Immediate terms: each order is its own closed cycle — always a fresh consolidated invoice.
   // Net terms: find the open cycle for this billing entity and merge into it.
   if (paymentTerms === 'Immediate') {
-    await createImmediateConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId });
+    await createImmediateConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf });
   } else {
-    await upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId });
+    await upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf });
   }
 
   return invoice;
@@ -172,13 +167,13 @@ async function generateInvoiceForOrder(order, generatedByUserId) {
  * Immediate terms: always create a fresh consolidated invoice per order.
  * dueDate = invoiceDate (cycle closes instantly), payment triggers immediately.
  */
-async function createImmediateConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId }) {
+async function createImmediateConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf }) {
   try {
     const billingEntity = branchId
       ? await Customer.findById(branchId).select('companyName gstin gstTradeName billToAddress')
       : customer;
 
-    const invoiceDate = new Date();
+    const invoiceDate = asOf ? new Date(asOf) : new Date();
     const dueDate = new Date(invoiceDate); // cycleDays = 0, due immediately
 
     const consolidatedData = {
@@ -236,7 +231,7 @@ async function createImmediateConsolidatedInvoice({ order, items, subtotal, tota
  * - HQ orders     → use HQ's GSTIN, branchId = null
  * - Two branches sharing the same GSTIN → same consolidated invoice
  */
-async function upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId }) {
+async function upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf }) {
   try {
     // Resolve the billing entity: branch (if order has branchId) or HQ
     const billingEntity = branchId
@@ -247,7 +242,7 @@ async function upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount
 
     // Find an open consolidated invoice whose cycle hasn't expired yet.
     // "Expired" means dueDate has passed — that cycle is closed, start a new one.
-    const now = new Date();
+    const now = asOf ? new Date(asOf) : new Date();
     const filter = {
       invoiceType: 'consolidated',
       customerId: hqId,
@@ -288,7 +283,7 @@ async function upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount
       }
       console.log(`Updated consolidated invoice ${existing.invoiceNumber} with order ${order.orderNumber} (GSTIN: ${gstin || 'none'})`);
     } else {
-      const invoiceDate = new Date();
+      const invoiceDate = asOf ? new Date(asOf) : new Date();
       const dueDate = new Date(invoiceDate);
       dueDate.setDate(dueDate.getDate() + cycleDays);
 
