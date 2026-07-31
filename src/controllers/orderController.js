@@ -968,7 +968,7 @@ const updateOrderStatus = async (req, res) => {
         const existingInvoice = await Invoice.findOne({ orderId: order._id });
         if (!existingInvoice) {
           const { generateInvoiceForOrder } = require('../services/autoInvoiceService');
-          await generateInvoiceForOrder(order, req.user._id);
+          await generateInvoiceForOrder(order, req.user._id, new Date());
         }
       } catch (invoiceError) {
         console.error('Auto invoice generation failed:', invoiceError.message);

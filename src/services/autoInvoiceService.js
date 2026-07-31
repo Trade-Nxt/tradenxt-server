@@ -128,17 +128,6 @@ async function generateInvoiceForOrder(order, generatedByUserId, asOf) {
   if (resolvedVendorId) invoice.vendorId = resolvedVendorId;
   await invoice.save();
 
-  // Attach to payment cycle (non-fatal)
-  try {
-    const { attachInvoiceToCycle } = require('../controllers/paymentCycleController');
-    await attachInvoiceToCycle(invoice);
-  } catch (cycleErr) {
-    console.error('PaymentCycle attach failed (non-fatal):', cycleErr.message);
-  }
-
-  // Link invoice to ClientPayment record (non-fatal)
-  // Note: linkInvoiceToPayment is handled by createPaymentForConsolidatedInvoice after cycle closes
-
   // Update order
   order.invoiceId = invoice._id;
   order.invoiceStatus = 'generated';
@@ -154,10 +143,12 @@ async function generateInvoiceForOrder(order, generatedByUserId, asOf) {
 
   // Immediate terms: each order is its own closed cycle — always a fresh consolidated invoice.
   // Net terms: find the open cycle for this billing entity and merge into it.
+  // In both cases, after the consolidated invoice is upserted, sync the single invoice's
+  // dueDate to exactly match the consolidated invoice's dueDate.
   if (paymentTerms === 'Immediate') {
-    await createImmediateConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf });
+    await createImmediateConsolidatedInvoice({ invoice, order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf });
   } else {
-    await upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf });
+    await upsertConsolidatedInvoice({ invoice, order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf });
   }
 
   return invoice;
@@ -167,7 +158,7 @@ async function generateInvoiceForOrder(order, generatedByUserId, asOf) {
  * Immediate terms: always create a fresh consolidated invoice per order.
  * dueDate = invoiceDate (cycle closes instantly), payment triggers immediately.
  */
-async function createImmediateConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf }) {
+async function createImmediateConsolidatedInvoice({ invoice, order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf }) {
   try {
     const billingEntity = branchId
       ? await Customer.findById(branchId).select('companyName gstin gstTradeName billToAddress')
@@ -208,6 +199,9 @@ async function createImmediateConsolidatedInvoice({ order, items, subtotal, tota
     const consolidated = new Invoice(consolidatedData);
     await consolidated.save();
 
+    // Sync single invoice dueDate to match consolidated (both are delivery date for Immediate)
+    await Invoice.updateOne({ _id: invoice._id }, { dueDate: consolidated.dueDate });
+
     // Trigger payment immediately since dueDate <= now
     try {
       const { createPaymentForConsolidatedInvoice } = require('./paymentService');
@@ -231,7 +225,7 @@ async function createImmediateConsolidatedInvoice({ order, items, subtotal, tota
  * - HQ orders     → use HQ's GSTIN, branchId = null
  * - Two branches sharing the same GSTIN → same consolidated invoice
  */
-async function upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf }) {
+async function upsertConsolidatedInvoice({ invoice, order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf }) {
   try {
     // Resolve the billing entity: branch (if order has branchId) or HQ
     const billingEntity = branchId
@@ -260,18 +254,26 @@ async function upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount
     const existing = await Invoice.findOne(filter).sort({ createdAt: -1 });
 
     if (existing) {
-      existing.items.push(...items);
-      existing.orderIds.push(order._id);
-      existing.amount = (existing.amount || 0) + grandTotal;
-      existing.totals = {
-        subtotal:      (existing.totals?.subtotal      || 0) + subtotal,
-        totalDiscount: (existing.totals?.totalDiscount || 0) + totalDiscount,
-        taxableAmount: (existing.totals?.taxableAmount || 0) + taxableAmount,
-        gstTotal:      (existing.totals?.gstTotal      || 0) + gstTotal,
-        grandTotal:    (existing.totals?.grandTotal    || 0) + grandTotal
-      };
-      existing.notes = `Consolidated invoice · ${existing.orderIds.length} orders`;
-      await existing.save();
+      // Guard: don't add the same order twice (idempotency)
+      const alreadyLinked = existing.orderIds.some(id => id.toString() === order._id.toString());
+      if (!alreadyLinked) {
+        existing.items.push(...items);
+        existing.orderIds.push(order._id);
+        existing.amount = (existing.amount || 0) + grandTotal;
+        existing.totals = {
+          subtotal:      (existing.totals?.subtotal      || 0) + subtotal,
+          totalDiscount: (existing.totals?.totalDiscount || 0) + totalDiscount,
+          taxableAmount: (existing.totals?.taxableAmount || 0) + taxableAmount,
+          gstTotal:      (existing.totals?.gstTotal      || 0) + gstTotal,
+          grandTotal:    (existing.totals?.grandTotal    || 0) + grandTotal
+        };
+        existing.notes = `Consolidated invoice · ${existing.orderIds.length} orders`;
+        await existing.save();
+      }
+
+      // Always sync single invoice dueDate to the consolidated cycle's dueDate
+      await Invoice.updateOne({ _id: invoice._id }, { dueDate: existing.dueDate });
+
       // If the cycle's dueDate has already passed, trigger payment creation immediately
       if (existing.dueDate <= new Date()) {
         try {
@@ -320,6 +322,10 @@ async function upsertConsolidatedInvoice({ order, items, subtotal, totalDiscount
 
       const consolidated = new Invoice(consolidatedData);
       await consolidated.save();
+
+      // Sync single invoice dueDate to match this new consolidated cycle's dueDate
+      await Invoice.updateOne({ _id: invoice._id }, { dueDate: consolidated.dueDate });
+
       console.log(`Created consolidated invoice ${consolidated.invoiceNumber} for order ${order.orderNumber} (GSTIN: ${gstin || 'none'})`);
     }
   } catch (err) {

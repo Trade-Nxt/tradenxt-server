@@ -9,31 +9,8 @@ const { generateCombinedInvoice } = require('../services/invoiceService');
 exports.generateInvoice = async (req, res) => {
   try {
     const { orderId } = req.params;
-    let { paymentTerms, notes = '' } = req.body;
-
-    // Auto-resolve paymentTerms from InvoiceSetting if not explicitly provided
-    const InvoiceSetting = require('../models/InvoiceSetting');
     const order = await Order.findById(orderId).populate('items.productId');
-    if (!order) {
-      return res.status(404).json({ error: 'Order not found' });
-    }
-
-    if (!paymentTerms && order.customerId) {
-      // Check branch first, then parent
-      let lookupId = order.branchId || order.customerId;
-      let setting = await InvoiceSetting.findOne({ customerId: lookupId, isActive: true });
-      if (!setting && order.branchId) {
-        const Customer = require('../models/Customer');
-        const branch = await Customer.findById(order.branchId).select('parentCustomerId mainAdminId');
-        const parentId = branch?.parentCustomerId || branch?.mainAdminId;
-        if (parentId) setting = await InvoiceSetting.findOne({ customerId: parentId, isActive: true });
-      }
-      if (setting) paymentTerms = setting.paymentTerms;
-    }
-    if (!paymentTerms) paymentTerms = 'Net 30';
-
-    // Determine the vendor ID from order (for setting vendorId on invoice)
-    const resolvedVendorId = order.assignedVendorId || (order.vendors?.length > 0 ? order.vendors[0].vendorId : null);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
 
     const invoiceableStatuses = ['approved', 'processing', 'placed', 'shipped', 'delivered'];
     if (!invoiceableStatuses.includes(order.status)) {
@@ -41,163 +18,18 @@ exports.generateInvoice = async (req, res) => {
     }
 
     // Check if invoice already exists — return it instead of erroring
-    const existingInvoice = await Invoice.findOne({ orderId }).populate('customerId').populate('branchId').populate('orderId');
+    const existingInvoice = await Invoice.findOne({ orderId, invoiceType: 'single' })
+      .populate('customerId').populate('branchId').populate('orderId');
     if (existingInvoice) {
-      return res.status(200).json({ 
-        message: 'Invoice already exists for this order',
-        invoice: existingInvoice 
-      });
+      return res.status(200).json({ message: 'Invoice already exists for this order', invoice: existingInvoice });
     }
 
-    // Calculate due date based on payment terms
-    const invoiceDate = new Date();
-    const dueDate = new Date(invoiceDate);
-    const days = paymentTerms === 'Immediate' ? 0 : (parseInt(paymentTerms.split(' ')[1]) || 30);
-    dueDate.setDate(dueDate.getDate() + days);
+    const { generateInvoiceForOrder } = require('../services/autoInvoiceService');
+    const invoice = await generateInvoiceForOrder(order, req.user._id, new Date());
 
-    // Create simplified invoice structure
-    const invoiceData = {
-      orderId: order._id,
-      invoiceDate,
-      dueDate,
-      amount: order.totals?.grandTotal || 0,
-      paymentTerms,
-      notes,
-      generatedBy: req.user._id,
-      status: 'sent',
-      deliveryChallanNumber: order.deliveryChallanNumber || null
-    };
-
-    // Copy line items from order into invoice
-    if (order.orderType === 'adhoc' && order.adhocDetails?.quotedPrice) {
-      const ad = order.adhocDetails;
-      const lineTotal = ad.quotedPrice * ad.quantity;
-      invoiceData.items = [{
-        name:          ad.itemName,
-        sku:           ad.hsnCode || 'ADHOC',
-        quantity:      ad.quantity,
-        unitPrice:     ad.quotedPrice,
-        discountAmount: 0,
-        taxableAmount: lineTotal,
-        gstRate:       ad.gstPercentage || 0,
-        gstAmount:     ad.gstAmount || 0,
-        totalAmount:   ad.grandTotalWithGst || lineTotal
-      }];
-      invoiceData.totals = {
-        subtotal:       lineTotal,
-        totalDiscount:  0,
-        taxableAmount:  lineTotal,
-        gstTotal:       ad.gstAmount || 0,
-        grandTotal:     ad.grandTotalWithGst || lineTotal
-      };
-    } else if (order.items && order.items.length > 0) {
-      invoiceData.items = order.items.map(item => ({
-        name:          item.name || item.productId?.name || 'Item',
-        sku:           item.sku  || item.productId?.sku  || '',
-        hsnCode:       item.productId?.pricing?.hsnCode || item.hsnCode || '',
-        quantity:      item.quantity,
-        unitPrice:     item.unitPrice,
-        discountAmount: item.discountAmount || 0,
-        taxableAmount: item.taxableAmount,
-        gstRate:       item.gstRate,
-        gstAmount:     item.gstAmount,
-        totalAmount:   item.totalAmount
-      }));
-      invoiceData.totals = {
-        subtotal:      order.totals.subtotal,
-        totalDiscount: order.totals.totalDiscount || 0,
-        taxableAmount: order.totals.taxableAmount,
-        gstTotal:      order.totals.gstTotal,
-        grandTotal:    order.totals.grandTotal
-      };
-    }
-    
-    // Copy billing address from order; if empty, fetch from customer/branch
-    const Customer = require('../models/Customer');
-    let billAddr = order.billingAddress;
-    let gstin = order.branchGstin || '';
-    let gstTradeName = order.gstTradeName || '';
-
-    if (!billAddr?.addressLine1) {
-      const lookupId = order.branchId || order.customerId;
-      if (lookupId) {
-        const cust = await Customer.findById(lookupId).select('billToAddress gstin gstTradeName companyName');
-        if (cust?.billToAddress?.addressLine1) {
-          billAddr = cust.billToAddress;
-          gstin = gstin || cust.gstin || '';
-          gstTradeName = gstTradeName || cust.gstTradeName || cust.companyName || '';
-        }
-      }
-    }
-
-    if (billAddr?.addressLine1) {
-      invoiceData.billingAddress = {
-        branchName:   '',
-        addressLine1: billAddr.addressLine1 || '',
-        addressLine2: billAddr.addressLine2 || '',
-        city:         billAddr.city         || '',
-        state:        billAddr.state        || '',
-        pincode:      billAddr.pincode      || '',
-        country:      billAddr.country      || 'India',
-        gstin,
-        gstTradeName
-      };
-    }
-
-    // Copy shipping address from order (selected/entered at order placement)
-    if (order.shippingAddress?.addressLine1) {
-      invoiceData.shippingAddress = {
-        addressLine1: order.shippingAddress.addressLine1 || '',
-        addressLine2: order.shippingAddress.addressLine2 || '',
-        city:         order.shippingAddress.city         || '',
-        state:        order.shippingAddress.state        || '',
-        pincode:      order.shippingAddress.pincode      || '',
-        country:      order.shippingAddress.country      || 'India'
-      };
-    }
-
-    // Add customerId only if it exists
-    if (order.customerId) {
-      invoiceData.customerId = order.customerId;
-    }
-    
-    // Add branchId only if it exists
-    if (order.branchId) {
-      invoiceData.branchId = order.branchId;
-    }
-
-    const invoice = new Invoice(invoiceData);
-
-    // Set vendorId on invoice for payment cycle tracking
-    if (resolvedVendorId) {
-      invoice.vendorId = resolvedVendorId;
-    }
-
-    await invoice.save();
-
-    // Attach invoice to a payment cycle
-    try {
-      const { attachInvoiceToCycle } = require('../controllers/paymentCycleController');
-      await attachInvoiceToCycle(invoice);
-    } catch (cycleErr) {
-      console.error('PaymentCycle attach failed (non-fatal):', cycleErr.message);
-    }
-
-    // Update order with invoice reference
-    order.invoiceId = invoice._id;
-    order.invoiceStatus = 'generated';
-    await order.save();
-
-    // Update associated delivery challan's invoice status
-    await DeliveryChallan.findOneAndUpdate(
-      { orderId: order._id, status: 'generated' },
-      { invoiceStatus: 'invoiced', invoiceId: invoice._id, invoicedAt: new Date() }
-    );
-
-    res.status(201).json({ 
-      message: 'Invoice generated successfully',
-      invoice 
-    });
+    const populated = await Invoice.findById(invoice._id)
+      .populate('customerId').populate('branchId').populate('orderId');
+    res.status(201).json({ message: 'Invoice generated successfully', invoice: populated });
   } catch (error) {
     console.error('Generate invoice error:', error);
     res.status(500).json({ error: error.message || 'Failed to generate invoice' });

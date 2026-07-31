@@ -1757,12 +1757,9 @@ const run = async () => {
 
   // Consolidated invoice upsert (mirrors autoInvoiceService logic)
   const consolidatedMap = {}; // key: gstin|fallback -> invoiceDoc
-  const upsertConsolidated = async ({ hqId, branchId, billingEntity, paymentTerms, cycleDays, orderDoc, items, totals, placedDate, adminId }) => {
+  const upsertConsolidated = async ({ hqId, branchId, billingEntity, paymentTerms, cycleDays, orderDoc, singleInvoiceDoc, items, totals, placedDate, adminId }) => {
     const gstin = billingEntity?.gstin || billingEntity?.gstNumber || null;
     const key   = branchId ? (gstin || `${hqId}-${branchId}`) : (gstin || `${hqId}-hq`);
-
-    const dueDate = new Date(placedDate);
-    dueDate.setDate(dueDate.getDate() + cycleDays);
 
     const billingAddress = billingEntity?.billToAddress?.addressLine1 ? {
       branchName:   billingEntity.companyName || '',
@@ -1776,40 +1773,49 @@ const run = async () => {
       gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
     } : {};
 
-    // Immediate/advance: always a fresh consolidated invoice per order (same-day due date)
+    // Immediate: always a fresh consolidated invoice per order, dueDate = deliveryDate
     if (paymentTerms === 'Immediate') {
-      await Invoice.create({
+      const consolidated = await Invoice.create({
         invoiceType: 'consolidated', customerId: hqId, branchId: branchId || null,
-        orderIds: [orderDoc._id], invoiceDate: placedDate, dueDate,
+        orderIds: [orderDoc._id], invoiceDate: placedDate, dueDate: placedDate,
         amount: totals.grandTotal, paymentTerms, items: [...items],
-        totals: { ...totals }, billingPeriod: { startDate: placedDate, endDate: dueDate },
+        totals: { ...totals }, billingPeriod: { startDate: placedDate, endDate: placedDate },
         generatedBy: adminId, status: 'sent', billingAddress,
         notes: `Consolidated invoice · 1 order (immediate)`
       });
+      // Sync single invoice dueDate to consolidated
+      await Invoice.updateOne({ _id: singleInvoiceDoc._id }, { dueDate: consolidated.dueDate });
       return;
     }
 
     // Net terms: merge into open cycle or start a new one
     let existing = consolidatedMap[key];
+    // Expire the in-memory reference if the cycle's dueDate has passed
     if (existing && new Date(existing.dueDate) <= placedDate) {
       existing = null;
       delete consolidatedMap[key];
     }
 
     if (existing) {
-      existing.items.push(...items);
-      existing.orderIds.push(orderDoc._id);
-      existing.amount = parseFloat((existing.amount + totals.grandTotal).toFixed(2));
-      existing.totals.subtotal      = parseFloat((existing.totals.subtotal      + totals.subtotal).toFixed(2));
-      existing.totals.totalDiscount = parseFloat((existing.totals.totalDiscount + totals.totalDiscount).toFixed(2));
-      existing.totals.taxableAmount = parseFloat((existing.totals.taxableAmount + totals.taxableAmount).toFixed(2));
-      existing.totals.gstTotal      = parseFloat((existing.totals.gstTotal      + totals.gstTotal).toFixed(2));
-      existing.totals.grandTotal    = parseFloat((existing.totals.grandTotal    + totals.grandTotal).toFixed(2));
-      existing.notes = `Consolidated invoice · ${existing.orderIds.length} orders`;
-      if (!existing.customerId) existing.customerId = hqId;
-      if (existing.branchId === undefined) existing.branchId = branchId || null;
-      await existing.save();
+      // Guard: don't add the same order twice
+      const alreadyLinked = existing.orderIds.some(id => id.toString() === orderDoc._id.toString());
+      if (!alreadyLinked) {
+        existing.items.push(...items);
+        existing.orderIds.push(orderDoc._id);
+        existing.amount               = parseFloat((existing.amount                    + totals.grandTotal).toFixed(2));
+        existing.totals.subtotal      = parseFloat((existing.totals.subtotal      + totals.subtotal).toFixed(2));
+        existing.totals.totalDiscount = parseFloat((existing.totals.totalDiscount + totals.totalDiscount).toFixed(2));
+        existing.totals.taxableAmount = parseFloat((existing.totals.taxableAmount + totals.taxableAmount).toFixed(2));
+        existing.totals.gstTotal      = parseFloat((existing.totals.gstTotal      + totals.gstTotal).toFixed(2));
+        existing.totals.grandTotal    = parseFloat((existing.totals.grandTotal    + totals.grandTotal).toFixed(2));
+        existing.notes = `Consolidated invoice · ${existing.orderIds.length} orders`;
+        await existing.save();
+      }
+      // Sync single invoice dueDate to the consolidated cycle's dueDate
+      await Invoice.updateOne({ _id: singleInvoiceDoc._id }, { dueDate: existing.dueDate });
     } else {
+      const dueDate = new Date(placedDate);
+      dueDate.setDate(dueDate.getDate() + cycleDays);
       const inv = await Invoice.create({
         invoiceType: 'consolidated', customerId: hqId, branchId: branchId || null,
         orderIds: [orderDoc._id], invoiceDate: placedDate, dueDate,
@@ -1819,10 +1825,12 @@ const run = async () => {
         notes: `Consolidated invoice · 1 order`
       });
       consolidatedMap[key] = inv;
+      // Sync single invoice dueDate to this new cycle's dueDate
+      await Invoice.updateOne({ _id: singleInvoiceDoc._id }, { dueDate: inv.dueDate });
     }
   };
 
-  // Full order creation helper
+    // Full order creation helper
   const createOrder = async ({ num, placedByEmail, custId, branchId, hqId, billingEntity, vendor, lines, orderDate, paymentTerms }) => {
     const placedBy = userByEmail(placedByEmail);
     const adminId  = userByEmail('admin@tradenxt.com');
@@ -1933,7 +1941,7 @@ const run = async () => {
     // 5. Consolidated invoice upsert (all terms — Immediate gets own per-order invoice)
     await upsertConsolidated({
       hqId, branchId, billingEntity, paymentTerms, cycleDays,
-      orderDoc: order, items: items.map(it => ({ ...it, challanNumber: challan.challanNumber })),
+      orderDoc: order, singleInvoiceDoc: invoice, items: items.map(it => ({ ...it, challanNumber: challan.challanNumber })),
       totals, placedDate: deliveryDate, adminId
     });
 

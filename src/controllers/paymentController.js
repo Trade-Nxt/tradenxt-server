@@ -111,6 +111,20 @@ exports.markClientPaidWithProof = async (req, res) => {
     if (proofData) payment.proofOfPayment = proofData;
     await payment.save();
 
+    // Credit platform wallet for admin-recorded external payment
+    const platformWallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
+    const updatedPlatform = await EscrowWallet.findByIdAndUpdate(
+      platformWallet._id, { $inc: { balance: payment.totalDue } }, { new: true }
+    );
+    await WalletTransaction.create({
+      walletId: platformWallet._id, type: 'credit', amount: payment.totalDue,
+      balanceAfter: updatedPlatform.balance,
+      description: `Admin-recorded client payment (with proof) for consolidated invoice`,
+      referenceType: 'order_payment', referenceId: payment.consolidatedInvoiceId,
+      approvalStatus: 'auto_approved',
+      initiatedBy: req.user?._id && req.user._id !== 'admin' ? req.user._id : null
+    });
+
     const paidAt = payment.paidAt;
     await Invoice.findByIdAndUpdate(payment.consolidatedInvoiceId, { status: 'paid', paidAt });
     if (payment.orderIds?.length > 0) {
@@ -162,22 +176,19 @@ exports.markClientPaid = async (req, res) => {
       });
     }
 
-    // Only credit the platform wallet when a real client wallet debit occurred.
-    // Admin override records the payment without moving escrow funds (external payment).
-    if (!isAdmin) {
-      const platformWallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
-      const updatedPlatform = await EscrowWallet.findByIdAndUpdate(
-        platformWallet._id, { $inc: { balance: payment.totalDue } }, { new: true }
-      );
-      await WalletTransaction.create({
-        walletId: platformWallet._id, type: 'credit', amount: payment.totalDue,
-        balanceAfter: updatedPlatform.balance,
-        description: `Client payment received for consolidated invoice`,
-        referenceType: 'order_payment', referenceId: payment.consolidatedInvoiceId,
-        approvalStatus: 'auto_approved',
-        initiatedBy: req.user?._id && req.user._id !== 'admin' ? req.user._id : null
-      });
-    }
+    // Credit platform wallet — either from client wallet debit or admin-recorded external payment.
+    const platformWallet = await getOrCreateWallet('platform', null, null, 'TradeNXT Platform');
+    const updatedPlatform = await EscrowWallet.findByIdAndUpdate(
+      platformWallet._id, { $inc: { balance: payment.totalDue } }, { new: true }
+    );
+    await WalletTransaction.create({
+      walletId: platformWallet._id, type: 'credit', amount: payment.totalDue,
+      balanceAfter: updatedPlatform.balance,
+      description: isAdmin ? `Admin-recorded client payment for consolidated invoice` : `Client payment received for consolidated invoice`,
+      referenceType: 'order_payment', referenceId: payment.consolidatedInvoiceId,
+      approvalStatus: 'auto_approved',
+      initiatedBy: req.user?._id && req.user._id !== 'admin' ? req.user._id : null
+    });
 
     // Mark payment and consolidated invoice as paid
     payment.status = 'paid';
