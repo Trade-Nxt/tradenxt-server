@@ -24,12 +24,20 @@ exports.sendNotification = async (notificationData) => {
       priority
     } = notificationData;
 
+    const itemId = data?.orderId || data?.vendorOrderId || data?.vendorCatalogRequestId || null;
+    const itemType = data?.orderId ? 'order'
+      : data?.vendorOrderId ? 'vendor_order'
+      : data?.vendorCatalogRequestId ? 'vendor_catalog_request'
+      : null;
+
     const notification = new Notification({
       recipientRole,
       recipientUserId,
       type,
+      title: title || null,
       message,
-      itemId: data?.vendorCatalogRequestId || data?.vendorOrderId || data?.orderId || null,
+      itemId,
+      itemType,
       isRead: false
     });
 

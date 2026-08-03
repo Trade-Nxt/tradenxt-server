@@ -70,6 +70,30 @@ exports.remove = async (req, res) => {
   }
 };
 
+// Batch check if vendors have invoice settings configured (via their ownerClientId)
+exports.checkBatch = async (req, res) => {
+  try {
+    const { vendorIds } = req.body;
+    if (!Array.isArray(vendorIds) || vendorIds.length === 0) {
+      return res.json({ success: true, data: {} });
+    }
+    const Vendor = require('../models/Vendor');
+    const vendors = await Vendor.find({ _id: { $in: vendorIds } }).select('_id ownerClientId ownerType');
+    const clientIds = vendors.map(v => v.ownerClientId).filter(Boolean);
+    const settings = await InvoiceSetting.find({ customerId: { $in: clientIds }, isActive: true }).select('customerId');
+    const configuredClientIds = new Set(settings.map(s => s.customerId.toString()));
+    const result = {};
+    for (const v of vendors) {
+      result[v._id.toString()] = v.ownerType === 'client' && v.ownerClientId
+        ? configuredClientIds.has(v.ownerClientId.toString())
+        : true;
+    }
+    res.json({ success: true, data: result });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
 // Lookup payment terms for a given customer (or its parent if branch has none)
 exports.lookup = async (req, res) => {
   try {

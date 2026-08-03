@@ -208,6 +208,37 @@ class ApprovalService {
 
       await order.save({ validateModifiedOnly: true });
 
+      // Send notification to order placer on approval/rejection
+      try {
+        const { sendNotification } = require('./notificationService');
+        const placedByUser = order.placedBy ? await User.findById(order.placedBy).select('role userType') : null;
+        const notifRole = placedByUser?.role || placedByUser?.userType || null;
+
+        if (notifRole && notifRole !== 'super_admin') {
+          if (action === APPROVAL_STATUS.APPROVED && order.status === ORDER_STATUS.APPROVED) {
+            await sendNotification({
+              recipientRole: notifRole,
+              recipientUserId: order.placedBy,
+              type: 'order_approved',
+              title: 'Order Approved',
+              message: `Your order #${order.orderNumber} has been fully approved and is now being processed.`,
+              data: { orderId: order._id }
+            });
+          } else if (action === APPROVAL_STATUS.REJECTED) {
+            await sendNotification({
+              recipientRole: notifRole,
+              recipientUserId: order.placedBy,
+              type: 'order_rejected',
+              title: 'Order Rejected',
+              message: `Your order #${order.orderNumber} has been rejected. Reason: ${comments || 'No reason provided'}`,
+              data: { orderId: order._id }
+            });
+          }
+        }
+      } catch (notifErr) {
+        console.error('Approval notification failed (non-fatal):', notifErr.message);
+      }
+
       // Auto-route and create VendorOrder when fully approved
       if (order.status === ORDER_STATUS.APPROVED) {
         try {

@@ -14,12 +14,21 @@ const notificationSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  title: {
+    type: String,
+    default: null
+  },
   message: {
     type: String,
     required: true
   },
   itemId: {
     type: mongoose.Schema.Types.ObjectId,
+    default: null
+  },
+  itemType: {
+    type: String,
+    enum: ['order', 'vendor_catalog_request', 'vendor_order', 'item', null],
     default: null
   },
   isRead: {
