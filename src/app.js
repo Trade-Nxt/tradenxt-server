@@ -98,6 +98,9 @@ connectDB().then(async () => {
   const migrateInvoicePaymentTransactions = require('./migrations/migrateInvoicePaymentTransactions');
   await migrateInvoicePaymentTransactions();
 
+  const dropContractNumberIndex = require('./migrations/dropContractNumberIndex');
+  await dropContractNumberIndex();
+
   const { autoSeedDatabase } = require('./utils/autoSeed');
   await autoSeedDatabase();
 

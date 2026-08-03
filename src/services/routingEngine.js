@@ -1,6 +1,5 @@
 const Vendor = require('../models/Vendor');
 const VendorMapping = require('../models/VendorMapping');
-const VendorRateContract = require('../models/VendorRateContract');
 const VendorRateCard = require('../models/VendorRateCard');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
@@ -77,23 +76,11 @@ async function scoreVendors(eligibleVendors, order) {
       const pid = item.productId?._id || item.productId;
       let itemPrice = null;
 
-      // Priority 1: Rate Contract
-      const contract = await VendorRateContract.getActiveContract(vendor._id, pid);
-      if (contract) {
-        const locked = contract.getLockedPrice(pid, city);
-        if (locked) {
-          itemPrice = locked.price;
-          if (!priceSource) priceSource = 'contract';
-        }
-      }
-
-      // Priority 2: Rate Card
-      if (!itemPrice) {
-        const rateCard = await VendorRateCard.getActiveRateCard(vendor._id, pid);
-        if (rateCard) {
-          itemPrice = rateCard.basePrice;
-          if (!priceSource) priceSource = 'rate_card';
-        }
+      // Priority 1: Rate Card
+      const rateCard = await VendorRateCard.getActiveRateCard(vendor._id, pid);
+      if (rateCard) {
+        itemPrice = rateCard.basePrice;
+        if (!priceSource) priceSource = 'rate_card';
       }
 
       if (itemPrice) {

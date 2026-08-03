@@ -47,11 +47,9 @@ exports.downloadScoringPdf = async (req, res) => {
     doc.text('• SLA Compliance: 20%');
 
     doc.moveDown(2);
-    doc.fontSize(14).font('Helvetica-Bold').text('Price Source Priority');
+    doc.fontSize(14).font('Helvetica-Bold').text('Price Source');
     doc.moveDown(0.5);
-    doc.fontSize(10).font('Helvetica').text('1. Rate Contract (locked price) — highest priority');
-    doc.text('2. Rate Card (effective price for city/quantity) — fallback');
-    doc.text('3. No pricing available — vendor still ranked on non-price factors');
+    doc.fontSize(10).font('Helvetica').text('Pricing is sourced from vendor rate cards. If no rate card exists for a vendor/product, the vendor is still ranked on non-price factors.');
 
     doc.moveDown(2);
     doc.fontSize(9).font('Helvetica').fillColor('#666').text(`Generated on ${new Date().toLocaleDateString('en-IN')}`, { align: 'right' });
