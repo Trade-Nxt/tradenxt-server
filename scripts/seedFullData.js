@@ -741,7 +741,7 @@ const run = async () => {
     portalAccess: true,
     status: 'active',
     ownerType: 'tradenxt',
-    ownerClientId: pranshuMain._id,
+    ownerClientId: null,
     isActive: true
   });
 
@@ -770,7 +770,7 @@ const run = async () => {
   // Vendor User — Sharma Suppliers (with credentials set)
   await User.create({
     email: 'vendor2@pranshu.com',
-    username: 'pranshus-ven0001',
+    username: 'tradenxt-ven-00000001',
     password: 'password123',
     passwordSetAt: new Date(),
     firstName: 'Akshay',
@@ -779,12 +779,12 @@ const run = async () => {
     role: 'vendor',
     userType: 'vendor',
     vendorId: sharmaSuppliersVendor._id,
-    vendorClientId: pranshuMain._id,
+    vendorClientId: null,
     isActive: true
   });
 
   console.log(`🏭 Vendor: ${sharmaSuppliersVendor.companyName} (${sharmaSuppliersVendor.vendorCode})`);
-  console.log(`   Mapped to: ${pranshuMain.companyName} | All categories | All-India service`);
+  console.log(`   TradeNXT-managed | All categories | All-India service`);
   console.log(`   Credentials set (password123)`);
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -843,7 +843,7 @@ const run = async () => {
     portalAccess: true,
     status: 'active',
     ownerType: 'tradenxt',
-    ownerClientId: pranshuMain._id,
+    ownerClientId: null,
     isActive: true
   });
 
@@ -870,7 +870,7 @@ const run = async () => {
 
   await User.create({
     email: 'rajesh@guptaoffice.in',
-    username: 'pranshus-ven0002',
+    username: 'tradenxt-ven-00000002',
     password: 'password123',
     passwordSetAt: new Date(),
     firstName: 'Rajesh',
@@ -879,12 +879,12 @@ const run = async () => {
     role: 'vendor',
     userType: 'vendor',
     vendorId: guptaOfficeVendor._id,
-    vendorClientId: pranshuMain._id,
+    vendorClientId: null,
     isActive: true
   });
 
   console.log(`🏭 Vendor: ${guptaOfficeVendor.companyName} (${guptaOfficeVendor.vendorCode})`);
-  console.log(`   Mapped to: ${pranshuMain.companyName} | 5 categories | MP + Rajasthan`);
+  console.log(`   TradeNXT-managed | 5 categories | MP + Rajasthan`);
   console.log(`   Credentials set (password123)`);
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -943,7 +943,7 @@ const run = async () => {
     portalAccess: true,
     status: 'active',
     ownerType: 'tradenxt',
-    ownerClientId: nexusMain._id,
+    ownerClientId: null,
     isActive: true
   });
 
@@ -970,7 +970,7 @@ const run = async () => {
 
   await User.create({
     email: 'manish@capitalfacilities.co.in',
-    username: 'nexus-ven0001',
+    username: 'tradenxt-ven-00000003',
     password: 'password123',
     passwordSetAt: new Date(),
     firstName: 'Manish',
@@ -979,12 +979,12 @@ const run = async () => {
     role: 'vendor',
     userType: 'vendor',
     vendorId: capitalFacilitiesVendor._id,
-    vendorClientId: nexusMain._id,
+    vendorClientId: null,
     isActive: true
   });
 
   console.log(`🏭 Vendor: ${capitalFacilitiesVendor.companyName} (${capitalFacilitiesVendor.vendorCode})`);
-  console.log(`   Mapped to: ${nexusMain.companyName} | 6 categories | NCR region`);
+  console.log(`   TradeNXT-managed | 6 categories | NCR region`);
   console.log(`   Credentials set (password123)`);
   // ══════════════════════════════════════════════════════════════════════════
   // ESCROW WALLETS (5)
@@ -2814,9 +2814,9 @@ const run = async () => {
   console.log('   Indore Central:     rohit@nexustrading.in');
   console.log('   Indore Branch:      meena@nexustrading.in');
   console.log('   --- Vendors ---');
-  console.log('   Sharma Suppliers:          vendor2@pranshu.com (username: pranshus-ven0001)');
-  console.log('   Gupta Office Solutions:    rajesh@guptaoffice.in (username: pranshus-ven0002)');
-  console.log('   Capital Facilities Svc:    manish@capitalfacilities.co.in (username: nexus-ven0001)\n');
+  console.log('   Sharma Suppliers:          vendor2@pranshu.com (username: tradenxt-ven-00000001)');
+  console.log('   Gupta Office Solutions:    rajesh@guptaoffice.in (username: tradenxt-ven-00000002)');
+  console.log('   Capital Facilities Svc:    manish@capitalfacilities.co.in (username: tradenxt-ven-00000003)\n');
 
   await mongoose.disconnect();
 };

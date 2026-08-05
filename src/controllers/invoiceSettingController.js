@@ -70,6 +70,38 @@ exports.remove = async (req, res) => {
   }
 };
 
+// Customer-facing: returns live payment terms for the logged-in user's customer
+exports.myTerms = async (req, res) => {
+  try {
+    const rawCustomerId = req.user.customerId;
+    const customerId = rawCustomerId?._id ?? rawCustomerId;
+    if (!customerId) return res.status(400).json({ success: false, error: 'No customer associated with this account' });
+
+    // Branch users: look up by branchId first so they get their own terms (e.g. Net 15), not HQ's
+    const rawBranchId = req.user.branchId;
+    const branchId = rawBranchId?._id ?? rawBranchId;
+
+    let setting = null;
+    if (branchId) {
+      setting = await InvoiceSetting.findOne({ customerId: branchId, isActive: true });
+    }
+    if (!setting) {
+      setting = await InvoiceSetting.findOne({ customerId, isActive: true });
+    }
+    if (!setting) {
+      const Customer = require('../models/Customer');
+      const cust = await Customer.findById(customerId).select('customerType parentCustomerId mainAdminId');
+      if (cust?.customerType === 'branch') {
+        const parentId = cust.parentCustomerId || cust.mainAdminId;
+        if (parentId) setting = await InvoiceSetting.findOne({ customerId: parentId, isActive: true });
+      }
+    }
+    res.json({ success: true, data: setting });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
 // Lookup payment terms for a given customer (or its parent if branch has none)
 exports.lookup = async (req, res) => {
   try {

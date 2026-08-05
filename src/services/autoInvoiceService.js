@@ -83,10 +83,10 @@ async function generateInvoiceForOrder(order, generatedByUserId, asOf) {
   if (!billAddr?.addressLine1) {
     const lookupId = order.branchId || order.customerId;
     if (lookupId) {
-      const cust = await Customer.findById(lookupId).select('billToAddress gstin gstTradeName companyName');
+      const cust = await Customer.findById(lookupId).select('billToAddress gstin gstNumber gstTradeName companyName');
       if (cust?.billToAddress?.addressLine1) {
         billAddr = cust.billToAddress;
-        gstin = gstin || cust.gstin || '';
+        gstin = gstin || cust.gstin || cust.gstNumber || '';
         gstTradeName = gstTradeName || cust.gstTradeName || cust.companyName || '';
       }
     }
@@ -161,7 +161,7 @@ async function generateInvoiceForOrder(order, generatedByUserId, asOf) {
 async function createImmediateConsolidatedInvoice({ invoice, order, items, subtotal, totalDiscount, taxableAmount, gstTotal, grandTotal, cycleDays, paymentTerms, hqId, branchId, customer, generatedByUserId, asOf }) {
   try {
     const billingEntity = branchId
-      ? await Customer.findById(branchId).select('companyName gstin gstTradeName billToAddress')
+      ? await Customer.findById(branchId).select('companyName gstin gstNumber gstTradeName billToAddress')
       : customer;
 
     const invoiceDate = asOf ? new Date(asOf) : new Date();
@@ -191,7 +191,7 @@ async function createImmediateConsolidatedInvoice({ invoice, order, items, subto
         state:        billingEntity.billToAddress.state        || '',
         pincode:      billingEntity.billToAddress.pincode      || '',
         country:      billingEntity.billToAddress.country      || 'India',
-        gstin:        billingEntity.gstin        || '',
+        gstin:        billingEntity.gstin || billingEntity.gstNumber || '',
         gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
       };
     }
@@ -229,10 +229,10 @@ async function upsertConsolidatedInvoice({ invoice, order, items, subtotal, tota
   try {
     // Resolve the billing entity: branch (if order has branchId) or HQ
     const billingEntity = branchId
-      ? await Customer.findById(branchId).select('companyName gstin gstTradeName billToAddress customerType')
+      ? await Customer.findById(branchId).select('companyName gstin gstNumber gstTradeName billToAddress customerType')
       : customer;
 
-    const gstin = billingEntity?.gstin || null;
+    const gstin = billingEntity?.gstin || billingEntity?.gstNumber || null;
 
     // Find an open consolidated invoice whose cycle hasn't expired yet.
     // "Expired" means dueDate has passed — that cycle is closed, start a new one.
@@ -315,7 +315,7 @@ async function upsertConsolidatedInvoice({ invoice, order, items, subtotal, tota
           state:        addrSource.billToAddress.state        || '',
           pincode:      addrSource.billToAddress.pincode      || '',
           country:      addrSource.billToAddress.country      || 'India',
-          gstin:        addrSource.gstin        || '',
+          gstin:        addrSource.gstin || addrSource.gstNumber || '',
           gstTradeName: addrSource.gstTradeName || addrSource.companyName || ''
         };
       }

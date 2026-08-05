@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const { spawn } = require('child_process');
+const path = require('path');
 const User = require('../models/User');
 const Customer = require('../models/Customer');
 const Product = require('../models/Product');
@@ -548,11 +550,51 @@ const bulkOperations = async (req, res) => {
   }
 };
 
+const ALLOWED_SCRIPTS = [
+  'seedDemoReadyData.js',
+  'seedBasicData.js',
+  'clearData.js',
+  'createAdminUser.js',
+  'migrateVendorRateCards.js',
+];
+
+const runScript = (req, res) => {
+  const { script } = req.body;
+
+  if (!script || !ALLOWED_SCRIPTS.includes(script)) {
+    return res.status(400).json({ error: 'Script not allowed or not found.' });
+  }
+
+  const scriptPath = path.resolve(__dirname, '../../scripts', script);
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+
+  const send = (data) => res.write(`data: ${JSON.stringify(data)}\n\n`);
+
+  const child = spawn(process.execPath, [scriptPath], {
+    env: { ...process.env },
+    cwd: path.resolve(__dirname, '../..'),
+  });
+
+  child.stdout.on('data', (chunk) => send({ type: 'stdout', text: chunk.toString() }));
+  child.stderr.on('data', (chunk) => send({ type: 'stderr', text: chunk.toString() }));
+  child.on('close', (code) => {
+    send({ type: 'exit', code });
+    res.end();
+  });
+
+  req.on('close', () => child.kill());
+};
+
 module.exports = {
   getDashboard,
   getCustomerAnalytics,
   getOrderAnalytics,
   getProductAnalytics,
   getSystemHealth,
-  bulkOperations
+  bulkOperations,
+  runScript
 };

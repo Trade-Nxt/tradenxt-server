@@ -162,7 +162,8 @@ const vendorSchema = new mongoose.Schema({
   },
   verifiedAt: Date,
   
-  // BYV: ownership fields
+  // BYV: ownership fields — only populated for client-owned (BYV) vendors
+  // TradeNXT-managed vendors always have ownerType: 'tradenxt' and ownerClientId: null
   ownerType: {
     type: String,
     enum: ['tradenxt', 'client'],

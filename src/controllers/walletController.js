@@ -4,7 +4,10 @@ const WalletTransaction = require('../models/WalletTransaction');
 // ─── Get or Create Wallet ─────────────────────────────────────────────────────
 
 async function getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName, branchId = null) {
-  const query = { ownerType, ownerId, branchId: branchId || null };
+  // For platform wallet, ownerId is null — query only by ownerType to avoid sparse index issues
+  const query = ownerType === 'platform'
+    ? { ownerType: 'platform' }
+    : { ownerType, ownerId, branchId: branchId || null };
   let wallet = await EscrowWallet.findOne(query);
   if (!wallet) {
     wallet = await EscrowWallet.create({ ownerType, ownerId, ownerRef, ownerName, branchId: branchId || null, balance: 0, holdAmount: 0 });

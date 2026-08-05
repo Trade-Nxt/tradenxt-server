@@ -72,7 +72,12 @@ const getProducts = async (req, res) => {
     const query = {}; // Dashboard sees all products regardless of isActive
 
     if (search) {
-      query.$text = { $search: search };
+      const searchRegex = { $regex: search, $options: 'i' };
+      query.$or = [
+        { name: searchRegex },
+        { sku: searchRegex },
+        { brand: searchRegex }
+      ];
     }
 
     if (categoryId) query.categoryId = categoryId;

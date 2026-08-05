@@ -26,29 +26,28 @@ exports.createRequest = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Missing required fields' });
     }
 
+    // ownerClientId is null for TradeNXT-managed requests, set for BYV requests
+    const { ownerClientId } = req.body;
+
     const existing = await VendorRequest.findOne({
       'contactDetails.email': contactDetails.email.toLowerCase().trim(),
       ownerClientId: ownerClientId || null,
       status: { $in: ['pending', 'under_review'] },
     });
     if (existing) {
-      return res.status(409).json({ success: false, error: 'A request from this email is already under review for this client' });
+      return res.status(409).json({ success: false, error: 'A request from this email is already under review' });
     }
 
-    // Check if a vendor with same email already exists under the same client
-    if (ownerClientId) {
-      const existingVendor = await Vendor.findOne({
-        'contactPerson.email': contactDetails.email.toLowerCase().trim(),
-        ownerClientId,
-      });
-      if (existingVendor) {
-        return res.status(409).json({ success: false, error: `A vendor with this email already exists for the selected client (${existingVendor.companyName})` });
-      }
+    // Check if a vendor with same email already exists
+    const existingVendor = await Vendor.findOne({
+      'contactPerson.email': contactDetails.email.toLowerCase().trim(),
+      ...(ownerClientId ? { ownerClientId } : { ownerType: 'tradenxt' }),
+    });
+    if (existingVendor) {
+      return res.status(409).json({ success: false, error: `A vendor with this email already exists (${existingVendor.companyName})` });
     }
 
-    const { ownerClientId } = req.body;
-
-    // Determine target approver based on client's BYV status
+    // Determine target approver — BYV clients with byvEnabled route to client_central_admin
     let targetApprover = 'admin';
     if (ownerClientId) {
       const client = await Customer.findById(ownerClientId).select('settings.byvEnabled');
@@ -257,15 +256,21 @@ exports.updateStatus = async (req, res) => {
         vendorClientId = request.ownerClientId;
         const client = await Customer.findById(vendorClientId).select('companyName');
         const prefix = (client?.companyName || 'vendor').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
-        const count = await User.countDocuments({ vendorClientId, userType: 'vendor' });
-        username = `${prefix}-ven${String(count + 1).padStart(4, '0')}`;
+        let count = await User.countDocuments({ vendorClientId, userType: 'vendor' });
+        let candidate = `${prefix}-ven${String(count + 1).padStart(4, '0')}`;
+        while (await User.exists({ username: candidate })) {
+          count++;
+          candidate = `${prefix}-ven${String(count + 1).padStart(4, '0')}`;
+        }
+        username = candidate;
       } else {
         let count = await User.countDocuments({ vendorClientId: null, userType: 'vendor' });
-        username = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
-        while (await User.exists({ username })) {
+        let candidate = `tradenxt-ven-${String(count + 1).padStart(8, '0')}`;
+        while (await User.exists({ username: candidate })) {
           count++;
-          username = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
+          candidate = `tradenxt-ven-${String(count + 1).padStart(8, '0')}`;
         }
+        username = candidate;
       }
 
       const user = new User({

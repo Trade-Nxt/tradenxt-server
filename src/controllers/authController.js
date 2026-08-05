@@ -177,7 +177,6 @@ const login = async (req, res) => {
       responseData.user.vendorId = user.vendorId._id || user.vendorId;
       responseData.user.isActive = user.isActive;
       responseData.user.username = user.username;
-      responseData.user.vendorClientId = user.vendorClientId;
     }
 
     res.json(responseData);
