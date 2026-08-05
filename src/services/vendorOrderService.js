@@ -1,8 +1,18 @@
 const VendorOrder = require('../models/VendorOrder');
 const Order = require('../models/Order');
 const Vendor = require('../models/Vendor');
+const Customer = require('../models/Customer');
+const User = require('../models/User');
+const Invoice = require('../models/Invoice');
 const { sendNotification } = require('./notificationService');
 const tatService = require('./tatService');
+const { sendEmail } = require('./emailService');
+const { resolveOrderNotificationRecipients } = require('./orderNotificationService');
+const { buildApprovalEmailHtml, buildRejectionEmailHtml, buildVendorAssignedEmailHtml, buildDeliveredClientEmailHtml, buildDeliveredVendorEmailHtml } = require('../utils/orderEmailTemplates');
+const { logger } = require('../middleware/errorHandler');
+const { recalculateVendorScore } = require('./vendorScoringService');
+const { generateInvoiceForOrder } = require('./autoInvoiceService');
+const { createPaymentRecordsOnDelivery } = require('./paymentService');
 
 /**
  * Create VendorOrder(s) from order.vendors[] assignments.
@@ -53,7 +63,6 @@ exports.createFromApprovedOrder = async (order) => {
       const totalAmount = items.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
 
       // Resolve branch name and contact info
-      const Customer = require('../models/Customer');
       let branchName = 'Headquarters';
       let contactPerson = '';
       let contactPhone = '';
@@ -74,7 +83,6 @@ exports.createFromApprovedOrder = async (order) => {
       }
       // Use placedBy info as fallback for contact
       if (!contactPerson && order.placedBy) {
-        const User = require('../models/User');
         const placer = await User.findById(order.placedBy).select('firstName lastName phone');
         if (placer) {
           contactPerson = `${placer.firstName || ''} ${placer.lastName || ''}`.trim();
@@ -124,6 +132,27 @@ exports.createFromApprovedOrder = async (order) => {
 
       vendor.performance.totalOrders += 1;
       await vendor.save();
+
+      try {
+        if (vendor?.contactPerson?.email) {
+          await sendEmail(
+            vendor.contactPerson.email,
+            `New Order Assigned — ${order.orderNumber}`,
+            buildVendorAssignedEmailHtml(order, vendorOrder)
+          );
+        } else {
+          logger.warn('Vendor assignment email skipped — no vendor contact email', {
+            orderId: order._id,
+            vendorId: vendor?._id,
+          });
+        }
+      } catch (emailErr) {
+        logger.error('Vendor assignment email failed (non-fatal)', {
+          orderId: order._id,
+          vendorId: vendor?._id,
+          error: emailErr.message,
+        });
+      }
 
       await sendNotification({
         userId: vendor.contactPerson?.userId,
@@ -321,6 +350,24 @@ exports.acceptOrder = async (vendorOrderId, vendorId, expectedDate, notes) => {
       }
       // Sync parent order status if this is a child order
       await syncParentOrderStatus(order);
+
+      // Email the order placer (and CC central_admin if placed by branch_admin)
+      try {
+        const { to, cc } = await resolveOrderNotificationRecipients(order);
+        if (to) {
+          await sendEmail(
+            to,
+            `Your Order Has Been Accepted — ${order.orderNumber}`,
+            buildApprovalEmailHtml(order),
+            undefined,
+            cc
+          );
+        } else {
+          logger.warn('[vendorOrderService] acceptOrder: could not resolve email recipient', { orderId: order._id });
+        }
+      } catch (emailErr) {
+        logger.error('[vendorOrderService] acceptOrder: email failed (non-fatal)', { error: emailErr.message, orderId: order._id });
+      }
     }
 
     // Notify admin
@@ -406,6 +453,24 @@ exports.rejectOrder = async (vendorOrderId, vendorId, reason, details) => {
         comments: `Vendor ${vendor?.companyName || 'Unknown'} rejected this order. Reason: ${reason}${details ? ' — ' + details : ''}. Awaiting vendor re-selection.`
       });
       await order.save();
+
+      // Email the order placer (and CC central_admin if placed by branch_admin)
+      try {
+        const { to, cc } = await resolveOrderNotificationRecipients(order);
+        if (to) {
+          await sendEmail(
+            to,
+            `Your Order Has Been Rejected by Vendor — ${order.orderNumber}`,
+            buildRejectionEmailHtml(order, `${reason}${details ? ' — ' + details : ''}`),
+            undefined,
+            cc
+          );
+        } else {
+          logger.warn('[vendorOrderService] rejectOrder: could not resolve email recipient', { orderId: order._id });
+        }
+      } catch (emailErr) {
+        logger.error('[vendorOrderService] rejectOrder: email failed (non-fatal)', { error: emailErr.message, orderId: order._id });
+      }
     }
     
     // Notify admin for re-routing with rejection details
@@ -514,16 +579,13 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
       await vendorOrder.save();
 
       // Recalculate vendor score after delivery data is persisted
-      const { recalculateVendorScore } = require('./vendorScoringService');
       await recalculateVendorScore(vendorId);
 
       // Auto-generate invoice when order reaches delivered
       if (order && order.status === 'delivered') {
         try {
-          const Invoice = require('../models/Invoice');
           const existingInvoice = await Invoice.findOne({ orderId: order._id });
           if (!existingInvoice) {
-            const { generateInvoiceForOrder } = require('./autoInvoiceService');
             await generateInvoiceForOrder(order, updatedBy || vendorId);
           }
         } catch (invoiceErr) {
@@ -532,10 +594,55 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
 
         // Auto-create payment records
         try {
-          const { createPaymentRecordsOnDelivery } = require('./paymentService');
           await createPaymentRecordsOnDelivery(order);
         } catch (payErr) {
           console.error('Payment record creation failed (non-fatal):', payErr.message);
+        }
+
+        // Email client (and CC central_admin if branch_admin placed the order)
+        try {
+          const { to, cc } = await resolveOrderNotificationRecipients(order);
+          if (to) {
+            await sendEmail(
+              to,
+              `Your Order Has Been Delivered — ${order.orderNumber}`,
+              buildDeliveredClientEmailHtml(order, vendorOrder),
+              undefined,
+              cc
+            );
+          } else {
+            logger.warn('Delivered client email skipped — no valid recipient resolved', {
+              orderId: order._id,
+              vendorOrderId: vendorOrder._id,
+            });
+          }
+        } catch (emailErr) {
+          logger.error('Delivered client email failed (non-fatal)', {
+            orderId: order._id,
+            error: emailErr.message,
+          });
+        }
+
+        // Email vendor — delivery confirmation
+        try {
+          const vendorDoc = await Vendor.findById(vendorOrder.vendorId).select('contactPerson.email');
+          if (vendorDoc?.contactPerson?.email) {
+            await sendEmail(
+              vendorDoc.contactPerson.email,
+              `Delivery Confirmed — ${order.orderNumber}`,
+              buildDeliveredVendorEmailHtml(order, vendorOrder)
+            );
+          } else {
+            logger.warn('Delivered vendor email skipped — no vendor contact email', {
+              orderId: order._id,
+              vendorOrderId: vendorOrder._id,
+            });
+          }
+        } catch (emailErr) {
+          logger.error('Delivered vendor email failed (non-fatal)', {
+            orderId: order._id,
+            error: emailErr.message,
+          });
         }
       }
     }

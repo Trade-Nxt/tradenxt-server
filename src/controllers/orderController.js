@@ -475,8 +475,32 @@ const createOrder = async (req, res) => {
 
     // Send approval notifications if needed
     if (requiredApprovals.length > 0) {
-      // Send emails to approvers (implement as needed)
-      // await sendApprovalNotifications(order, requiredApprovals);
+      try {
+        const { sendNotification } = require('../services/notificationService');
+        const placerRole = req.user.role || req.user.userType;
+        // Notify central_admin if branch_admin placed the order
+        if (placerRole === 'branch_admin') {
+          await sendNotification({
+            recipientRole: 'central_admin',
+            type: 'order_pending_approval',
+            title: 'New Order Awaiting Approval',
+            message: `Order #${order.orderNumber} placed by ${req.user.firstName || ''} ${req.user.lastName || ''} requires your approval. Total: ₹${grandTotal.toLocaleString()}`,
+            data: { orderId: order._id }
+          });
+        }
+        // Notify super_admin if central_admin placed the order
+        if (placerRole === 'central_admin') {
+          await sendNotification({
+            recipientRole: 'super_admin',
+            type: 'order_pending_approval',
+            title: 'New Order Awaiting Approval',
+            message: `Order #${order.orderNumber} placed by ${req.user.firstName || ''} ${req.user.lastName || ''} requires your approval. Total: ₹${grandTotal.toLocaleString()}`,
+            data: { orderId: order._id }
+          });
+        }
+      } catch (notifErr) {
+        console.error('Order placement notification failed (non-fatal):', notifErr.message);
+      }
     }
 
     const populatedOrder = await Order.findById(order._id)

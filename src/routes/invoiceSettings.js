@@ -13,6 +13,7 @@ router.use(authorize([USER_ROLES.SUPER_ADMIN]));
 
 router.get('/', ctrl.getAll);
 router.get('/lookup', ctrl.lookup);
+router.post('/check-batch', ctrl.checkBatch);
 router.post('/', ctrl.upsert);
 router.delete('/:id', ctrl.remove);
 
