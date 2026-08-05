@@ -20,7 +20,7 @@ const mockVendorOrder = {
 (async () => {
   try {
     await sendEmail(
-      'manvir@procurai.tech',
+      'manvirsaini512@gmail.com',
       `New Order Assigned — ${mockOrder.orderNumber}`,
       buildVendorAssignedEmailHtml(mockOrder, mockVendorOrder)
     );
