@@ -102,6 +102,21 @@ exports.myTerms = async (req, res) => {
   }
 };
 
+// Batch-check payment terms for multiple customers
+exports.checkBatch = async (req, res) => {
+  try {
+    const { customerIds } = req.body;
+    if (!Array.isArray(customerIds) || customerIds.length === 0) {
+      return res.status(400).json({ success: false, error: 'customerIds array is required' });
+    }
+    const settings = await InvoiceSetting.find({ customerId: { $in: customerIds }, isActive: true })
+      .select('customerId paymentTerms');
+    res.json({ success: true, data: settings });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
 // Lookup payment terms for a given customer (or its parent if branch has none)
 exports.lookup = async (req, res) => {
   try {

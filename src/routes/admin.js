@@ -5,8 +5,7 @@ const {
   getOrderAnalytics,
   getProductAnalytics,
   getSystemHealth,
-  bulkOperations,
-  runScript
+  bulkOperations
 } = require('../controllers/adminController');
 const { authenticate, authorize } = require('../middleware/auth');
 const { USER_ROLES } = require('../config/constants');
@@ -26,6 +25,5 @@ router.get('/analytics/products', getProductAnalytics);
 // System management
 router.get('/system/health', getSystemHealth);
 router.post('/bulk-operations', bulkOperations);
-router.post('/run-script', runScript);
 
 module.exports = router;
