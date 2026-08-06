@@ -23,9 +23,14 @@ const EscrowWallet = require('../src/models/EscrowWallet');
 const Budget = require('../src/models/Budget');
 
 const runSeed = async () => {
-
-  await Promise.all([User.deleteMany({}), Customer.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), CustomerProductCatalog.deleteMany({}), Vendor.deleteMany({}), VendorMapping.deleteMany({}), InvoiceSetting.deleteMany({}), EscrowWallet.deleteMany({}), Budget.deleteMany({})]);
-  console.log('🗑️  Cleared existing data');
+  // Drop all collections to ensure a clean slate
+  const collections = await mongoose.connection.db.collections();
+  await Promise.all(
+    collections
+      .filter(c => !c.collectionName.startsWith('system.'))
+      .map(c => c.drop().catch(e => { if (e.code !== 26) throw e; }))
+  );
+  console.log('🗑️  Cleared all collections');
 
   // ══════════════════════════════════════════════════════════════════════════
   // CATEGORIES (232)
@@ -890,27 +895,27 @@ const runSeed = async () => {
 
     // ── Pranshu's Company — HQ Users ──
     { email: 'central@pranshu.com', password: 'password123', firstName: 'Pranshu', lastName: 'Agrawal', phone: '9912636237', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, isActive: true },
-    { email: 'branch@pranshu.com',  password: 'password123', firstName: 'Neha',    lastName: 'Verma',   phone: '9182349080', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, isActive: true },
+    { email: 'branch@pranshu.com', password: 'password123', firstName: 'Neha', lastName: 'Verma', phone: '9182349080', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, isActive: true },
 
     // ── Pranshu's Company — Mumbai Branch ──
-    { email: 'central.mumbai@pranshu.com', password: 'password123', firstName: 'Akash',  lastName: 'Mehta',    phone: '9821456789', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuMumbai._id, isActive: true },
-    { email: 'branch.mumbai@pranshu.com',  password: 'password123', firstName: 'Priya',  lastName: 'Deshmukh', phone: '9821567890', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, branchId: pranshuMumbai._id, isActive: true },
+    { email: 'central.mumbai@pranshu.com', password: 'password123', firstName: 'Akash', lastName: 'Mehta', phone: '9821456789', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuMumbai._id, isActive: true },
+    { email: 'branch.mumbai@pranshu.com', password: 'password123', firstName: 'Priya', lastName: 'Deshmukh', phone: '9821567890', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, branchId: pranshuMumbai._id, isActive: true },
 
     // ── Pranshu's Company — Hyderabad Branch ──
-    { email: 'central.hyd@pranshu.com', password: 'password123', firstName: 'Simran', lastName: 'Kaur',  phone: '9989273891', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuHyderabad._id, canApproveOrders: true, isActive: true },
-    { email: 'branch.hyd@pranshu.com',  password: 'password123', firstName: 'Arjun',  lastName: 'Reddy', phone: '9989384567', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, branchId: pranshuHyderabad._id, isActive: true },
+    { email: 'central.hyd@pranshu.com', password: 'password123', firstName: 'Simran', lastName: 'Kaur', phone: '9989273891', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuHyderabad._id, canApproveOrders: true, isActive: true },
+    { email: 'branch.hyd@pranshu.com', password: 'password123', firstName: 'Arjun', lastName: 'Reddy', phone: '9989384567', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, branchId: pranshuHyderabad._id, isActive: true },
 
     // ── Pranshu's Company — Chennai Branch ──
-    { email: 'central.chennai@pranshu.com', password: 'password123', firstName: 'Kavitha', lastName: 'Rajan',  phone: '9444123456', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuChennai._id, canApproveOrders: true, isActive: true },
-    { email: 'branch.chennai@pranshu.com',  password: 'password123', firstName: 'Murugan', lastName: 'Pillai', phone: '9444234567', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, branchId: pranshuChennai._id, isActive: true },
+    { email: 'central.chennai@pranshu.com', password: 'password123', firstName: 'Kavitha', lastName: 'Rajan', phone: '9444123456', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuChennai._id, canApproveOrders: true, isActive: true },
+    { email: 'branch.chennai@pranshu.com', password: 'password123', firstName: 'Murugan', lastName: 'Pillai', phone: '9444234567', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, branchId: pranshuChennai._id, isActive: true },
 
     // ── Pranshu's Company — Bengaluru Branch ──
-    { email: 'central.blr@pranshu.com', password: 'password123', firstName: 'Suresh',  lastName: 'Nair',   phone: '9880234567', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuBengaluru._id, canApproveOrders: true, isActive: true },
-    { email: 'branch.blr@pranshu.com',  password: 'password123', firstName: 'Ananya',  lastName: 'Hegde',  phone: '9880345678', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, branchId: pranshuBengaluru._id, isActive: true },
+    { email: 'central.blr@pranshu.com', password: 'password123', firstName: 'Suresh', lastName: 'Nair', phone: '9880234567', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuBengaluru._id, canApproveOrders: true, isActive: true },
+    { email: 'branch.blr@pranshu.com', password: 'password123', firstName: 'Ananya', lastName: 'Hegde', phone: '9880345678', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, branchId: pranshuBengaluru._id, isActive: true },
 
     // ── Pranshu's Company — Kolkata Branch ──
-    { email: 'central.kol@pranshu.com', password: 'password123', firstName: 'Debashish', lastName: 'Bose',      phone: '9831345678', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuKolkata._id, canApproveOrders: true, isActive: true },
-    { email: 'branch.kol@pranshu.com',  password: 'password123', firstName: 'Ritika',    lastName: 'Banerjee', phone: '9831456789', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, branchId: pranshuKolkata._id, isActive: true },
+    { email: 'central.kol@pranshu.com', password: 'password123', firstName: 'Debashish', lastName: 'Bose', phone: '9831345678', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuKolkata._id, canApproveOrders: true, isActive: true },
+    { email: 'branch.kol@pranshu.com', password: 'password123', firstName: 'Ritika', lastName: 'Banerjee', phone: '9831456789', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, branchId: pranshuKolkata._id, isActive: true },
 
     // ── Nexus Trading Co. — HQ Users (Delhi) ──
     {
@@ -1322,12 +1327,12 @@ const runSeed = async () => {
 
   // Escrow Wallets for Pranshu's Company - one per entity (HQ + 5 branches)
   await EscrowWallet.create([
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (HQ)",         branchId: null,                  balance: 234750, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Mumbai)",     branchId: pranshuMumbai._id,     balance: 162300, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Hyderabad)",  branchId: pranshuHyderabad._id,  balance: 198600, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Chennai)",    branchId: pranshuChennai._id,    balance: 143250, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Bengaluru)",  branchId: pranshuBengaluru._id,  balance: 217800, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Kolkata)",    branchId: pranshuKolkata._id,    balance: 125500, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (HQ)", branchId: null, balance: 234750, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Mumbai)", branchId: pranshuMumbai._id, balance: 162300, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Hyderabad)", branchId: pranshuHyderabad._id, balance: 198600, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Chennai)", branchId: pranshuChennai._id, balance: 143250, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Bengaluru)", branchId: pranshuBengaluru._id, balance: 217800, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Kolkata)", branchId: pranshuKolkata._id, balance: 125500, holdAmount: 0, isActive: true, bankAccounts: [] },
   ]);
 
   // Escrow Wallets for Nexus Trading Co. - one per entity (HQ + branch)
@@ -1362,14 +1367,14 @@ const runSeed = async () => {
   // ══════════════════════════════════════════════════════════════════════════
 
   await InvoiceSetting.create([
-    { customerId: pranshuMain._id,       paymentTerms: 'Net 30',    isActive: true },
-    { customerId: pranshuMumbai._id,     paymentTerms: 'Immediate', isActive: true },
-    { customerId: pranshuHyderabad._id,  paymentTerms: 'Net 30',    isActive: true },
-    { customerId: pranshuChennai._id,    paymentTerms: 'Net 30',    isActive: true },
-    { customerId: pranshuBengaluru._id,  paymentTerms: 'Net 15',    isActive: true },
-    { customerId: pranshuKolkata._id,    paymentTerms: 'Net 30',    isActive: true },
-    { customerId: nexusMain._id,         paymentTerms: 'Net 45',    isActive: true },
-    { customerId: nexusIndore._id,       paymentTerms: 'Net 30',    isActive: true }
+    { customerId: pranshuMain._id, paymentTerms: 'Net 30', isActive: true },
+    { customerId: pranshuMumbai._id, paymentTerms: 'Immediate', isActive: true },
+    { customerId: pranshuHyderabad._id, paymentTerms: 'Net 30', isActive: true },
+    { customerId: pranshuChennai._id, paymentTerms: 'Net 30', isActive: true },
+    { customerId: pranshuBengaluru._id, paymentTerms: 'Net 15', isActive: true },
+    { customerId: pranshuKolkata._id, paymentTerms: 'Net 30', isActive: true },
+    { customerId: nexusMain._id, paymentTerms: 'Net 45', isActive: true },
+    { customerId: nexusIndore._id, paymentTerms: 'Net 30', isActive: true }
   ]);
 
   console.log('📋 Invoice Settings: 8 (one per customer/branch)');
@@ -1436,38 +1441,38 @@ const runSeed = async () => {
   await CategoryMargin.create([
     { categoryId: categories.find(c => c.categoryId === 'EP-0013')._id, categoryName: 'Electrical Products', marginMin: 8, marginMax: 15, marginDefault: 10, floorMin: 3, isActive: true, updatedBy: adminId0 },
     { categoryId: categories.find(c => c.categoryId === 'HP-0005')._id, categoryName: 'Hand Wash & Phenyls', marginMin: 8, marginMax: 15, marginDefault: 10, floorMin: 3, isActive: true, updatedBy: adminId0 },
-    { categoryId: categories.find(c => c.categoryId === 'SF-0021')._id, categoryName: 'Safety Equipment',    marginMin: 8, marginMax: 15, marginDefault: 15, floorMin: 3, isActive: true, updatedBy: adminId0 },
-    { categoryId: categories.find(c => c.categoryId === 'CH-0001')._id, categoryName: 'Chemicals',           marginMin: 5, marginMax: 20, marginDefault: 12, floorMin: 3, isActive: true, updatedBy: adminId0 },
-    { categoryId: categories.find(c => c.categoryId === 'PT-0001')._id, categoryName: 'Power Tools',         marginMin: 10, marginMax: 25, marginDefault: 18, floorMin: 5, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'SF-0021')._id, categoryName: 'Safety Equipment', marginMin: 8, marginMax: 15, marginDefault: 15, floorMin: 3, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'CH-0001')._id, categoryName: 'Chemicals', marginMin: 5, marginMax: 20, marginDefault: 12, floorMin: 3, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'PT-0001')._id, categoryName: 'Power Tools', marginMin: 10, marginMax: 25, marginDefault: 18, floorMin: 5, isActive: true, updatedBy: adminId0 },
   ]);
 
   const prodBySku = (sku) => products.find(p => p.sku === sku);
 
   await ItemMarginOverride.create([
-    { productId: prodBySku('PRD0261')._id, overrideMargin: 20,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0341')._id, overrideMargin: 17,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0262')._id, overrideMargin: 30,  skipMrpCap: true,  reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0261')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0341')._id, overrideMargin: 17, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0262')._id, overrideMargin: 30, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
     { productId: prodBySku('PRD0296')._id, overrideMargin: 100, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0011')._id, overrideMargin: 22,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0043')._id, overrideMargin: 18,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0074')._id, overrideMargin: 12,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0104')._id, overrideMargin: 8,   skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0127')._id, overrideMargin: 25,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0149')._id, overrideMargin: 15,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0163')._id, overrideMargin: 20,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0175')._id, overrideMargin: 10,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0197')._id, overrideMargin: 14,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0213')._id, overrideMargin: 18,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0225')._id, overrideMargin: 22,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0247')._id, overrideMargin: 28,  skipMrpCap: true,  reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0275')._id, overrideMargin: 16,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0309')._id, overrideMargin: 12,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0325')._id, overrideMargin: 10,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0334')._id, overrideMargin: 35,  skipMrpCap: true,  reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0023')._id, overrideMargin: 9,   skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0057')._id, overrideMargin: 20,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0183')._id, overrideMargin: 22,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0352')._id, overrideMargin: 19,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0011')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0043')._id, overrideMargin: 18, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0074')._id, overrideMargin: 12, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0104')._id, overrideMargin: 8, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0127')._id, overrideMargin: 25, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0149')._id, overrideMargin: 15, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0163')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0175')._id, overrideMargin: 10, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0197')._id, overrideMargin: 14, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0213')._id, overrideMargin: 18, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0225')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0247')._id, overrideMargin: 28, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0275')._id, overrideMargin: 16, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0309')._id, overrideMargin: 12, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0325')._id, overrideMargin: 10, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0334')._id, overrideMargin: 35, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0023')._id, overrideMargin: 9, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0057')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0183')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0352')._id, overrideMargin: 19, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
   ]);
 
   console.log('📊 CategoryMargins: 5 | ItemMarginOverrides: 24');
@@ -1496,7 +1501,7 @@ const runSeed = async () => {
   const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60, 'Immediate': 0 };
   // Returns a random Date between two dates
   const rndDate = (from, to) => new Date(from.getTime() + Math.random() * (to.getTime() - from.getTime()));
-  const JAN1  = new Date('2026-01-01T08:00:00.000Z');
+  const JAN1 = new Date('2026-01-01T08:00:00.000Z');
   const TODAY = new Date('2026-07-20T18:00:00.000Z');
 
   const MarginEngine = require('../src/services/marginEngine');
@@ -1506,18 +1511,18 @@ const runSeed = async () => {
     let subtotal = 0, totalDiscount = 0, taxableAmount = 0, gstTotal = 0, grandTotal = 0;
     const items = [];
     for (const { prod, qty } of lines) {
-      const vendorPrice  = prod.pricing.basePrice;
-      const mrResult     = await MarginEngine.calculate(prod._id, vendorPrice);
+      const vendorPrice = prod.pricing.basePrice;
+      const mrResult = await MarginEngine.calculate(prod._id, vendorPrice);
       // Use displayPrice if margin engine returns one, else fall back to basePrice
-      const unitPrice    = (!mrResult.suppressed && mrResult.displayPrice) ? mrResult.displayPrice : vendorPrice;
-      const discAmt      = 0;
-      const taxable      = parseFloat((unitPrice * qty).toFixed(2));
-      const gstAmt       = parseFloat((taxable * prod.pricing.gstRate / 100).toFixed(2));
-      const total        = parseFloat((taxable + gstAmt).toFixed(2));
-      subtotal      += taxable;
+      const unitPrice = (!mrResult.suppressed && mrResult.displayPrice) ? mrResult.displayPrice : vendorPrice;
+      const discAmt = 0;
+      const taxable = parseFloat((unitPrice * qty).toFixed(2));
+      const gstAmt = parseFloat((taxable * prod.pricing.gstRate / 100).toFixed(2));
+      const total = parseFloat((taxable + gstAmt).toFixed(2));
+      subtotal += taxable;
       taxableAmount += taxable;
-      gstTotal      += gstAmt;
-      grandTotal    += total;
+      gstTotal += gstAmt;
+      grandTotal += total;
       items.push({
         productId: prod._id, sku: prod.sku, name: prod.name,
         quantity: qty, unitPrice, discountPercent: 0, discountAmount: discAmt,
@@ -1534,17 +1539,17 @@ const runSeed = async () => {
   const consolidatedMap = {}; // key: gstin|fallback -> invoiceDoc
   const upsertConsolidated = async ({ hqId, branchId, billingEntity, paymentTerms, cycleDays, orderDoc, singleInvoiceDoc, items, totals, placedDate, adminId }) => {
     const gstin = billingEntity?.gstin || billingEntity?.gstNumber || null;
-    const key   = branchId ? `${branchId}` : `${hqId}-hq`;
+    const key = branchId ? `${branchId}` : `${hqId}-hq`;
 
     const billingAddress = billingEntity?.billToAddress?.addressLine1 ? {
-      branchName:   billingEntity.companyName || '',
+      branchName: billingEntity.companyName || '',
       addressLine1: billingEntity.billToAddress.addressLine1 || '',
       addressLine2: billingEntity.billToAddress.addressLine2 || '',
-      city:         billingEntity.billToAddress.city         || '',
-      state:        billingEntity.billToAddress.state        || '',
-      pincode:      billingEntity.billToAddress.pincode      || '',
-      country:      'India',
-      gstin:        billingEntity.gstin || billingEntity.gstNumber || '',
+      city: billingEntity.billToAddress.city || '',
+      state: billingEntity.billToAddress.state || '',
+      pincode: billingEntity.billToAddress.pincode || '',
+      country: 'India',
+      gstin: billingEntity.gstin || billingEntity.gstNumber || '',
       gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
     } : {};
 
@@ -1577,12 +1582,12 @@ const runSeed = async () => {
       if (!alreadyLinked) {
         existing.items.push(...items);
         existing.orderIds.push(orderDoc._id);
-        existing.amount               = parseFloat((existing.amount                    + totals.grandTotal).toFixed(2));
-        existing.totals.subtotal      = parseFloat((existing.totals.subtotal      + totals.subtotal).toFixed(2));
+        existing.amount = parseFloat((existing.amount + totals.grandTotal).toFixed(2));
+        existing.totals.subtotal = parseFloat((existing.totals.subtotal + totals.subtotal).toFixed(2));
         existing.totals.totalDiscount = parseFloat((existing.totals.totalDiscount + totals.totalDiscount).toFixed(2));
         existing.totals.taxableAmount = parseFloat((existing.totals.taxableAmount + totals.taxableAmount).toFixed(2));
-        existing.totals.gstTotal      = parseFloat((existing.totals.gstTotal      + totals.gstTotal).toFixed(2));
-        existing.totals.grandTotal    = parseFloat((existing.totals.grandTotal    + totals.grandTotal).toFixed(2));
+        existing.totals.gstTotal = parseFloat((existing.totals.gstTotal + totals.gstTotal).toFixed(2));
+        existing.totals.grandTotal = parseFloat((existing.totals.grandTotal + totals.grandTotal).toFixed(2));
         existing.notes = `Consolidated invoice · ${existing.orderIds.length} orders`;
         await existing.save();
       }
@@ -1605,10 +1610,10 @@ const runSeed = async () => {
     }
   };
 
-    // Full order creation helper
+  // Full order creation helper
   const createOrder = async ({ num, placedByEmail, custId, branchId, hqId, billingEntity, vendor, lines, orderDate, paymentTerms }) => {
     const placedBy = userByEmail(placedByEmail);
-    const adminId  = userByEmail('admin@tradenxt.com');
+    const adminId = userByEmail('admin@tradenxt.com');
     const { items, totals } = await buildItems(lines);
     const cycleDays = TERMS_DAYS[paymentTerms] ?? 30;
     const deliveryDate = new Date(orderDate);
@@ -1616,7 +1621,7 @@ const runSeed = async () => {
 
     // Billing + shipping address snapshot from billingEntity
     const ba = billingEntity.billToAddress || {};
-    const billingAddress = { addressLine1: ba.addressLine1||'', addressLine2: ba.addressLine2||'', city: ba.city||'', state: ba.state||'', pincode: ba.pincode||'', country: 'India' };
+    const billingAddress = { addressLine1: ba.addressLine1 || '', addressLine2: ba.addressLine2 || '', city: ba.city || '', state: ba.state || '', pincode: ba.pincode || '', country: 'India' };
     const shippingAddress = { ...billingAddress };
 
     // 1. Order
@@ -1645,10 +1650,10 @@ const runSeed = async () => {
       createdAt: orderDate,
       updatedAt: deliveryDate,
       timeline: [
-        { status: 'approved',    timestamp: orderDate,    updatedBy: adminId, comments: 'Order approved' },
-        { status: 'processing',  timestamp: new Date(orderDate.getTime() + 86400000), updatedBy: adminId, comments: 'Processing' },
-        { status: 'shipped',     timestamp: new Date(orderDate.getTime() + 86400000 * 3), updatedBy: adminId, comments: 'Shipped' },
-        { status: 'delivered',   timestamp: deliveryDate, updatedBy: adminId, comments: 'Delivered' }
+        { status: 'approved', timestamp: orderDate, updatedBy: adminId, comments: 'Order approved' },
+        { status: 'processing', timestamp: new Date(orderDate.getTime() + 86400000), updatedBy: adminId, comments: 'Processing' },
+        { status: 'shipped', timestamp: new Date(orderDate.getTime() + 86400000 * 3), updatedBy: adminId, comments: 'Shipped' },
+        { status: 'delivered', timestamp: deliveryDate, updatedBy: adminId, comments: 'Delivered' }
       ]
     });
 
@@ -1658,14 +1663,14 @@ const runSeed = async () => {
       challanDate: deliveryDate,
       challanType: 'Sale',
       deliverTo: {
-        branchName:   billingEntity.companyName || billingEntity.branchName || '',
+        branchName: billingEntity.companyName || billingEntity.branchName || '',
         addressLine1: ba.addressLine1 || '',
         addressLine2: ba.addressLine2 || '',
-        city:         ba.city         || '',
-        state:        ba.state        || '',
-        pincode:      ba.pincode      || '',
-        country:      'India',
-        gstin:        billingEntity.gstin || billingEntity.gstNumber || '',
+        city: ba.city || '',
+        state: ba.state || '',
+        pincode: ba.pincode || '',
+        country: 'India',
+        gstin: billingEntity.gstin || billingEntity.gstNumber || '',
         gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
       },
       placeOfSupply: ba.state || '',
@@ -1692,14 +1697,14 @@ const runSeed = async () => {
       items: items.map(it => ({ ...it, challanNumber: challan.challanNumber })),
       totals,
       billingAddress: {
-        branchName:   billingEntity.companyName || '',
+        branchName: billingEntity.companyName || '',
         addressLine1: ba.addressLine1 || '',
         addressLine2: ba.addressLine2 || '',
-        city:         ba.city         || '',
-        state:        ba.state        || '',
-        pincode:      ba.pincode      || '',
-        country:      'India',
-        gstin:        billingEntity.gstin || billingEntity.gstNumber || '',
+        city: ba.city || '',
+        state: ba.state || '',
+        pincode: ba.pincode || '',
+        country: 'India',
+        gstin: billingEntity.gstin || billingEntity.gstNumber || '',
         gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
       },
       shippingAddress,
@@ -1722,7 +1727,7 @@ const runSeed = async () => {
 
     // 6. ClientPayment — generated per consolidated invoice after all orders seeded (see post-seed pass below)
     // vendorPrice for vendor-side docs = sum of product base prices
-    const vendorPrice   = parseFloat(items.reduce((s, it) => {
+    const vendorPrice = parseFloat(items.reduce((s, it) => {
       const prod = products.find(p => p._id.toString() === it.productId.toString());
       return s + (prod?.pricing?.basePrice || it.unitPrice) * it.quantity;
     }, 0).toFixed(2));
@@ -1735,31 +1740,31 @@ const runSeed = async () => {
       orderId: order._id,
       vendorId: vendor._id,
       items: items.map(it => ({
-        productId:   it.productId,
+        productId: it.productId,
         productName: it.name,
-        sku:         it.sku,
-        quantity:    it.quantity,
-        unit:        'pcs',
-        unitPrice:   parseFloat((it.unitPrice * 0.85).toFixed(2)),
-        totalPrice:  parseFloat((it.unitPrice * 0.85 * it.quantity).toFixed(2))
+        sku: it.sku,
+        quantity: it.quantity,
+        unit: 'pcs',
+        unitPrice: parseFloat((it.unitPrice * 0.85).toFixed(2)),
+        totalPrice: parseFloat((it.unitPrice * 0.85 * it.quantity).toFixed(2))
       })),
-      totalAmount:         vendorPrice,
-      vendorStatus:        'delivered',
-      assignedAt:          orderDate,
-      acknowledgedAt:      new Date(orderDate.getTime() + 30 * 60 * 1000),
-      acceptedAt:          new Date(orderDate.getTime() + 60 * 60 * 1000),
+      totalAmount: vendorPrice,
+      vendorStatus: 'delivered',
+      assignedAt: orderDate,
+      acknowledgedAt: new Date(orderDate.getTime() + 30 * 60 * 1000),
+      acceptedAt: new Date(orderDate.getTime() + 60 * 60 * 1000),
       expectedDeliveryDate: deliveryDate,
-      actualDeliveryDate:  deliveryDate,
-      tatDays:             vendor.leadTimeDays,
-      slaStatus:           'on_time',
+      actualDeliveryDate: deliveryDate,
+      tatDays: vendor.leadTimeDays,
+      slaStatus: 'on_time',
       deliveryAddress: {
-        branchName:   billingEntity.companyName || '',
+        branchName: billingEntity.companyName || '',
         addressLine1: ba.addressLine1 || '',
         addressLine2: ba.addressLine2 || '',
-        city:         ba.city         || '',
-        state:        ba.state        || '',
-        pincode:      ba.pincode      || '',
-        country:      'India'
+        city: ba.city || '',
+        state: ba.state || '',
+        pincode: ba.pincode || '',
+        country: 'India'
       },
       performanceMetrics: { acknowledgmentTime: 30, acceptanceTime: 60, fulfillmentTime: vendor.leadTimeDays, onTimeDelivery: true },
       isActive: true
@@ -1769,46 +1774,46 @@ const runSeed = async () => {
     const vendorInvoiceDue = new Date(deliveryDate);
     vendorInvoiceDue.setDate(vendorInvoiceDue.getDate() + (vendor.creditDays || 30));
     const vendorInvoice = await Invoice.create({
-      invoiceType:    'single',
+      invoiceType: 'single',
       isVendorInvoice: true,
-      vendorId:       vendor._id,
-      vendorOrderId:  vendorOrder._id,
-      orderId:        order._id,
-      invoiceDate:    deliveryDate,
-      dueDate:        vendorInvoiceDue,
-      amount:         vendorPrice,
-      paymentTerms:   'Net 30',
+      vendorId: vendor._id,
+      vendorOrderId: vendorOrder._id,
+      orderId: order._id,
+      invoiceDate: deliveryDate,
+      dueDate: vendorInvoiceDue,
+      amount: vendorPrice,
+      paymentTerms: 'Net 30',
       items: items.map(it => ({
-        productId:     it.productId,
-        sku:           it.sku,
-        name:          it.name,
-        quantity:      it.quantity,
-        unitPrice:     parseFloat((it.unitPrice * 0.85).toFixed(2)),
+        productId: it.productId,
+        sku: it.sku,
+        name: it.name,
+        quantity: it.quantity,
+        unitPrice: parseFloat((it.unitPrice * 0.85).toFixed(2)),
         discountAmount: 0,
         taxableAmount: parseFloat((it.unitPrice * 0.85 * it.quantity).toFixed(2)),
-        gstRate:       it.gstRate,
-        gstAmount:     parseFloat((it.unitPrice * 0.85 * it.quantity * it.gstRate / 100).toFixed(2)),
-        totalAmount:   parseFloat((it.unitPrice * 0.85 * it.quantity * (1 + it.gstRate / 100)).toFixed(2)),
+        gstRate: it.gstRate,
+        gstAmount: parseFloat((it.unitPrice * 0.85 * it.quantity * it.gstRate / 100).toFixed(2)),
+        totalAmount: parseFloat((it.unitPrice * 0.85 * it.quantity * (1 + it.gstRate / 100)).toFixed(2)),
         challanNumber: challan.challanNumber
       })),
       totals: {
-        subtotal:      vendorPrice,
+        subtotal: vendorPrice,
         totalDiscount: 0,
         taxableAmount: vendorPrice,
-        gstTotal:      parseFloat((vendorPrice * 0.18).toFixed(2)),
-        grandTotal:    parseFloat((vendorPrice * 1.18).toFixed(2))
+        gstTotal: parseFloat((vendorPrice * 0.18).toFixed(2)),
+        grandTotal: parseFloat((vendorPrice * 1.18).toFixed(2))
       },
       billingAddress: {
-        branchName:   vendor.companyName,
+        branchName: vendor.companyName,
         addressLine1: vendor.address?.addressLine1 || '',
-        city:         vendor.address?.city         || '',
-        state:        vendor.address?.state        || '',
-        pincode:      vendor.address?.pincode      || '',
-        country:      'India',
-        gstin:        vendor.gstin || ''
+        city: vendor.address?.city || '',
+        state: vendor.address?.state || '',
+        pincode: vendor.address?.pincode || '',
+        country: 'India',
+        gstin: vendor.gstin || ''
       },
-      generatedBy:          adminId,
-      status:               'sent',
+      generatedBy: adminId,
+      status: 'sent',
       deliveryChallanNumber: challan.challanNumber,
       notes: `Vendor invoice for order ${order.orderNumber}`
     });
@@ -1817,15 +1822,15 @@ const runSeed = async () => {
     const settlementDate = new Date(deliveryDate);
     settlementDate.setDate(settlementDate.getDate() + (vendor.creditDays || 30));
     const vendorPayment = await VendorPayment.create({
-      orderId:          order._id,
-      vendorId:         vendor._id,
-      vendorOrderId:    vendorOrder._id,
+      orderId: order._id,
+      vendorId: vendor._id,
+      vendorOrderId: vendorOrder._id,
       vendorPrice,
       platformFeePercent: 2,
-      platformFeeAmount:  parseFloat((vendorPrice * 0.02).toFixed(2)),
-      netPayable:         parseFloat((vendorPrice * 0.98).toFixed(2)),
-      gstOnFee:           parseFloat((vendorPrice * 0.02 * 0.18).toFixed(2)),
-      status:             'delivery_confirmed',
+      platformFeeAmount: parseFloat((vendorPrice * 0.02).toFixed(2)),
+      netPayable: parseFloat((vendorPrice * 0.98).toFixed(2)),
+      gstOnFee: parseFloat((vendorPrice * 0.02 * 0.18).toFixed(2)),
+      status: 'delivery_confirmed',
       settlementDate,
       notes: `Payable for vendor order ${vendorOrder.vendorOrderNumber}`
     });
@@ -1837,16 +1842,16 @@ const runSeed = async () => {
       vendorWallet.holdAmount = parseFloat((vendorWallet.holdAmount + netPayable).toFixed(2));
       await vendorWallet.save();
       await WalletTransaction.create({
-        walletId:        vendorWallet._id,
-        type:            'hold',
-        amount:          netPayable,
-        balanceAfter:    vendorWallet.balance,
-        description:     `Payable held for order ${order.orderNumber} — ${vendor.companyName}`,
-        referenceType:   'vendor_settlement',
-        referenceId:     order._id,
-        approvalStatus:  'pending',
-        paymentMode:     'bank_transfer',
-        initiatedBy:     adminId
+        walletId: vendorWallet._id,
+        type: 'hold',
+        amount: netPayable,
+        balanceAfter: vendorWallet.balance,
+        description: `Payable held for order ${order.orderNumber} — ${vendor.companyName}`,
+        referenceType: 'vendor_settlement',
+        referenceId: order._id,
+        approvalStatus: 'pending',
+        paymentMode: 'bank_transfer',
+        initiatedBy: adminId
       });
     }
 
@@ -3073,7 +3078,7 @@ const runSeed = async () => {
 
   console.log('Orders 96-100 seeded');
 
-   // ══════════════════════════════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════════════════════════════
   // ORDERS 101–105  (Jul 2026 · new branches · Chennai, Bengaluru, Kolkata)
   // ══════════════════════════════════════════════════════════════════════════
 
@@ -3609,7 +3614,7 @@ const runSeed = async () => {
     paymentTerms: 'Net 30'
   });
 
-    // Order 145 — Kolkata branch admin · Gupta Office · May
+  // Order 145 — Kolkata branch admin · Gupta Office · May
   await createOrder({
     placedByEmail: 'branch.kol@pranshu.com',
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
@@ -3706,8 +3711,8 @@ const runSeed = async () => {
   });
   for (const ci of consolidatedInvoices) {
     const grandTotal = ci.amount || ci.totals?.grandTotal || 0;
-    const taxable    = ci.totals?.taxableAmount || ci.totals?.subtotal || 0;
-    const gstAmount  = ci.totals?.gstTotal || 0;
+    const taxable = ci.totals?.taxableAmount || ci.totals?.subtotal || 0;
+    const gstAmount = ci.totals?.gstTotal || 0;
 
     // Compute vendor cost from actual product base prices
     let totalVendorCost = 0;
@@ -3721,11 +3726,11 @@ const runSeed = async () => {
     let vendorPrice, margin;
     if (totalVendorCost > 0 && totalVendorCost <= taxable) {
       vendorPrice = totalVendorCost;
-      margin      = parseFloat((taxable - vendorPrice).toFixed(2));
+      margin = parseFloat((taxable - vendorPrice).toFixed(2));
     } else {
       // Fallback: no product data or data mismatch
       vendorPrice = parseFloat((taxable * 0.85).toFixed(2));
-      margin      = parseFloat((taxable * 0.15).toFixed(2));
+      margin = parseFloat((taxable * 0.15).toFixed(2));
     }
 
     await ClientPayment.create({
