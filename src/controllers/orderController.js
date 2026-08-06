@@ -659,6 +659,26 @@ const getOrder = async (req, res) => {
 
     // Manually populate approvals and timeline, handling hardcoded admin
     const populatedOrder = order.toObject();
+
+    // Overlay current product images onto order items (images may have been added after order was placed)
+    const productIds = populatedOrder.items
+      .map(item => item.productId?._id || item.productId)
+      .filter(Boolean);
+    if (productIds.length > 0) {
+      const currentProducts = await Product.find(
+        { _id: { $in: productIds } },
+        { images: 1 }
+      ).lean();
+      const imageMap = {};
+      currentProducts.forEach(p => { imageMap[p._id.toString()] = p.images; });
+      populatedOrder.items = populatedOrder.items.map(item => {
+        const pid = (item.productId?._id || item.productId)?.toString();
+        if (pid && imageMap[pid]) {
+          item.productId = { ...(item.productId || {}), images: imageMap[pid] };
+        }
+        return item;
+      });
+    }
     
     // Populate approvals
     for (let i = 0; i < populatedOrder.approvals.length; i++) {
