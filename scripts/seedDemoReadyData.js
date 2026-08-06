@@ -22,9 +22,7 @@ const InvoiceSetting = require('../src/models/InvoiceSetting');
 const EscrowWallet = require('../src/models/EscrowWallet');
 const Budget = require('../src/models/Budget');
 
-const run = async () => {
-  await mongoose.connect(MONGODB_URI);
-  console.log('✅ Connected to MongoDB');
+const runSeed = async () => {
 
   await Promise.all([User.deleteMany({}), Customer.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), CustomerProductCatalog.deleteMany({}), Vendor.deleteMany({}), VendorMapping.deleteMany({}), InvoiceSetting.deleteMany({}), EscrowWallet.deleteMany({}), Budget.deleteMany({})]);
   console.log('🗑️  Cleared existing data');
@@ -3782,8 +3780,18 @@ const run = async () => {
   console.log('   Gupta Office Solutions:    rajesh@guptaoffice.in (username: tradenxt-ven-00000002)');
   console.log('   Capital Facilities Svc:    manish@capitalfacilities.co.in (username: tradenxt-ven-00000003)\n');
 
+};
+
+const run = async () => {
+  await mongoose.connect(MONGODB_URI);
+  console.log('✅ Connected to MongoDB');
+  await runSeed();
   await mongoose.disconnect();
 };
 
-run().catch(e => { console.error('❌', e); process.exit(1); });
+if (require.main === module) {
+  run().catch(e => { console.error('❌', e); process.exit(1); });
+}
+
+module.exports = { runSeed };
 
