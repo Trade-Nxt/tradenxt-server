@@ -279,7 +279,7 @@ const invoiceSchema = new mongoose.Schema({
 invoiceSchema.pre('save', async function(next) {
   if (!this.invoiceNumber) {
     const year = new Date().getFullYear();
-    const prefix = this.invoiceType === 'consolidated' ? 'NET' : 'INV';
+    const prefix = this.invoiceType === 'consolidated' ? 'NET' : this.isVendorInvoice ? 'VND' : 'INV';
     for (let attempt = 0; attempt < 5; attempt++) {
       const count = await mongoose.model('Invoice').countDocuments({ invoiceNumber: new RegExp(`^${prefix}-`) });
       const candidate = `${prefix}-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;

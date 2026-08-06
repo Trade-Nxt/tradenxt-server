@@ -23,7 +23,8 @@
     "create:admin": "node scripts/createAdminUser.js",
     "seed:basic": "node scripts/seedBasicData.js",
     "seed:full": "node scripts/seedFullData.js",
-    "seed:demo": "node scripts/seedDemoReadyData.js"
+    "seed:demo": "node scripts/seedDemoReadyData.js",
+    "seed:deploy": "node scripts/seedOnDeploy.js"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1075.0",

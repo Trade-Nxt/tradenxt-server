@@ -1812,7 +1812,6 @@ const run = async () => {
       generatedBy:          adminId,
       status:               'sent',
       deliveryChallanNumber: challan.challanNumber,
-      threeWayMatch: { status: 'matched', matchedAt: deliveryDate, matchScore: 100 },
       notes: `Vendor invoice for order ${order.orderNumber}`
     });
 
