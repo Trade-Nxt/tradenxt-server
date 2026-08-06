@@ -15,12 +15,6 @@ const {
   retryCreateVendorUser,
   getVendorScoreboard
 } = require('../controllers/vendorController');
-const {
-  downloadTemplate,
-  validateBulkVendors,
-  importBulkVendors,
-  uploadMiddleware,
-} = require('../controllers/bulkVendorController');
 const VendorMapping = require('../models/VendorMapping');
 const { authenticate, authorize } = require('../middleware/auth');
 const { upload } = require('../services/s3Storage');
@@ -30,11 +24,6 @@ const router = express.Router();
 
 // All routes require authentication
 router.use(authenticate);
-
-// Bulk vendor routes — must be before /:id routes
-router.get('/bulk/template', authorize([USER_ROLES.SUPER_ADMIN]), downloadTemplate);
-router.post('/bulk/validate', authorize([USER_ROLES.SUPER_ADMIN]), uploadMiddleware, validateBulkVendors);
-router.post('/bulk/import', authorize([USER_ROLES.SUPER_ADMIN]), uploadMiddleware, importBulkVendors);
 
 // Super admin only routes
 router.post('/', authorize([USER_ROLES.SUPER_ADMIN]), createVendor);
