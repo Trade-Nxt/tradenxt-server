@@ -19,11 +19,17 @@ const VendorMapping = require('../models/VendorMapping');
 const { authenticate, authorize } = require('../middleware/auth');
 const { upload } = require('../services/s3Storage');
 const { USER_ROLES } = require('../config/constants');
+const { downloadTemplate, validateBulkVendors, importBulkVendors } = require('../controllers/bulkVendorController');
 
 const router = express.Router();
 
 // All routes require authentication
 router.use(authenticate);
+
+// Bulk vendor routes — must be before /:id
+router.get('/bulk/template', authorize([USER_ROLES.SUPER_ADMIN]), downloadTemplate);
+router.post('/bulk/validate', authorize([USER_ROLES.SUPER_ADMIN]), validateBulkVendors);
+router.post('/bulk/import', authorize([USER_ROLES.SUPER_ADMIN]), importBulkVendors);
 
 // Super admin only routes
 router.post('/', authorize([USER_ROLES.SUPER_ADMIN]), createVendor);
