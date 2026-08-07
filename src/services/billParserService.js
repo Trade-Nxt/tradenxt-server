@@ -2,13 +2,13 @@ const { BedrockRuntimeClient, InvokeModelCommand } = require('@aws-sdk/client-be
 const { uploadToS3 } = require('./s3Storage');
 const Invoice = require('../models/Invoice');
 
-const MODEL_ID = process.env.BILL_PARSER_MODEL_ID || 'global.anthropic.claude-sonnet-4-5-20250929-v1:0';
-const REGION = process.env.BILL_PARSER_AWS_REGION || process.env.CHATBOT_AWS_REGION || process.env.AWS_REGION || 'us-east-1';
-
-let bedrock = null;
 function getClient() {
-  if (!bedrock) bedrock = new BedrockRuntimeClient({ region: REGION });
-  return bedrock;
+  const region = process.env.BILL_PARSER_AWS_REGION || process.env.CHATBOT_AWS_REGION || process.env.AWS_REGION || 'us-east-1';
+  return new BedrockRuntimeClient({ region });
+}
+
+function getModelId() {
+  return process.env.BILL_PARSER_MODEL_ID || 'global.anthropic.claude-sonnet-4-5-20250929-v1:0';
 }
 
 const BILL_PROMPT = `You are an expert invoice/receipt/bill/challan parser.
@@ -84,7 +84,7 @@ async function invokeModel(imageBase64, mediaType) {
   };
 
   const response = await getClient().send(new InvokeModelCommand({
-    modelId: MODEL_ID,
+    modelId: getModelId(),
     body: JSON.stringify(body),
     contentType: 'application/json',
     accept: 'application/json'
@@ -124,7 +124,7 @@ async function parseBillPdf(fileBuffer) {
   };
 
   const response = await getClient().send(new InvokeModelCommand({
-    modelId: MODEL_ID,
+    modelId: getModelId(),
     body: JSON.stringify(body),
     contentType: 'application/json',
     accept: 'application/json'
@@ -223,7 +223,7 @@ async function parseAndAttachToInvoice(invoiceId, file) {
       : await parseBillImage(file.buffer, file.mimetype);
     accuracy = calculateAccuracy(parsed);
   } catch (ocrErr) {
-    console.warn('[BillParser] OCR skipped:', ocrErr.message);
+    console.error('[BillParser] OCR failed — name:', ocrErr.name, '| message:', ocrErr.message, '| region:', process.env.BILL_PARSER_AWS_REGION || process.env.AWS_REGION, '| modelId:', getModelId());
   }
 
   invoice.supplierInvoiceRaw = parsed;
