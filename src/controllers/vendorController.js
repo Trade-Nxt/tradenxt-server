@@ -38,6 +38,8 @@ exports.createVendor = async (req, res) => {
     // Admin-created vendors are always TradeNXT-managed — BYV vendors are created by clients via /client-vendor/onboard
     const vendorPayload = {
       companyName,
+      vendorHandle: req.body.vendorHandle || undefined,
+      logoUrl: req.body.logoUrl || undefined,
       brandName: req.body.brandName || null,
       gstin: gstNumber || undefined,
       pan: panNumber || undefined,
@@ -347,6 +349,9 @@ exports.updateVendor = async (req, res) => {
     // Build update payload, mapping frontend shape to model shape
     const update = {};
     if (companyName) update.companyName = companyName;
+    if (req.body.vendorHandle !== undefined) update.vendorHandle = req.body.vendorHandle || undefined;
+    if (req.body.logoUrl !== undefined) update.logoUrl = req.body.logoUrl || undefined;
+    if (req.body.brandName !== undefined) update.brandName = req.body.brandName || null;
     if (gstNumber !== undefined) update.gstin = gstNumber || undefined;
     if (panNumber !== undefined) update.pan = panNumber || undefined;
     if (contactDetails) {
@@ -574,6 +579,21 @@ exports.uploadVendorDocument = async (req, res) => {
       success: false,
       error: error.message
     });
+  }
+};
+
+// Upload vendor logo
+exports.uploadVendorLogo = async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, error: 'No file uploaded' });
+    const vendor = await Vendor.findById(req.params.id);
+    if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found' });
+    const result = await uploadToS3(req.file, 'vendor-logos');
+    vendor.logoUrl = result.url;
+    await vendor.save();
+    res.json({ success: true, message: 'Logo uploaded successfully', logoUrl: result.url });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
   }
 };
 

@@ -633,6 +633,21 @@ const toggleBYV = async (req, res) => {
   }
 };
 
+const uploadLogo = async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+    const customer = await Customer.findById(req.params.id);
+    if (!customer) return res.status(404).json({ error: 'Customer not found' });
+    const result = await uploadToS3(req.file, 'client-logos');
+    const logoUrl = result.url;
+    customer.logoUrl = logoUrl;
+    await customer.save();
+    res.json({ message: 'Logo uploaded successfully', logoUrl });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
 module.exports = {
   createCustomer,
   getCustomers,
@@ -648,5 +663,6 @@ module.exports = {
   getOnboardingStatus,
   completeOnboardingStep,
   uploadDocument,
-  toggleBYV
+  toggleBYV,
+  uploadLogo
 };

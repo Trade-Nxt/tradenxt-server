@@ -25,7 +25,7 @@ if (useS3) {
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = ['.jpg', '.jpeg', '.png', '.pdf', '.xlsx', '.xls', '.csv', '.doc', '.docx'];
+  const allowedTypes = ['.jpg', '.jpeg', '.png', '.svg', '.webp', '.pdf', '.xlsx', '.xls', '.csv', '.doc', '.docx'];
   const fileExt = path.extname(file.originalname).toLowerCase();
   if (allowedTypes.includes(fileExt)) {
     cb(null, true);
@@ -41,7 +41,7 @@ const upload = multer({
 });
 
 const uploadToS3 = async (file, folder = 'documents') => {
-  const isImage = ['.jpg', '.jpeg', '.png'].includes(path.extname(file.originalname).toLowerCase());
+  const isImage = ['.jpg', '.jpeg', '.png', '.webp'].includes(path.extname(file.originalname).toLowerCase());
   if (isImage) {
     file = await compressImage(file, 1024 * 1024);
   }

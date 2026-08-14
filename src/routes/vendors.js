@@ -8,6 +8,7 @@ const {
   verifyVendor,
   blockVendor,
   uploadVendorDocument,
+  uploadVendorLogo,
   getVendorStats,
   setVendorPassword,
   getVendorCredentials,
@@ -54,6 +55,7 @@ router.post('/:id/unlock', authorize([USER_ROLES.SUPER_ADMIN]), unlockVendorAcco
 router.post('/:id/verify', authorize([USER_ROLES.SUPER_ADMIN]), verifyVendor);
 router.post('/:id/block', authorize([USER_ROLES.SUPER_ADMIN]), blockVendor);
 router.post('/:id/documents', authorize([USER_ROLES.SUPER_ADMIN]), upload.single('document'), uploadVendorDocument);
+router.post('/:id/logo', authorize([USER_ROLES.SUPER_ADMIN]), upload.single('logo'), uploadVendorLogo);
 
 // Vendor mapping routes
 router.get('/:id/mapping', authorize([USER_ROLES.SUPER_ADMIN]), async (req, res) => {

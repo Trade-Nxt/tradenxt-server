@@ -134,6 +134,8 @@ const login = async (req, res) => {
         customerId: user.customerId?._id || user.customerId,
         companyId: user.customerId?._id || user.customerId || null,
         companyName: user.customerId?.companyName || null,
+        clientHandle: user.customerId?.clientHandle || null,
+        logoUrl: user.customerId?.logoUrl || null,
         branchName: null,
         canApproveOrders: user.canApproveOrders || false,
         canCreateBranches: user.canCreateBranches || false,
@@ -148,23 +150,29 @@ const login = async (req, res) => {
     if (user.branchId) {
       try {
         const Customer = require('../models/Customer');
-        const branch = await Customer.findById(user.branchId).populate('parentCustomerId', 'companyName');
+        const branch = await Customer.findById(user.branchId).populate('parentCustomerId', 'companyName clientHandle logoUrl');
         if (branch) {
           responseData.user.branchName = branch.branchName || branch.companyName || null;
           if (branch.parentCustomerId) {
             responseData.user.companyName = branch.parentCustomerId.companyName || responseData.user.companyName;
+            responseData.user.clientHandle = branch.parentCustomerId.clientHandle || responseData.user.clientHandle;
+            responseData.user.logoUrl = branch.parentCustomerId.logoUrl || responseData.user.logoUrl;
           }
+          // If parentCustomerId missing, clientHandle already resolved from customerId above
         }
       } catch { /* non-fatal */ }
     } else if (user.role === 'branch_admin' && user.customerId) {
       // Fallback: branchId not set but customerId exists
       try {
         const Customer = require('../models/Customer');
-        const customer = user.customerId._id ? user.customerId : await Customer.findById(user.customerId).select('companyName branchName customerType parentCustomerId').populate('parentCustomerId', 'companyName');
+        const customerId = user.customerId?._id || user.customerId;
+        const customer = await Customer.findById(customerId).select('companyName branchName customerType parentCustomerId clientHandle logoUrl').populate('parentCustomerId', 'companyName clientHandle logoUrl');
         if (customer) {
           if (customer.customerType === 'branch' && customer.parentCustomerId) {
             responseData.user.companyName = customer.parentCustomerId.companyName || customer.companyName || null;
             responseData.user.branchName = customer.branchName || customer.companyName || null;
+            responseData.user.clientHandle = customer.parentCustomerId.clientHandle || responseData.user.clientHandle;
+            responseData.user.logoUrl = customer.parentCustomerId.logoUrl || responseData.user.logoUrl;
           } else {
             responseData.user.companyName = customer.companyName || null;
           }
@@ -177,6 +185,15 @@ const login = async (req, res) => {
       responseData.user.vendorId = user.vendorId._id || user.vendorId;
       responseData.user.isActive = user.isActive;
       responseData.user.username = user.username;
+      // Fetch vendorHandle and logoUrl from the Vendor document
+      try {
+        const Vendor = require('../models/Vendor');
+        const vendorDoc = await Vendor.findById(user.vendorId._id || user.vendorId).select('vendorHandle logoUrl');
+        if (vendorDoc) {
+          responseData.user.vendorHandle = vendorDoc.vendorHandle || null;
+          responseData.user.logoUrl = vendorDoc.logoUrl || null;
+        }
+      } catch { /* non-fatal */ }
     }
 
     res.json(responseData);
@@ -223,32 +240,41 @@ const getMe = async (req, res) => {
   let byvEnabled = false;
   let companyName = null;
   let branchName = null;
+  let clientHandle = null;
+  let logoUrl = null;
   try {
     const Customer = require('../models/Customer');
     const rawCustomerId = req.user.customerId;
     const customerId = rawCustomerId?._id ?? rawCustomerId;
     if (customerId) {
-      const customer = await Customer.findById(customerId).select('settings.byvEnabled companyName');
+      const customer = await Customer.findById(customerId).select('settings.byvEnabled companyName clientHandle logoUrl');
       byvEnabled = customer?.settings?.byvEnabled || false;
       companyName = customer?.companyName || null;
+      clientHandle = customer?.clientHandle || null;
+      logoUrl = customer?.logoUrl || null;
     }
     // For any user with a branchId, get branch name and parent company name
     if (req.user.branchId) {
       const branchIdVal = req.user.branchId?._id || req.user.branchId;
-      const branch = await Customer.findById(branchIdVal).populate('parentCustomerId', 'companyName');
+      const branch = await Customer.findById(branchIdVal).populate('parentCustomerId', 'companyName clientHandle logoUrl');
       if (branch) {
         branchName = branch.branchName || branch.companyName || null;
         if (branch.parentCustomerId) {
           companyName = branch.parentCustomerId.companyName || companyName;
+          clientHandle = branch.parentCustomerId.clientHandle || clientHandle;
+          logoUrl = branch.parentCustomerId.logoUrl || logoUrl;
         }
+        // If parentCustomerId missing, clientHandle already resolved from customerId above
       }
     } else if (req.user.role === 'branch_admin' && !req.user.branchId && customerId) {
       // Fallback: branchId not set but customerId exists
-      const customer = await Customer.findById(customerId).select('companyName branchName customerType parentCustomerId').populate('parentCustomerId', 'companyName');
+      const customer = await Customer.findById(customerId).select('companyName branchName customerType parentCustomerId clientHandle logoUrl').populate('parentCustomerId', 'companyName clientHandle logoUrl');
       if (customer) {
         if (customer.customerType === 'branch' && customer.parentCustomerId) {
           companyName = customer.parentCustomerId.companyName || customer.companyName || null;
           branchName = customer.branchName || customer.companyName || null;
+          clientHandle = customer.parentCustomerId.clientHandle || clientHandle;
+          logoUrl = customer.parentCustomerId.logoUrl || logoUrl;
         } else {
           companyName = customer.companyName || null;
         }
@@ -281,8 +307,31 @@ const getMe = async (req, res) => {
       customerId: req.user.customerId?._id ?? req.user.customerId,
       locationAccess: req.user.locationAccess,
       companyName,
+      clientHandle,
+      logoUrl,
       branchName,
-      byvEnabled
+      byvEnabled,
+      // Vendor-specific fields
+      ...(req.user.role === 'vendor' ? await (async () => {
+        try {
+          const Vendor = require('../models/Vendor');
+          const vid = req.user.vendorId?._id ?? req.user.vendorId;
+          const vendorDoc = vid ? await Vendor.findById(vid).select('vendorHandle logoUrl') : null;
+          return {
+            vendorId: req.user.vendorId?._id ?? req.user.vendorId,
+            username: req.user.username,
+            vendorHandle: vendorDoc?.vendorHandle || null,
+            logoUrl: vendorDoc?.logoUrl || null,
+          };
+        } catch {
+          return {
+            vendorId: req.user.vendorId?._id ?? req.user.vendorId,
+            username: req.user.username,
+            vendorHandle: null,
+            logoUrl: null,
+          };
+        }
+      })() : {})
     }
   });
 };

@@ -14,7 +14,8 @@ const {
   getOnboardingStatus,
   completeOnboardingStep,
   uploadDocument,
-  toggleBYV
+  toggleBYV,
+  uploadLogo
 } = require('../controllers/customerController');
 const {
   createBranch,
@@ -156,6 +157,13 @@ router.post('/:id/documents',
 
 // BYV toggle — Super Admin only
 router.patch('/:id/byv', authorize([USER_ROLES.SUPER_ADMIN]), toggleBYV);
+
+// Logo upload
+router.post('/:id/logo',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
+  upload.single('logo'),
+  uploadLogo
+);
 
 // Branch Management
 router.get('/:id/branches', 

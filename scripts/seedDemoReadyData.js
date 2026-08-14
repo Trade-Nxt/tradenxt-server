@@ -645,6 +645,7 @@ const runSeed = async () => {
     companyName: "Pranshu's Company",
     customerType: 'main_admin',
     customerCode: 'CUST242017671',
+    clientHandle: 'pranshu-co',
     contactDetails: { primaryContact: 'Pranshu Agrawal', email: 'work.pranshu1607@gmail.com', phone: '9912636237', alternatePhone: '9912378623' },
     billToAddress: { addressLine1: '101, Kalani Nagar', addressLine2: 'Near Brilliant Convention Centre', city: 'Indore', state: 'Madhya Pradesh', pincode: '452010', country: 'India' },
     shipToAddress: { addressLine1: '101, Kalani Nagar', addressLine2: 'Near Brilliant Convention Centre', city: 'Indore', state: 'Madhya Pradesh', pincode: '452010', country: 'India' },
@@ -740,6 +741,7 @@ const runSeed = async () => {
     companyName: 'Nexus Trading Co.',
     customerType: 'main_admin',
     customerCode: 'CUST551892034',
+    clientHandle: 'nexus-trading',
     contactDetails: {
       primaryContact: 'Vikram Malhotra',
       email: 'vikram@nexustrading.in',
@@ -998,6 +1000,7 @@ const runSeed = async () => {
 
   const sharmaSuppliersVendor = await Vendor.create({
     companyName: 'Sharma Suppliers',
+    vendorHandle: 'sharma-suppliers',
     brandName: 'Sharma Products',
     gstin: '27AABCR5055K1Z0',
     pan: 'AQUPA9866R',
@@ -1094,6 +1097,7 @@ const runSeed = async () => {
 
   const guptaOfficeVendor = await Vendor.create({
     companyName: 'Gupta Office Solutions',
+    vendorHandle: 'gupta-office',
     brandName: 'GOS Enterprises',
     gstin: '23AAFCG7821M1Z3',
     pan: 'AAFCG7821M',
@@ -1194,6 +1198,7 @@ const runSeed = async () => {
 
   const capitalFacilitiesVendor = await Vendor.create({
     companyName: 'Capital Facilities Services',
+    vendorHandle: 'capital-facilities',
     brandName: 'CapFac',
     gstin: '07AABCC9012N1Z6',
     pan: 'AABCC9012N',
