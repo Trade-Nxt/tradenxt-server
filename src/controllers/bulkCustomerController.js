@@ -44,6 +44,15 @@ const bulkCreateCustomers = async (req, res) => {
         approvalRequired: true
       };
 
+      // Extract primary GSTIN from gstNumbers array into the dedicated gstin field
+      if (!customerData.gstin && customerData.gstNumbers?.length > 0) {
+        customerData.gstin = customerData.gstNumbers[0].number || undefined;
+      }
+      // Also set legacy gstNumber field
+      if (!customerData.gstNumber && customerData.gstNumbers?.length > 0) {
+        customerData.gstNumber = customerData.gstNumbers[0].number || undefined;
+      }
+
       // Resolve parent for branches
       if (customerData.customerType === 'branch' && parentCompanyName) {
         const parentId = parentMap[parentCompanyName];

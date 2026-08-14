@@ -29,19 +29,34 @@ const vendorSchema = new mongoose.Schema({
     trim: true,
     default: null
   },
-  
+
+  distributorBrands: {
+    type: [String],
+    required: true,
+    validate: {
+      validator: function(v) { return Array.isArray(v) && v.length > 0; },
+      message: 'At least one distributor brand is required'
+    }
+  },
+
   // Business Details
   gstin: {
     type: String,
+    required: true,
     unique: true,
-    sparse: true,
     trim: true,
     uppercase: true
   },
   pan: {
     type: String,
+    required: true,
     unique: true,
-    sparse: true,
+    trim: true,
+    uppercase: true
+  },
+  msmeNumber: {
+    type: String,
+    required: true,
     trim: true,
     uppercase: true
   },

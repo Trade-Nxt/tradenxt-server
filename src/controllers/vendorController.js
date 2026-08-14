@@ -43,6 +43,8 @@ exports.createVendor = async (req, res) => {
       brandName: req.body.brandName || null,
       gstin: gstNumber || undefined,
       pan: panNumber || undefined,
+      msmeNumber: req.body.msmeNumber || null,
+      distributorBrands: req.body.distributorBrands || [],
       contactPerson: {
         name: contactDetails?.primaryContact || '',
         email: contactDetails?.email || '',
@@ -354,6 +356,8 @@ exports.updateVendor = async (req, res) => {
     if (req.body.brandName !== undefined) update.brandName = req.body.brandName || null;
     if (gstNumber !== undefined) update.gstin = gstNumber || undefined;
     if (panNumber !== undefined) update.pan = panNumber || undefined;
+    if (req.body.msmeNumber !== undefined) update.msmeNumber = req.body.msmeNumber || null;
+    if (req.body.distributorBrands !== undefined) update.distributorBrands = req.body.distributorBrands;
     if (contactDetails) {
       update.contactPerson = {
         name: contactDetails.primaryContact || '',
