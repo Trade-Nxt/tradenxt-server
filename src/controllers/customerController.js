@@ -1,3 +1,5 @@
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
 const Customer = require('../models/Customer');
 const User = require('../models/User');
 const Product = require('../models/Product');
@@ -11,7 +13,15 @@ const { USER_ROLES } = require('../config/constants');
 const createCustomer = async (req, res) => {
   try {
     console.log('Request body:', JSON.stringify(req.body, null, 2));
-    const { users, ...customerData } = req.body;
+    const { users, cxoLogin, ...customerData } = req.body;
+
+    // Hash CXO password if provided
+    if (cxoLogin?.email && cxoLogin?.password) {
+      customerData.cxoLogin = {
+        email: cxoLogin.email.trim().toLowerCase(),
+        passwordHash: await bcrypt.hash(cxoLogin.password, 12)
+      };
+    }
     console.log('Users extracted:', users);
     console.log('Users length:', users?.length);
     
@@ -141,7 +151,8 @@ const getCustomers = async (req, res) => {
         const users = await User.find(userQuery).select('-password');
         return {
           ...customer.toObject(),
-          users
+          users,
+          cxoEnabled: !!(customer.cxoLogin?.email && customer.cxoLogin?.passwordHash)
         };
       })
     );
@@ -185,7 +196,8 @@ const getCustomer = async (req, res) => {
     res.json({
       ...customer.toObject(),
       documents: documentsWithUrls,
-      users
+      users,
+      cxoLoginEmail: customer.cxoLogin?.email || null
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -194,7 +206,20 @@ const getCustomer = async (req, res) => {
 
 const updateCustomer = async (req, res) => {
   try {
-    const { users, ...customerData } = req.body;
+    const { users, cxoLogin, ...customerData } = req.body;
+
+    // Hash CXO password if provided; clear if explicitly set to null
+    if (cxoLogin === null) {
+      customerData.cxoLogin = { email: null, passwordHash: null };
+    } else if (cxoLogin?.email && cxoLogin?.password) {
+      customerData.cxoLogin = {
+        email: cxoLogin.email.trim().toLowerCase(),
+        passwordHash: await bcrypt.hash(cxoLogin.password, 12)
+      };
+    } else if (cxoLogin?.email) {
+      // Email updated but no new password — keep existing hash, update email only
+      customerData['cxoLogin.email'] = cxoLogin.email.trim().toLowerCase();
+    }
     
     const customer = await Customer.findById(req.params.id);
 

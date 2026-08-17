@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const bcrypt = require('bcryptjs');
 require('../models/Vendor'); // Ensure Vendor model is registered for populate
 const { generateTokens } = require('../config/auth');
 
@@ -509,9 +510,46 @@ const adminLogin = async (req, res) => {
   }
 };
 
+const cxoLogin = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    const Customer = require('../models/Customer');
+    const customer = await Customer.findOne({
+      'cxoLogin.email': email.trim().toLowerCase(),
+      isActive: true
+    }).select('cxoLogin companyName clientHandle customerType');
+
+    if (!customer || !customer.cxoLogin?.passwordHash) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    const isMatch = await bcrypt.compare(password, customer.cxoLogin.passwordHash);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    const loginType = customer.customerType === 'main_admin' ? 'client' : 'customer';
+    res.json({
+      success: true,
+      loginType,
+      companyName: customer.companyName,
+      clientHandle: customer.clientHandle || null,
+      customerId: customer._id
+    });
+  } catch (error) {
+    console.error('CXO login error:', error);
+    res.status(500).json({ error: 'An error occurred during login. Please try again.' });
+  }
+};
+
 module.exports = {
   login,
   adminLogin,
+  cxoLogin,
   refreshToken,
   logout,
   getMe,

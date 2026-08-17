@@ -223,6 +223,12 @@ const customerSchema = new mongoose.Schema({
       default: Date.now
     }
   }],
+  // Optional CXO login credentials (one per customer)
+  // main_admin → client CXO login, branch → customer CXO login
+  cxoLogin: {
+    email: { type: String, trim: true, lowercase: true, default: null },
+    passwordHash: { type: String, default: null }
+  },
   isActive: {
     type: Boolean,
     default: true
