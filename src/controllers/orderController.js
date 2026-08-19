@@ -7,6 +7,7 @@ const SavedAddress = require('../models/SavedAddress');
 const { uploadToS3 } = require('../services/s3Storage');
 const { sendEmail } = require('../services/emailService');
 const { ORDER_STATUS, APPROVAL_STATUS } = require('../config/constants');
+const { getEffectiveRateCard } = require('../services/rateCardResolver');
 
 // Auto-save custom shipping address to SavedAddress collection (best-effort, non-fatal)
 const autoSaveShippingAddress = async (branchId, override, userId, customerId) => {
@@ -282,7 +283,7 @@ const createOrder = async (req, res) => {
     if (req.user.role === 'super_admin') {
       customerId = req.body.customerId || null; // Optional for admin users
     } else {
-      customerId = req.user.customerId;
+      customerId = req.user.customerId?._id || req.user.customerId || null;
     }
 
     // Fetch products and calculate pricing
@@ -327,7 +328,7 @@ const createOrder = async (req, res) => {
       // Priority 1: Client Rate Card (branch-aware + quantity-aware)
       let unitPrice = null;
       let gstRate = product.pricing.gstRate;
-      const clientRateCard = customerId ? await ClientRateCard.getActiveRateCard(customerId, item.productId) : null;
+      const clientRateCard = customerId ? await getEffectiveRateCard(customerId, branchId, item.productId) : null;
       if (clientRateCard) {
         unitPrice = clientRateCard.basePrice;
         gstRate = clientRateCard.gstRate;
@@ -1247,8 +1248,29 @@ const validateCartItems = async (req, res) => {
     const validationResults = [];
     const CustomerProductCatalog = require('../models/CustomerProductCatalog');
     const ClientRateCard = require('../models/ClientRateCard');
-    const customerId = req.user.customerId;
+    const CategoryMargin = require('../models/CategoryMargin');
+    const ItemMarginOverride = require('../models/ItemMarginOverride');
+    const ClientMarginProfile = require('../models/ClientMarginProfile');
+    const customerId = req.user.customerId?._id || req.user.customerId || null;
     const branchId = req.user.branchId?._id || req.user.branchId || null;
+
+    // Pre-load margin data (mirrors createOrder pre-loop setup)
+    const allCatMargins = await CategoryMargin.find({ isActive: true }).lean();
+    const marginByName = {};
+    allCatMargins.forEach(m => { if (m.categoryName) marginByName[m.categoryName.toLowerCase()] = m; });
+
+    const productIds = items.map(i => i.productId);
+    const allItemOverrides = await ItemMarginOverride.find({ productId: { $in: productIds }, isActive: true }).lean();
+    const itemOverrideMap = {};
+    allItemOverrides.forEach(o => { itemOverrideMap[o.productId.toString()] = o; });
+
+    const clientProfile = customerId ? await ClientMarginProfile.findOne({ customerId, isActive: true }).lean() : null;
+    let clientProfileLevel1Set = null;
+    if (clientProfile && clientProfile.categories.length > 0) {
+      const Category = require('../models/Category');
+      const profileCats = await Category.find({ _id: { $in: clientProfile.categories } }).select('level1MainCategory').lean();
+      clientProfileLevel1Set = new Set(profileCats.map(c => c.level1MainCategory.toLowerCase()));
+    }
 
     for (const item of items) {
       const product = await Product.findById(item.productId);
@@ -1264,7 +1286,7 @@ const validateCartItems = async (req, res) => {
       }
 
       // Check if product is in customer's catalog or has a rate card
-      const clientRateCard = customerId ? await ClientRateCard.getActiveRateCard(customerId, item.productId) : null;
+      const clientRateCard = customerId ? await getEffectiveRateCard(customerId, branchId, item.productId) : null;
       const catalogEntry = await CustomerProductCatalog.findOne({
         customerId: customerId,
         productId: item.productId,
@@ -1281,12 +1303,41 @@ const validateCartItems = async (req, res) => {
         continue;
       }
 
-      // Resolve price: rate card > catalog > base
+      // Resolve price: rate card > margin engine > base
       let price = product.pricing.basePrice;
       if (clientRateCard) {
         price = clientRateCard.basePrice;
-      } else if (catalogEntry) {
-        price = catalogEntry.customPrice;
+      } else {
+        const populatedProduct = await Product.findById(item.productId).populate('categoryId').lean();
+        const basePrice = product.pricing.basePrice;
+        const mrp = product.pricing.mrp || 0;
+        const level1 = populatedProduct?.categoryId?.level1MainCategory || '';
+        const catMargin = marginByName[level1.toLowerCase()];
+        const itemOverride = itemOverrideMap[product._id.toString()];
+
+        let marginPct = catMargin ? catMargin.marginDefault : 0;
+        if (itemOverride) marginPct = itemOverride.overrideMargin;
+        const skipMrpCap = itemOverride?.skipMrpCap || false;
+
+        if (clientProfile) {
+          const productLevel1 = level1.toLowerCase();
+          const appliesToCategory = !clientProfileLevel1Set || clientProfileLevel1Set.has(productLevel1);
+          if (appliesToCategory) {
+            marginPct = marginPct + clientProfile.marginAdjustment;
+            if (marginPct < 0) marginPct = 0;
+          }
+        }
+
+        if (marginPct > 0 || catMargin || itemOverride) {
+          let sellingPrice = basePrice * (1 + marginPct / 100);
+          sellingPrice = Math.round(sellingPrice * 100) / 100;
+          if (mrp > 0 && !skipMrpCap && sellingPrice > mrp * 0.95) {
+            sellingPrice = Math.round(mrp * 0.95 * 100) / 100;
+          }
+          price = Math.ceil(sellingPrice);
+        } else {
+          price = basePrice;
+        }
       }
 
       validationResults.push({
