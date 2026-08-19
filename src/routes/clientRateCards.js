@@ -14,6 +14,7 @@ router.get('/stats', authorize([USER_ROLES.SUPER_ADMIN]), controller.getStats);
 router.get('/price-lookup', authorize([USER_ROLES.SUPER_ADMIN]), controller.priceLookup);
 router.get('/', authorize([USER_ROLES.SUPER_ADMIN]), controller.getAll);
 router.post('/', authorize([USER_ROLES.SUPER_ADMIN]), controller.create);
+router.post('/bulk', authorize([USER_ROLES.SUPER_ADMIN]), controller.bulkCreate);
 router.get('/:id', authorize([USER_ROLES.SUPER_ADMIN]), controller.getById);
 router.put('/:id', authorize([USER_ROLES.SUPER_ADMIN]), controller.update);
 router.patch('/:id/deactivate', authorize([USER_ROLES.SUPER_ADMIN]), controller.deactivate);

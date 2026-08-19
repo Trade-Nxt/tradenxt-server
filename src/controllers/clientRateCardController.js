@@ -3,7 +3,7 @@ const Customer = require('../models/Customer');
 const Product = require('../models/Product');
 
 const populate = (q) => q
-  .populate('customerId', 'companyName customerCode')
+  .populate('customerId', 'companyName customerCode branchName branchCode customerType')
   .populate('productId', 'name sku images pricing inventory')
   .populate('createdBy', 'firstName lastName');
 
@@ -159,6 +159,71 @@ exports.getStats = async (req, res) => {
     res.json({ success: true, data: { total, active, inactive, expired, expiringSoon, clientsWithRateCards: clientCount } });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+// ── Bulk create ─────────────────────────────────────────────────
+exports.bulkCreate = async (req, res) => {
+  try {
+    const { customerId, validFrom, validTo, notes, items } = req.body;
+
+    if (!customerId || !validFrom || !validTo || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ success: false, error: 'customerId, validFrom, validTo, and items[] are required' });
+    }
+
+    const customer = await Customer.findById(customerId);
+    if (!customer) return res.status(404).json({ success: false, error: 'Customer not found' });
+
+    // Validate all productIds exist
+    const productIds = items.map(i => i.productId);
+    const products = await Product.find({ _id: { $in: productIds } }).lean();
+    const productMap = {};
+    products.forEach(p => { productMap[p._id.toString()] = p; });
+
+    for (const item of items) {
+      const p = productMap[item.productId?.toString()];
+      if (!p) {
+        return res.status(400).json({ success: false, error: `Product ${item.productId} not found` });
+      }
+    }
+
+    const created = [];
+    const skipped = [];
+
+    for (const item of items) {
+      const p = productMap[item.productId.toString()];
+
+      // Overlap check — same logic as single create
+      const existing = await ClientRateCard.findOne({
+        customerId, productId: item.productId, isActive: true,
+        validFrom: { $lte: new Date(validTo) },
+        validTo:   { $gte: new Date(validFrom) }
+      });
+      if (existing) {
+        skipped.push({ productId: item.productId, productName: p.name, reason: 'Active rate card already exists for this client + product in the given date range' });
+        continue;
+      }
+
+      const rateCard = new ClientRateCard({
+        customerId,
+        productId: item.productId,
+        basePrice: item.basePrice,
+        unit:      p.inventory?.unit || 'pcs',
+        hsnCode:   p.pricing?.hsnCode || '',
+        gstRate:   p.pricing?.gstRate ?? 18,
+        validFrom,
+        validTo,
+        notes:     notes || '',
+        ...(req.user._id !== 'admin' && { createdBy: req.user._id })
+      });
+      await rateCard.save();
+      const populated = await populate(ClientRateCard.findById(rateCard._id));
+      created.push(populated);
+    }
+
+    res.status(201).json({ success: true, created, skipped });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
   }
 };
 
