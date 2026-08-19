@@ -130,8 +130,7 @@ exports.createFromApprovedOrder = async (order) => {
 
       await vendorOrder.save();
 
-      vendor.performance.totalOrders += 1;
-      await vendor.save();
+      await Vendor.updateOne({ _id: vendor._id }, { $inc: { 'performance.totalOrders': 1 } });
 
       try {
         if (vendor?.contactPerson?.email) {
@@ -416,8 +415,7 @@ exports.rejectOrder = async (vendorOrderId, vendorId, reason, details) => {
     // Update vendor performance metrics
     const vendor = await Vendor.findById(vendorId);
     if (vendor) {
-      vendor.performance.cancelledOrders += 1;
-      await vendor.save();
+      await Vendor.updateOne({ _id: vendorId }, { $inc: { 'performance.cancelledOrders': 1 } });
     }
     
     // Reset the associated order for vendor re-selection

@@ -9,7 +9,13 @@ const {
   searchProducts,
   bulkUpload,
   excelBulkUpload,
-  downloadTemplate
+  downloadTemplate,
+  getProductClientCounts,
+  getProductClients,
+  assignProductToClients,
+  unassignProductFromClients,
+  bulkVisibilityTemplate,
+  bulkVisibilityUpload
 } = require('../controllers/productController');
 const { authenticate, authorize, hidePricingForBranchAdmin } = require('../middleware/auth');
 const { upload } = require('../services/s3Storage');
@@ -46,6 +52,19 @@ router.get('/excel-template',
   downloadTemplate
 );
 
+// Bulk visibility template download
+router.get('/bulk-visibility-template',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  bulkVisibilityTemplate
+);
+
+// Bulk visibility upload
+router.post('/bulk-visibility-upload',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  excelUpload.single('file'),
+  bulkVisibilityUpload
+);
+
 // Image upload via presigned URL (CloudFront/Lambda flow)
 const imageRoutes = require('./images');
 router.use('/:productId/images-v2', imageRoutes);
@@ -56,8 +75,29 @@ router.post('/bulk-upload',
   bulkUpload
 );
 
+// Batch client counts — must be BEFORE /:id routes
+router.get('/client-counts',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  getProductClientCounts
+);
+
 // Parameterized routes AFTER static routes
 router.get('/:id', getProduct);
+
+router.get('/:id/clients',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  getProductClients
+);
+
+router.post('/:id/clients',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  assignProductToClients
+);
+
+router.delete('/:id/clients',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
+  unassignProductFromClients
+);
 
 router.put('/:id',
   authorize([USER_ROLES.SUPER_ADMIN]),

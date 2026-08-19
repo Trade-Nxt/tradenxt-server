@@ -563,19 +563,16 @@ exports.uploadVendorDocument = async (req, res) => {
       });
     }
     
-    vendor.documents.push({
-      type,
-      fileName: req.file.originalname,
-      filePath: fileUrl,
-      url: fileUrl
-    });
-    
-    await vendor.save();
-    
+    await Vendor.updateOne(
+      { _id: req.params.id },
+      { $push: { documents: { type, fileName: req.file.originalname, filePath: fileUrl, url: fileUrl } } }
+    );
+
+    const updatedVendor = await Vendor.findById(req.params.id);
     res.json({
       success: true,
       message: 'Document uploaded successfully',
-      data: vendor
+      data: updatedVendor
     });
   } catch (error) {
     console.error('Error uploading document:', error);
@@ -593,8 +590,7 @@ exports.uploadVendorLogo = async (req, res) => {
     const vendor = await Vendor.findById(req.params.id);
     if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found' });
     const result = await uploadToS3(req.file, 'vendor-logos');
-    vendor.logoUrl = result.url;
-    await vendor.save();
+    await Vendor.updateOne({ _id: req.params.id }, { $set: { logoUrl: result.url } });
     res.json({ success: true, message: 'Logo uploaded successfully', logoUrl: result.url });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });

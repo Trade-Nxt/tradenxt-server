@@ -65,13 +65,16 @@ async function recalculateVendorScore(vendorId) {
     vendorScore = Math.max(rawScore, 50);
   }
 
-  // Persist all metrics
-  vendor.performance.totalOrders = totalMeaningful;
-  vendor.performance.completedOrders = totalCompleted;
-  vendor.performance.onTimeDeliveryRate = onTimeDeliveryRate;
-  vendor.performance.slaComplianceRate = slaComplianceRate;
-  vendor.performance.vendorScore = vendorScore;
-  await vendor.save();
+  // Persist all metrics — use updateOne to avoid full-document validation on legacy vendors
+  await Vendor.updateOne({ _id: vendor._id }, {
+    $set: {
+      'performance.totalOrders': totalMeaningful,
+      'performance.completedOrders': totalCompleted,
+      'performance.onTimeDeliveryRate': onTimeDeliveryRate,
+      'performance.slaComplianceRate': slaComplianceRate,
+      'performance.vendorScore': vendorScore
+    }
+  });
 
   return {
     vendorId: vendor._id,

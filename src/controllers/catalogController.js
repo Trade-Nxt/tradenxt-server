@@ -45,8 +45,13 @@ function applyMarginEngine(product, catMargin, itemOverride, clientProfile, clie
 
 const getCustomerCatalog = async (req, res) => {
   try {
-    const customerId = req.user.customerId?._id || req.user.customerId;
     const userRole = req.user.role;
+
+    // Branch users must see only their branch's catalog; admins always use customerId
+    const rawCustomerId = req.user.customerId?._id || req.user.customerId;
+    const rawBranchId = req.user.branchId?._id || req.user.branchId;
+    const isBranchRole = userRole === 'branch_admin' || userRole === 'branch_user';
+    const customerId = (isBranchRole && rawBranchId) ? rawBranchId : rawCustomerId;
 
     // Admin view — no customer context, apply margin engine only
     if (!customerId && (userRole === 'super_admin' || userRole === 'ops_admin')) {
@@ -123,31 +128,46 @@ const getCustomerCatalog = async (req, res) => {
     const pageNum = parseInt(page);
     const limitNum = parseInt(limit);
 
-    const customerCatalog = await CustomerProductCatalog.find({ customerId, isActive: true })
-      .populate({ path: 'productId', populate: { path: 'categoryId' } })
+    // Get assigned product IDs for this customer
+    const catalogEntries = await CustomerProductCatalog.find({ customerId, isActive: true })
+      .select('productId')
       .lean();
+    const assignedProductIds = catalogEntries.map(e => e.productId);
+
+    // Build product query with DB-level search and category filter
+    const mongoose = require('mongoose');
+    const productQuery = { _id: { $in: assignedProductIds }, isActive: true };
+    if (category && mongoose.Types.ObjectId.isValid(category)) productQuery.categoryId = category;
+    if (search) {
+      const s = { $regex: search, $options: 'i' };
+      productQuery.$or = [{ name: s }, { sku: s }, { description: s }];
+    }
 
     const now = new Date();
 
-    // Client rate cards — the ONLY thing that overrides price for clients on the web portal
-    // Vendor rate cards are for vendor settlement only and must NOT affect client-facing prices
+    const [total, products] = await Promise.all([
+      Product.countDocuments(productQuery),
+      Product.find(productQuery)
+        .populate('categoryId')
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum)
+        .lean()
+    ]);
+
+    // Client rate cards
     const activeClientRateCards = await ClientRateCard.find({
       customerId, isActive: true,
       validFrom: { $lte: now }, validTo: { $gte: now }
     }).lean();
-
     const clientRateCardMap = new Map();
-    for (const rc of activeClientRateCards) {
-      clientRateCardMap.set(rc.productId.toString(), rc);
-    }
+    for (const rc of activeClientRateCards) clientRateCardMap.set(rc.productId.toString(), rc);
 
-    // Load margin data
+    // Margin data
     const allMargins = await CategoryMargin.find({ isActive: true }).lean();
     const marginByName = {};
     allMargins.forEach(m => { if (m.categoryName) marginByName[m.categoryName.toLowerCase()] = m; });
 
-    const catalogProductIds = customerCatalog.filter(i => i.productId).map(i => i.productId._id);
-    const allItemOverrides = await ItemMarginOverride.find({ productId: { $in: catalogProductIds }, isActive: true }).lean();
+    const allItemOverrides = await ItemMarginOverride.find({ productId: { $in: products.map(p => p._id) }, isActive: true }).lean();
     const itemOverrideMap = {};
     allItemOverrides.forEach(o => { itemOverrideMap[o.productId.toString()] = o; });
 
@@ -159,52 +179,29 @@ const getCustomerCatalog = async (req, res) => {
       clientProfileLevel1Set = new Set(profileCats.map(c => c.level1MainCategory.toLowerCase()));
     }
 
-    let products = customerCatalog
-      .filter(item => item.productId && item.productId.isActive === true)
-      .map(item => {
-        const product = item.productId;
-        const clientRC = clientRateCardMap.get(product._id.toString());
-
-        const basePrice = product.pricing?.basePrice || 0;
-        const mrp = product.pricing?.mrp || 0;
-        const level1 = product.categoryId?.level1MainCategory || '';
-        const catMargin = marginByName[level1.toLowerCase()];
-        const itemOverride = itemOverrideMap[product._id.toString()];
-
-        // Client rate card overrides everything — use it directly
-        const effectivePrice = clientRC
-          ? clientRC.basePrice
-          : applyMarginEngine(product, catMargin, itemOverride, clientProfile, clientProfileLevel1Set);
-
-        const effectiveGstRate = clientRC ? clientRC.gstRate : (product.pricing?.gstRate || 0);
-
-        return {
-          _id: product._id, name: product.name, sku: product.sku,
-          description: product.description, brand: product.brand,
-          category: product.categoryId, images: resolveImages(product.images),
-          customPrice: effectivePrice, basePrice, mrp,
-          gstRate: effectiveGstRate, hsnCode: product.pricing?.hsnCode || '',
-          unit: product.inventory?.unit || '', minOrderQty: product.inventory?.minOrderQty || 1,
-          inStock: product.inventory?.inStock !== false, isActive: item.isActive, tags: product.tags || []
-        };
-      });
-
-    if (category) products = products.filter(p => p.category?._id?.toString() === category);
-    if (search) {
-      const searchLower = search.toLowerCase();
-      products = products.filter(p =>
-        p.name?.toLowerCase().includes(searchLower) ||
-        p.sku?.toLowerCase().includes(searchLower) ||
-        p.description?.toLowerCase().includes(searchLower)
-      );
-    }
-
-    const total = products.length;
-    const startIndex = (pageNum - 1) * limitNum;
-    const paginatedProducts = products.slice(startIndex, startIndex + limitNum);
+    const formattedProducts = products.map(product => {
+      const clientRC = clientRateCardMap.get(product._id.toString());
+      const basePrice = product.pricing?.basePrice || 0;
+      const mrp = product.pricing?.mrp || 0;
+      const catMargin = marginByName[(product.categoryId?.level1MainCategory || '').toLowerCase()];
+      const itemOverride = itemOverrideMap[product._id.toString()];
+      const effectivePrice = clientRC
+        ? clientRC.basePrice
+        : applyMarginEngine(product, catMargin, itemOverride, clientProfile, clientProfileLevel1Set);
+      const effectiveGstRate = clientRC ? clientRC.gstRate : (product.pricing?.gstRate || 0);
+      return {
+        _id: product._id, name: product.name, sku: product.sku,
+        description: product.description, brand: product.brand,
+        category: product.categoryId, images: resolveImages(product.images),
+        customPrice: effectivePrice, basePrice, mrp,
+        gstRate: effectiveGstRate, hsnCode: product.pricing?.hsnCode || '',
+        unit: product.inventory?.unit || '', minOrderQty: product.inventory?.minOrderQty || 1,
+        inStock: product.inventory?.inStock !== false, isActive: product.isActive, tags: product.tags || []
+      };
+    });
 
     res.json({
-      products: paginatedProducts,
+      products: formattedProducts,
       pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) }
     });
   } catch (error) {
@@ -215,8 +212,12 @@ const getCustomerCatalog = async (req, res) => {
 const getCustomerProduct = async (req, res) => {
   try {
     const productId = req.params.id;
-    const customerId = req.user.customerId?._id || req.user.customerId;
     const userRole = req.user.role;
+
+    const rawCustomerId = req.user.customerId?._id || req.user.customerId;
+    const rawBranchId = req.user.branchId?._id || req.user.branchId;
+    const isBranchRole = userRole === 'branch_admin' || userRole === 'branch_user';
+    const customerId = (isBranchRole && rawBranchId) ? rawBranchId : rawCustomerId;
 
     const product = await Product.findById(productId).populate('categoryId').lean();
     if (!product || !product.isActive) return res.status(404).json({ error: 'Product not found' });
@@ -261,6 +262,10 @@ const getCustomerProduct = async (req, res) => {
     }
 
     if (!customerId) return res.status(400).json({ error: 'Customer ID not found' });
+
+    // Verify this product is in the customer/branch's catalog
+    const catalogEntry = await CustomerProductCatalog.findOne({ customerId, productId: product._id, isActive: true }).lean();
+    if (!catalogEntry) return res.status(404).json({ error: 'Product not found' });
 
     const now = new Date();
 
@@ -365,4 +370,56 @@ const getCustomerCategories = async (req, res) => {
   }
 };
 
-module.exports = { getCustomerCatalog, getCustomerProduct, getCustomerCategories };
+// Admin-facing: get assigned products for a specific customer — DB-level search + pagination
+const getAdminCustomerCatalog = async (req, res) => {
+  try {
+    const { customerId, search, page = 1, limit = 50 } = req.query;
+    if (!customerId) return res.status(400).json({ error: 'customerId is required' });
+
+    const pageNum = parseInt(page);
+    const limitNum = parseInt(limit);
+
+    // Get assigned product IDs for this customer
+    const catalogEntries = await CustomerProductCatalog.find({ customerId, isActive: true })
+      .select('productId')
+      .lean();
+    const assignedProductIds = catalogEntries.map(e => e.productId);
+
+    const productQuery = { _id: { $in: assignedProductIds }, isActive: true };
+    if (search) {
+      const s = { $regex: search, $options: 'i' };
+      productQuery.$or = [{ name: s }, { sku: s }, { brand: s }];
+    }
+
+    const [total, products] = await Promise.all([
+      Product.countDocuments(productQuery),
+      Product.find(productQuery)
+        .populate('categoryId')
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum)
+        .lean()
+    ]);
+
+    res.json({
+      products: products.map(p => ({
+        _id: p._id,
+        name: p.name,
+        sku: p.sku,
+        brand: p.brand,
+        category: p.categoryId,
+        basePrice: p.pricing?.basePrice || 0,
+        mrp: p.pricing?.mrp || 0,
+        gstRate: p.pricing?.gstRate || 0,
+        hsnCode: p.pricing?.hsnCode || '',
+        unit: p.inventory?.unit || '',
+        inStock: p.inventory?.inStock !== false,
+        isActive: p.isActive
+      })),
+      pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+module.exports = { getCustomerCatalog, getCustomerProduct, getCustomerCategories, getAdminCustomerCatalog };
