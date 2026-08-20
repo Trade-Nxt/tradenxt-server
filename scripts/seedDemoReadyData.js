@@ -1004,6 +1004,8 @@ const runSeed = async () => {
     brandName: 'Sharma Products',
     gstin: '27AABCR5055K1Z0',
     pan: 'AQUPA9866R',
+    msmeNumber: 'UDYAM-MH-01-0012345',
+    distributorBrands: ['Sharma Products', 'Generic'],
     contactPerson: {
       name: 'Akshay Sharma',
       email: 'vendor2@pranshu.com',
@@ -1101,6 +1103,8 @@ const runSeed = async () => {
     brandName: 'GOS Enterprises',
     gstin: '23AAFCG7821M1Z3',
     pan: 'AAFCG7821M',
+    msmeNumber: 'UDYAM-MP-02-0023456',
+    distributorBrands: ['GOS Enterprises', 'Generic'],
     contactPerson: {
       name: 'Rajesh Gupta',
       email: 'rajesh@guptaoffice.in',
@@ -1202,6 +1206,8 @@ const runSeed = async () => {
     brandName: 'CapFac',
     gstin: '07AABCC9012N1Z6',
     pan: 'AABCC9012N',
+    msmeNumber: 'UDYAM-DL-03-0034567',
+    distributorBrands: ['CapFac', 'Generic'],
     contactPerson: {
       name: 'Manish Tandon',
       email: 'manish@capitalfacilities.co.in',

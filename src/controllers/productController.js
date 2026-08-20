@@ -338,6 +338,10 @@ const excelBulkUpload = async (req, res) => {
       categoryMap[cat.categoryId] = cat._id;
     });
 
+    // Pre-load all active customers for auto-assigning visibility
+    const allCustomers = await Customer.find({ isActive: true }).select('_id').lean();
+    const allCustomerIds = allCustomers.map(c => c._id);
+
     const results = { success: [], skipped: [], errors: [] };
 
     for (let i = 0; i < rows.length; i++) {
@@ -396,6 +400,17 @@ const excelBulkUpload = async (req, res) => {
           isActive: row['Is Active'] !== undefined && row['Is Active'] !== '' ? String(row['Is Active']).toLowerCase() !== 'false' && row['Is Active'] !== '0' : true
         });
         await product.save();
+        // Assign to all active customers (all-clients visible by default)
+        if (allCustomerIds.length > 0) {
+          const catalogOps = allCustomerIds.map(customerId => ({
+            updateOne: {
+              filter: { customerId, productId: product._id },
+              update: { $set: { isActive: true }, $setOnInsert: { customerId, productId: product._id, customPrice: product.pricing.basePrice } },
+              upsert: true
+            }
+          }));
+          await CustomerProductCatalog.bulkWrite(catalogOps);
+        }
         results.success.push({ row: rowNum, sku: product.sku, name: product.name });
       } catch (err) {
         results.errors.push({ row: rowNum, error: err.message, data: row });
