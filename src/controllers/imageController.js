@@ -8,8 +8,11 @@ const POLL_RETRIES = 5;
 const POLL_DELAY_MS = 2000;
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+// Lambda still expects XX-XXXX (4-digit) format — strip leading zeros from 8-digit categoryId
+const toLambdaCategoryId = (id) => id.replace(/^([A-Z]{2}-)0+(\d{4})$/, '$1$2');
+
 const getPresignedUploadUrl = async ({ categoryId, productId, fileName, contentType }) => {
-  const response = await axios.post(LAMBDA_URL, { categoryId, productId, fileName, contentType });
+  const response = await axios.post(LAMBDA_URL, { categoryId: toLambdaCategoryId(categoryId), productId, fileName, contentType });
   return response.data; // { uploadUrl, key, imageUrls: { thumb, medium, large }, maxSize }
 };
 
