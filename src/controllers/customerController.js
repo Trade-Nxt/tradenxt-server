@@ -13,14 +13,19 @@ const { USER_ROLES } = require('../config/constants');
 const createCustomer = async (req, res) => {
   try {
     console.log('Request body:', JSON.stringify(req.body, null, 2));
-    const { users, cxoLogin, ...customerData } = req.body;
+    const { users, cxoLogins, ...customerData } = req.body;
 
-    // Hash CXO password if provided
-    if (cxoLogin?.email && cxoLogin?.password) {
-      customerData.cxoLogin = {
-        email: cxoLogin.email.trim().toLowerCase(),
-        passwordHash: await bcrypt.hash(cxoLogin.password, 12)
-      };
+    // Hash CXO passwords if provided
+    if (Array.isArray(cxoLogins)) {
+      customerData.cxoLogins = await Promise.all(
+        cxoLogins
+          .filter(l => l.email)
+          .map(async l => ({
+            email: l.email.trim().toLowerCase(),
+            passwordHash: l.password ? await bcrypt.hash(l.password, 12) : l.passwordHash || '',
+            label: l.label || ''
+          }))
+      );
     }
     console.log('Users extracted:', users);
     console.log('Users length:', users?.length);
@@ -152,7 +157,7 @@ const getCustomers = async (req, res) => {
         return {
           ...customer.toObject(),
           users,
-          cxoEnabled: !!(customer.cxoLogin?.email && customer.cxoLogin?.passwordHash)
+          cxoEnabled: !!(customer.cxoLogins?.length)
         };
       })
     );
@@ -197,7 +202,7 @@ const getCustomer = async (req, res) => {
       ...customer.toObject(),
       documents: documentsWithUrls,
       users,
-      cxoLoginEmail: customer.cxoLogin?.email || null
+      cxoLogins: (customer.cxoLogins || []).map(l => ({ _id: l._id, email: l.email, label: l.label, passwordHash: l.passwordHash }))
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -206,19 +211,21 @@ const getCustomer = async (req, res) => {
 
 const updateCustomer = async (req, res) => {
   try {
-    const { users, cxoLogin, ...customerData } = req.body;
+    const { users, cxoLogins, ...customerData } = req.body;
 
-    // Hash CXO password if provided; clear if explicitly set to null
-    if (cxoLogin === null) {
-      customerData.cxoLogin = { email: null, passwordHash: null };
-    } else if (cxoLogin?.email && cxoLogin?.password) {
-      customerData.cxoLogin = {
-        email: cxoLogin.email.trim().toLowerCase(),
-        passwordHash: await bcrypt.hash(cxoLogin.password, 12)
-      };
-    } else if (cxoLogin?.email) {
-      // Email updated but no new password — keep existing hash, update email only
-      customerData['cxoLogin.email'] = cxoLogin.email.trim().toLowerCase();
+    // Hash CXO passwords if provided
+    if (Array.isArray(cxoLogins)) {
+      customerData.cxoLogins = await Promise.all(
+        cxoLogins
+          .filter(l => l.email)
+          .map(async l => ({
+            email: l.email.trim().toLowerCase(),
+            passwordHash: l.password ? await bcrypt.hash(l.password, 12) : l.passwordHash || '',
+            label: l.label || ''
+          }))
+      );
+    } else if (cxoLogins === null) {
+      customerData.cxoLogins = [];
     }
     
     const customer = await Customer.findById(req.params.id);

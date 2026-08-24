@@ -1,6 +1,9 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
-require('../models/Vendor'); // Ensure Vendor model is registered for populate
+const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
+const Customer = require('../models/Customer');
+const Vendor = require('../models/Vendor');
 const { generateTokens } = require('../config/auth');
 
 const login = async (req, res) => {
@@ -41,7 +44,7 @@ const login = async (req, res) => {
     let user;
     try {
       // Try username first (vendor login), then email
-      if (identifier.includes('@')) {
+      if (typeof identifier === 'string' && identifier.includes('@')) {
         // Email login: check if multiple vendor accounts exist with this email
         const users = await User.find({ email: identifier.toLowerCase().trim() }).populate('customerId').populate('vendorId');
         if (users.length > 1) {
@@ -150,7 +153,6 @@ const login = async (req, res) => {
     // For any user with a branchId, fetch branch name
     if (user.branchId) {
       try {
-        const Customer = require('../models/Customer');
         const branch = await Customer.findById(user.branchId).populate('parentCustomerId', 'companyName clientHandle logoUrl');
         if (branch) {
           responseData.user.branchName = branch.branchName || branch.companyName || null;
@@ -165,7 +167,6 @@ const login = async (req, res) => {
     } else if (user.role === 'branch_admin' && user.customerId) {
       // Fallback: branchId not set but customerId exists
       try {
-        const Customer = require('../models/Customer');
         const customerId = user.customerId?._id || user.customerId;
         const customer = await Customer.findById(customerId).select('companyName branchName customerType parentCustomerId clientHandle logoUrl').populate('parentCustomerId', 'companyName clientHandle logoUrl');
         if (customer) {
@@ -188,7 +189,6 @@ const login = async (req, res) => {
       responseData.user.username = user.username;
       // Fetch vendorHandle and logoUrl from the Vendor document
       try {
-        const Vendor = require('../models/Vendor');
         const vendorDoc = await Vendor.findById(user.vendorId._id || user.vendorId).select('vendorHandle logoUrl');
         if (vendorDoc) {
           responseData.user.vendorHandle = vendorDoc.vendorHandle || null;
@@ -206,7 +206,6 @@ const login = async (req, res) => {
 
 const refreshToken = async (req, res) => {
   try {
-    const jwt = require('jsonwebtoken');
     const { refreshToken: token } = req.body;
     
     if (!token) {
@@ -244,7 +243,6 @@ const getMe = async (req, res) => {
   let clientHandle = null;
   let logoUrl = null;
   try {
-    const Customer = require('../models/Customer');
     const rawCustomerId = req.user.customerId;
     const customerId = rawCustomerId?._id ?? rawCustomerId;
     if (customerId) {
@@ -315,7 +313,6 @@ const getMe = async (req, res) => {
       // Vendor-specific fields
       ...(req.user.role === 'vendor' ? await (async () => {
         try {
-          const Vendor = require('../models/Vendor');
           const vid = req.user.vendorId?._id ?? req.user.vendorId;
           const vendorDoc = vid ? await Vendor.findById(vid).select('vendorHandle logoUrl') : null;
           return {
@@ -382,7 +379,7 @@ const updateProfile = async (req, res) => {
 const uploadAvatar = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
-    const { uploadToS3 } = require('../services/s3Storage');
+    const { uploadToS3 } = require('../services/s3Storage'); // s3Storage loaded lazily — optional service
     const result = await uploadToS3(req.file, 'profile-avatars');
     const imageUrl = typeof result === 'string' ? result : result.url;
 
@@ -400,7 +397,7 @@ const uploadAvatar = async (req, res) => {
 
 const getAvatarUploadUrl = async (req, res) => {
   try {
-    const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
+    const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3'); // AWS SDK loaded lazily — optional
     const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 
     const bucketName = process.env.AWS_S3_BUCKET_NAME;
@@ -457,20 +454,22 @@ const changePassword = async (req, res) => {
       return res.status(400).json({ error: 'New password must be at least 8 characters' });
     }
 
-    const user = await User.findById(req.user._id);
+    const userId = req.user._id?.toString();
+    const user = await User.findById(userId).select('+password');
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    const isMatch = await user.comparePassword(currentPassword);
+    const isMatch = await bcrypt.compare(currentPassword, user.password || '');
     if (!isMatch) return res.status(401).json({ error: 'Current password is incorrect' });
 
-    user.password = newPassword;
-    user.mustChangePassword = false;
-    user.passwordSetAt = new Date();
-    user.passwordSetBy = req.user._id;
-    await user.save();
+    const newHash = await bcrypt.hash(newPassword, 12);
+    await User.findByIdAndUpdate(
+      userId,
+      { $set: { password: newHash, mustChangePassword: false, passwordSetAt: new Date() } }
+    );
 
     res.json({ success: true, message: 'Password changed successfully' });
   } catch (error) {
+    console.error('[changePassword] error:', error);
     res.status(500).json({ error: 'Failed to change password' });
   }
 };
@@ -480,7 +479,6 @@ const adminLogin = async (req, res) => {
     const { email, password } = req.body;
     const adminEmail = process.env.ADMIN_EMAIL || 'admin@tradenxt.com';
     const adminPassword = process.env.ADMIN_PASSWORD || 'tradenxt123';
-
     if (email !== adminEmail || password !== adminPassword) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
@@ -517,17 +515,24 @@ const cxoLogin = async (req, res) => {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 
-    const Customer = require('../models/Customer');
-    const customer = await Customer.findOne({
-      'cxoLogin.email': email.trim().toLowerCase(),
-      isActive: true
-    }).select('cxoLogin companyName clientHandle customerType');
+    const normalizedEmail = email.trim().toLowerCase();
 
-    if (!customer || !customer.cxoLogin?.passwordHash) {
+    // Search in cxoLogins array
+    const customer = await Customer.findOne({
+      'cxoLogins.email': normalizedEmail,
+      isActive: true
+    }).select('cxoLogins companyName clientHandle customerType');
+
+    if (!customer) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
-    const isMatch = await bcrypt.compare(password, customer.cxoLogin.passwordHash);
+    const entry = customer.cxoLogins.find(l => l.email === normalizedEmail);
+    if (!entry?.passwordHash) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    const isMatch = await bcrypt.compare(password, entry.passwordHash);
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }

@@ -21,6 +21,8 @@ const VendorMapping = require('../src/models/VendorMapping');
 const InvoiceSetting = require('../src/models/InvoiceSetting');
 const EscrowWallet = require('../src/models/EscrowWallet');
 const Budget = require('../src/models/Budget');
+const ClientRateCard = require('../src/models/ClientRateCard');
+const VendorRateCard = require('../src/models/VendorRateCard');
 
 const runSeed = async () => {
   // Drop all collections to ensure a clean slate
@@ -995,6 +997,152 @@ const runSeed = async () => {
   console.log(`📎 Catalog entries: ${catalogOps.length}`);
 
   // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Pranshu's Company HQ (20 products, valid 1 year)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const prd = (sku) => products.find(p => p.sku === sku)._id;
+  const rcValidFrom = new Date('2025-01-01');
+  const rcValidTo = new Date('2026-12-31');
+
+  const clientRateCardsHQ = await ClientRateCard.create([
+    { customerId: pranshuMain._id, productId: prd('PRD0011'), basePrice: 1200, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Taski R1' },
+    { customerId: pranshuMain._id, productId: prd('PRD0016'), basePrice: 720, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Taski R6' },
+    { customerId: pranshuMain._id, productId: prd('PRD0017'), basePrice: 620, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Taski R7' },
+    { customerId: pranshuMain._id, productId: prd('PRD0023'), basePrice: 140, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Toilet Roll' },
+    { customerId: pranshuMain._id, productId: prd('PRD0034'), basePrice: 200, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Harpic 500ml' },
+    { customerId: pranshuMain._id, productId: prd('PRD0039'), basePrice: 108, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Lizol 500ml' },
+    { customerId: pranshuMain._id, productId: prd('PRD0043'), basePrice: 34, unit: 'piece', hsnCode: '33074900', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Odonil 50gm Cube' },
+    { customerId: pranshuMain._id, productId: prd('PRD0066'), basePrice: 68, unit: 'piece', hsnCode: '34013000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Dettol Pump 200ml' },
+    { customerId: pranshuMain._id, productId: prd('PRD0074'), basePrice: 68, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Generic White Phenyl 5 Ltr' },
+    { customerId: pranshuMain._id, productId: prd('PRD0096'), basePrice: 28, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Generic Urinal Screen' },
+    { customerId: pranshuMain._id, productId: prd('PRD0104'), basePrice: 62, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: pranshuMain._id, productId: prd('PRD0110'), basePrice: 95, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Wiper 21inch' },
+    { customerId: pranshuMain._id, productId: prd('PRD0127'), basePrice: 78, unit: 'piece', hsnCode: '68053000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Scotch Brite' },
+    { customerId: pranshuMain._id, productId: prd('PRD0132'), basePrice: 120, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Safety Mask' },
+    { customerId: pranshuMain._id, productId: prd('PRD0197'), basePrice: 720, unit: 'piece', hsnCode: '62113990', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Boiler Suit' },
+    { customerId: pranshuMain._id, productId: prd('PRD0203'), basePrice: 50, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Hand Gloves Dotted' },
+    { customerId: pranshuMain._id, productId: prd('PRD0213'), basePrice: 275, unit: 'piece', hsnCode: '65119090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Safety Helmet' },
+    { customerId: pranshuMain._id, productId: prd('PRD0246'), basePrice: 52, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Bosch Cutting Wheel' },
+    { customerId: pranshuMain._id, productId: prd('PRD0279'), basePrice: 14, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Emery Paper' },
+    { customerId: pranshuMain._id, productId: prd('PRD0313'), basePrice: 40, unit: 'roll', hsnCode: '39199090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — HQ (Indore): ${clientRateCardsHQ.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Mumbai Branch (20 products, slightly higher prices)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsMumbai = await ClientRateCard.create([
+    { customerId: pranshuMumbai._id, productId: prd('PRD0034'), basePrice: 210, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Harpic 500ml' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD0066'), basePrice: 72, unit: 'piece', hsnCode: '34013000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Dettol Pump 200ml' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD0110'), basePrice: 100, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Wiper 21inch' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD0197'), basePrice: 750, unit: 'piece', hsnCode: '62113990', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Boiler Suit' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD0313'), basePrice: 42, unit: 'roll', hsnCode: '39199090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Mumbai: ${clientRateCardsMumbai.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Hyderabad Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsHyderabad = await ClientRateCard.create([
+    { customerId: pranshuHyderabad._id, productId: prd('PRD0011'), basePrice: 1220, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Taski R1' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD0043'), basePrice: 35, unit: 'piece', hsnCode: '33074900', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Odonil 50gm Cube' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD0096'), basePrice: 29, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Generic Urinal Screen' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD0127'), basePrice: 80, unit: 'piece', hsnCode: '68053000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Scotch Brite' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD0213'), basePrice: 278, unit: 'piece', hsnCode: '65119090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Safety Helmet' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Hyderabad: ${clientRateCardsHyderabad.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Chennai Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsChennai = await ClientRateCard.create([
+    { customerId: pranshuChennai._id, productId: prd('PRD0017'), basePrice: 635, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Taski R7' },
+    { customerId: pranshuChennai._id, productId: prd('PRD0039'), basePrice: 110, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Lizol 500ml' },
+    { customerId: pranshuChennai._id, productId: prd('PRD0074'), basePrice: 69, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Generic White Phenyl 5 Ltr' },
+    { customerId: pranshuChennai._id, productId: prd('PRD0203'), basePrice: 51, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Hand Gloves Dotted' },
+    { customerId: pranshuChennai._id, productId: prd('PRD0246'), basePrice: 53, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Bosch Cutting Wheel' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Chennai: ${clientRateCardsChennai.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Bengaluru Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsBengaluru = await ClientRateCard.create([
+    { customerId: pranshuBengaluru._id, productId: prd('PRD0023'), basePrice: 144, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Toilet Roll' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD0104'), basePrice: 64, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD0132'), basePrice: 123, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Safety Mask' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD0279'), basePrice: 15, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Emery Paper' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD0246'), basePrice: 54, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Bosch Cutting Wheel' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Bengaluru: ${clientRateCardsBengaluru.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Kolkata Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsKolkata = await ClientRateCard.create([
+    { customerId: pranshuKolkata._id, productId: prd('PRD0016'), basePrice: 725, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Taski R6' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD0074'), basePrice: 69, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Generic White Phenyl 5 Ltr' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD0104'), basePrice: 62, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD0132'), basePrice: 121, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Safety Mask' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD0203'), basePrice: 50, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Hand Gloves Dotted' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Kolkata: ${clientRateCardsKolkata.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Nexus Trading HQ (Delhi, 20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsNexusHQ = await ClientRateCard.create([
+    { customerId: nexusMain._id, productId: prd('PRD0011'), basePrice: 1235, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Taski R1' },
+    { customerId: nexusMain._id, productId: prd('PRD0016'), basePrice: 738, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Taski R6' },
+    { customerId: nexusMain._id, productId: prd('PRD0017'), basePrice: 636, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Taski R7' },
+    { customerId: nexusMain._id, productId: prd('PRD0023'), basePrice: 143, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Toilet Roll' },
+    { customerId: nexusMain._id, productId: prd('PRD0034'), basePrice: 206, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Harpic 500ml' },
+    { customerId: nexusMain._id, productId: prd('PRD0039'), basePrice: 111, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Lizol 500ml' },
+    { customerId: nexusMain._id, productId: prd('PRD0043'), basePrice: 36, unit: 'piece', hsnCode: '33074900', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Odonil 50gm Cube' },
+    { customerId: nexusMain._id, productId: prd('PRD0066'), basePrice: 71, unit: 'piece', hsnCode: '34013000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Dettol Pump 200ml' },
+    { customerId: nexusMain._id, productId: prd('PRD0074'), basePrice: 71, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Generic White Phenyl 5 Ltr' },
+    { customerId: nexusMain._id, productId: prd('PRD0096'), basePrice: 30, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Generic Urinal Screen' },
+    { customerId: nexusMain._id, productId: prd('PRD0104'), basePrice: 64, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: nexusMain._id, productId: prd('PRD0110'), basePrice: 98, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Wiper 21inch' },
+    { customerId: nexusMain._id, productId: prd('PRD0127'), basePrice: 81, unit: 'piece', hsnCode: '68053000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Scotch Brite' },
+    { customerId: nexusMain._id, productId: prd('PRD0132'), basePrice: 123, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Safety Mask' },
+    { customerId: nexusMain._id, productId: prd('PRD0197'), basePrice: 738, unit: 'piece', hsnCode: '62113990', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Boiler Suit' },
+    { customerId: nexusMain._id, productId: prd('PRD0203'), basePrice: 52, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Hand Gloves Dotted' },
+    { customerId: nexusMain._id, productId: prd('PRD0213'), basePrice: 281, unit: 'piece', hsnCode: '65119090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Safety Helmet' },
+    { customerId: nexusMain._id, productId: prd('PRD0246'), basePrice: 54, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Bosch Cutting Wheel' },
+    { customerId: nexusMain._id, productId: prd('PRD0279'), basePrice: 15, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Emery Paper' },
+    { customerId: nexusMain._id, productId: prd('PRD0313'), basePrice: 42, unit: 'roll', hsnCode: '39199090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Nexus HQ (Delhi): ${clientRateCardsNexusHQ.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Nexus Indore Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsNexusIndore = await ClientRateCard.create([
+    { customerId: nexusIndore._id, productId: prd('PRD0023'), basePrice: 141, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Toilet Roll' },
+    { customerId: nexusIndore._id, productId: prd('PRD0039'), basePrice: 109, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Lizol 500ml' },
+    { customerId: nexusIndore._id, productId: prd('PRD0096'), basePrice: 28, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Generic Urinal Screen' },
+    { customerId: nexusIndore._id, productId: prd('PRD0110'), basePrice: 96, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Wiper 21inch' },
+    { customerId: nexusIndore._id, productId: prd('PRD0279'), basePrice: 14, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Emery Paper' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Nexus Indore: ${clientRateCardsNexusIndore.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
   // VENDOR — Sharma Suppliers (linked to Pranshu's Company)
   // ══════════════════════════════════════════════════════════════════════════
 
@@ -1298,6 +1446,36 @@ const runSeed = async () => {
   console.log(`🏭 Vendor: ${capitalFacilitiesVendor.companyName} (${capitalFacilitiesVendor.vendorCode})`);
   console.log(`   TradeNXT-managed | 6 categories | NCR region`);
   console.log(`   Credentials set (password123)`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // VENDOR RATE CARDS — Sharma Suppliers (20 products, below base price)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const vendorRateCardsSharma = await VendorRateCard.create([
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0011'), basePrice: 980, unit: 'can', hsnCode: '34022090', gstRate: 18, moq: 1, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Taski R1' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0016'), basePrice: 590, unit: 'can', hsnCode: '34022090', gstRate: 18, moq: 1, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Taski R6' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0017'), basePrice: 500, unit: 'can', hsnCode: '34022090', gstRate: 18, moq: 1, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Taski R7' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0023'), basePrice: 112, unit: 'pack', hsnCode: '48181090', gstRate: 12, moq: 5, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Toilet Roll' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0034'), basePrice: 162, unit: 'piece', hsnCode: '34022090', gstRate: 18, moq: 10, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Harpic 500ml' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0039'), basePrice: 84, unit: 'piece', hsnCode: '34022090', gstRate: 18, moq: 10, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Lizol 500ml' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0043'), basePrice: 25, unit: 'piece', hsnCode: '33074900', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Odonil 50gm Cube' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0066'), basePrice: 52, unit: 'piece', hsnCode: '34013000', gstRate: 18, moq: 12, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Dettol Pump 200ml' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0074'), basePrice: 50, unit: 'can', hsnCode: '38089400', gstRate: 18, moq: 5, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Generic White Phenyl 5 Ltr' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0096'), basePrice: 20, unit: 'piece', hsnCode: '34029090', gstRate: 18, moq: 50, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Generic Urinal Screen' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0104'), basePrice: 46, unit: 'piece', hsnCode: '96031000', gstRate: 5, moq: 10, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Soft Broom Steel Pipe 300gm' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0110'), basePrice: 72, unit: 'piece', hsnCode: '96039000', gstRate: 18, moq: 5, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Wiper 21inch' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0127'), basePrice: 58, unit: 'piece', hsnCode: '68053000', gstRate: 18, moq: 10, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Scotch Brite' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0132'), basePrice: 92, unit: 'piece', hsnCode: '63079090', gstRate: 18, moq: 10, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Safety Mask' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0197'), basePrice: 560, unit: 'piece', hsnCode: '62113990', gstRate: 5, moq: 5, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Boiler Suit' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0203'), basePrice: 38, unit: 'pair', hsnCode: '39261090', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Hand Gloves Dotted' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0213'), basePrice: 215, unit: 'piece', hsnCode: '65119090', gstRate: 18, moq: 5, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Safety Helmet' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0246'), basePrice: 38, unit: 'piece', hsnCode: '68042290', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Bosch Cutting Wheel' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0279'), basePrice: 10, unit: 'piece', hsnCode: '68052000', gstRate: 18, moq: 50, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Emery Paper' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0313'), basePrice: 28, unit: 'roll', hsnCode: '39199090', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Vendor Rate Cards — Sharma Suppliers: ${vendorRateCardsSharma.length}`);
+
   // ══════════════════════════════════════════════════════════════════════════
   // ESCROW WALLETS (5)
   // ══════════════════════════════════════════════════════════════════════════

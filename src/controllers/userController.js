@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const bcrypt = require('bcryptjs');
 
 const getUsers = async (req, res) => {
   try {
@@ -164,14 +165,15 @@ const createUser = async (req, res) => {
 
 const updateUser = async (req, res) => {
   try {
-    const { contactNo, status, branchName, branchLocation, ...rest } = req.body;
+    const { contactNo, status, password, branchName, branchLocation, ...rest } = req.body;
 
-    // Map frontend field names to User model fields
     const updateData = { ...rest };
     if (contactNo !== undefined) updateData.phone = contactNo;
     if (status !== undefined) updateData.isActive = status === 'active';
-    // Always keep role and userType in sync
     if (updateData.role) updateData.userType = updateData.role;
+    if (password && password.trim()) {
+      updateData.password = await bcrypt.hash(password.trim(), 12);
+    }
 
     const user = await User.findByIdAndUpdate(
       req.params.id,

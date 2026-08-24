@@ -21,13 +21,18 @@ const VendorMapping = require('../src/models/VendorMapping');
 const InvoiceSetting = require('../src/models/InvoiceSetting');
 const EscrowWallet = require('../src/models/EscrowWallet');
 const Budget = require('../src/models/Budget');
+const ClientRateCard = require('../src/models/ClientRateCard');
+const VendorRateCard = require('../src/models/VendorRateCard');
 
-const run = async () => {
-  await mongoose.connect(MONGODB_URI);
-  console.log('✅ Connected to MongoDB');
-
-  await Promise.all([User.deleteMany({}), Customer.deleteMany({}), Category.deleteMany({}), Product.deleteMany({}), CustomerProductCatalog.deleteMany({}), Vendor.deleteMany({}), VendorMapping.deleteMany({}), InvoiceSetting.deleteMany({}), EscrowWallet.deleteMany({}), Budget.deleteMany({})]);
-  console.log('🗑️  Cleared existing data');
+const runSeed = async () => {
+  // Drop all collections to ensure a clean slate
+  const collections = await mongoose.connection.db.collections();
+  await Promise.all(
+    collections
+      .filter(c => !c.collectionName.startsWith('system.'))
+      .map(c => c.drop().catch(e => { if (e.code !== 26) throw e; }))
+  );
+  console.log('🗑️  Cleared all collections');
 
   // ══════════════════════════════════════════════════════════════════════════
   // CATEGORIES (232)
@@ -642,6 +647,7 @@ const run = async () => {
     companyName: "Pranshu's Company",
     customerType: 'main_admin',
     customerCode: 'CUST242017671',
+    clientHandle: 'pranshu-co',
     contactDetails: { primaryContact: 'Pranshu Agrawal', email: 'work.pranshu1607@gmail.com', phone: '9912636237', alternatePhone: '9912378623' },
     billToAddress: { addressLine1: '101, Kalani Nagar', addressLine2: 'Near Brilliant Convention Centre', city: 'Indore', state: 'Madhya Pradesh', pincode: '452010', country: 'India' },
     shipToAddress: { addressLine1: '101, Kalani Nagar', addressLine2: 'Near Brilliant Convention Centre', city: 'Indore', state: 'Madhya Pradesh', pincode: '452010', country: 'India' },
@@ -737,6 +743,7 @@ const run = async () => {
     companyName: 'Nexus Trading Co.',
     customerType: 'main_admin',
     customerCode: 'CUST551892034',
+    clientHandle: 'nexus-trading',
     contactDetails: {
       primaryContact: 'Vikram Malhotra',
       email: 'vikram@nexustrading.in',
@@ -892,27 +899,27 @@ const run = async () => {
 
     // ── Pranshu's Company — HQ Users ──
     { email: 'central@pranshu.com', password: 'password123', firstName: 'Pranshu', lastName: 'Agrawal', phone: '9912636237', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, isActive: true },
-    { email: 'branch@pranshu.com',  password: 'password123', firstName: 'Neha',    lastName: 'Verma',   phone: '9182349080', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, isActive: true },
+    { email: 'branch@pranshu.com', password: 'password123', firstName: 'Neha', lastName: 'Verma', phone: '9182349080', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, isActive: true },
 
     // ── Pranshu's Company — Mumbai Branch ──
-    { email: 'central.mumbai@pranshu.com', password: 'password123', firstName: 'Akash',  lastName: 'Mehta',    phone: '9821456789', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuMumbai._id, isActive: true },
-    { email: 'branch.mumbai@pranshu.com',  password: 'password123', firstName: 'Priya',  lastName: 'Deshmukh', phone: '9821567890', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, branchId: pranshuMumbai._id, isActive: true },
+    { email: 'central.mumbai@pranshu.com', password: 'password123', firstName: 'Akash', lastName: 'Mehta', phone: '9821456789', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuMumbai._id, isActive: true },
+    { email: 'branch.mumbai@pranshu.com', password: 'password123', firstName: 'Priya', lastName: 'Deshmukh', phone: '9821567890', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, branchId: pranshuMumbai._id, isActive: true },
 
     // ── Pranshu's Company — Hyderabad Branch ──
-    { email: 'central.hyd@pranshu.com', password: 'password123', firstName: 'Simran', lastName: 'Kaur',  phone: '9989273891', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuHyderabad._id, canApproveOrders: true, isActive: true },
-    { email: 'branch.hyd@pranshu.com',  password: 'password123', firstName: 'Arjun',  lastName: 'Reddy', phone: '9989384567', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, branchId: pranshuHyderabad._id, isActive: true },
+    { email: 'central.hyd@pranshu.com', password: 'password123', firstName: 'Simran', lastName: 'Kaur', phone: '9989273891', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuHyderabad._id, canApproveOrders: true, isActive: true },
+    { email: 'branch.hyd@pranshu.com', password: 'password123', firstName: 'Arjun', lastName: 'Reddy', phone: '9989384567', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, branchId: pranshuHyderabad._id, isActive: true },
 
     // ── Pranshu's Company — Chennai Branch ──
-    { email: 'central.chennai@pranshu.com', password: 'password123', firstName: 'Kavitha', lastName: 'Rajan',  phone: '9444123456', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuChennai._id, canApproveOrders: true, isActive: true },
-    { email: 'branch.chennai@pranshu.com',  password: 'password123', firstName: 'Murugan', lastName: 'Pillai', phone: '9444234567', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, branchId: pranshuChennai._id, isActive: true },
+    { email: 'central.chennai@pranshu.com', password: 'password123', firstName: 'Kavitha', lastName: 'Rajan', phone: '9444123456', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuChennai._id, canApproveOrders: true, isActive: true },
+    { email: 'branch.chennai@pranshu.com', password: 'password123', firstName: 'Murugan', lastName: 'Pillai', phone: '9444234567', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, branchId: pranshuChennai._id, isActive: true },
 
     // ── Pranshu's Company — Bengaluru Branch ──
-    { email: 'central.blr@pranshu.com', password: 'password123', firstName: 'Suresh',  lastName: 'Nair',   phone: '9880234567', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuBengaluru._id, canApproveOrders: true, isActive: true },
-    { email: 'branch.blr@pranshu.com',  password: 'password123', firstName: 'Ananya',  lastName: 'Hegde',  phone: '9880345678', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, branchId: pranshuBengaluru._id, isActive: true },
+    { email: 'central.blr@pranshu.com', password: 'password123', firstName: 'Suresh', lastName: 'Nair', phone: '9880234567', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuBengaluru._id, canApproveOrders: true, isActive: true },
+    { email: 'branch.blr@pranshu.com', password: 'password123', firstName: 'Ananya', lastName: 'Hegde', phone: '9880345678', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, branchId: pranshuBengaluru._id, isActive: true },
 
     // ── Pranshu's Company — Kolkata Branch ──
-    { email: 'central.kol@pranshu.com', password: 'password123', firstName: 'Debashish', lastName: 'Bose',      phone: '9831345678', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuKolkata._id, canApproveOrders: true, isActive: true },
-    { email: 'branch.kol@pranshu.com',  password: 'password123', firstName: 'Ritika',    lastName: 'Banerjee', phone: '9831456789', role: 'branch_admin',  userType: 'branch_admin',  customerId: pranshuMain._id, branchId: pranshuKolkata._id, isActive: true },
+    { email: 'central.kol@pranshu.com', password: 'password123', firstName: 'Debashish', lastName: 'Bose', phone: '9831345678', role: 'central_admin', userType: 'central_admin', customerId: pranshuMain._id, branchId: pranshuKolkata._id, canApproveOrders: true, isActive: true },
+    { email: 'branch.kol@pranshu.com', password: 'password123', firstName: 'Ritika', lastName: 'Banerjee', phone: '9831456789', role: 'branch_admin', userType: 'branch_admin', customerId: pranshuMain._id, branchId: pranshuKolkata._id, isActive: true },
 
     // ── Nexus Trading Co. — HQ Users (Delhi) ──
     {
@@ -990,14 +997,163 @@ const run = async () => {
   console.log(`📎 Catalog entries: ${catalogOps.length}`);
 
   // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Pranshu's Company HQ (20 products, valid 1 year)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const prd = (sku) => products.find(p => p.sku === sku)._id;
+  const rcValidFrom = new Date('2025-01-01');
+  const rcValidTo = new Date('2026-12-31');
+
+  const clientRateCardsHQ = await ClientRateCard.create([
+    { customerId: pranshuMain._id, productId: prd('PRD0011'), basePrice: 1200, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Taski R1' },
+    { customerId: pranshuMain._id, productId: prd('PRD0016'), basePrice: 720, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Taski R6' },
+    { customerId: pranshuMain._id, productId: prd('PRD0017'), basePrice: 620, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Taski R7' },
+    { customerId: pranshuMain._id, productId: prd('PRD0023'), basePrice: 140, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Toilet Roll' },
+    { customerId: pranshuMain._id, productId: prd('PRD0034'), basePrice: 200, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Harpic 500ml' },
+    { customerId: pranshuMain._id, productId: prd('PRD0039'), basePrice: 108, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Lizol 500ml' },
+    { customerId: pranshuMain._id, productId: prd('PRD0043'), basePrice: 34, unit: 'piece', hsnCode: '33074900', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Odonil 50gm Cube' },
+    { customerId: pranshuMain._id, productId: prd('PRD0066'), basePrice: 68, unit: 'piece', hsnCode: '34013000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Dettol Pump 200ml' },
+    { customerId: pranshuMain._id, productId: prd('PRD0074'), basePrice: 68, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Generic White Phenyl 5 Ltr' },
+    { customerId: pranshuMain._id, productId: prd('PRD0096'), basePrice: 28, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Generic Urinal Screen' },
+    { customerId: pranshuMain._id, productId: prd('PRD0104'), basePrice: 62, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: pranshuMain._id, productId: prd('PRD0110'), basePrice: 95, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Wiper 21inch' },
+    { customerId: pranshuMain._id, productId: prd('PRD0127'), basePrice: 78, unit: 'piece', hsnCode: '68053000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Scotch Brite' },
+    { customerId: pranshuMain._id, productId: prd('PRD0132'), basePrice: 120, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Safety Mask' },
+    { customerId: pranshuMain._id, productId: prd('PRD0197'), basePrice: 720, unit: 'piece', hsnCode: '62113990', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Boiler Suit' },
+    { customerId: pranshuMain._id, productId: prd('PRD0203'), basePrice: 50, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Hand Gloves Dotted' },
+    { customerId: pranshuMain._id, productId: prd('PRD0213'), basePrice: 275, unit: 'piece', hsnCode: '65119090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Safety Helmet' },
+    { customerId: pranshuMain._id, productId: prd('PRD0246'), basePrice: 52, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Bosch Cutting Wheel' },
+    { customerId: pranshuMain._id, productId: prd('PRD0279'), basePrice: 14, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Emery Paper' },
+    { customerId: pranshuMain._id, productId: prd('PRD0313'), basePrice: 40, unit: 'roll', hsnCode: '39199090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — HQ (Indore): ${clientRateCardsHQ.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Mumbai Branch (20 products, slightly higher prices)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsMumbai = await ClientRateCard.create([
+    { customerId: pranshuMumbai._id, productId: prd('PRD0034'), basePrice: 210, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Harpic 500ml' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD0066'), basePrice: 72, unit: 'piece', hsnCode: '34013000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Dettol Pump 200ml' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD0110'), basePrice: 100, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Wiper 21inch' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD0197'), basePrice: 750, unit: 'piece', hsnCode: '62113990', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Boiler Suit' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD0313'), basePrice: 42, unit: 'roll', hsnCode: '39199090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Mumbai: ${clientRateCardsMumbai.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Hyderabad Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsHyderabad = await ClientRateCard.create([
+    { customerId: pranshuHyderabad._id, productId: prd('PRD0011'), basePrice: 1220, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Taski R1' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD0043'), basePrice: 35, unit: 'piece', hsnCode: '33074900', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Odonil 50gm Cube' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD0096'), basePrice: 29, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Generic Urinal Screen' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD0127'), basePrice: 80, unit: 'piece', hsnCode: '68053000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Scotch Brite' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD0213'), basePrice: 278, unit: 'piece', hsnCode: '65119090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Safety Helmet' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Hyderabad: ${clientRateCardsHyderabad.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Chennai Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsChennai = await ClientRateCard.create([
+    { customerId: pranshuChennai._id, productId: prd('PRD0017'), basePrice: 635, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Taski R7' },
+    { customerId: pranshuChennai._id, productId: prd('PRD0039'), basePrice: 110, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Lizol 500ml' },
+    { customerId: pranshuChennai._id, productId: prd('PRD0074'), basePrice: 69, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Generic White Phenyl 5 Ltr' },
+    { customerId: pranshuChennai._id, productId: prd('PRD0203'), basePrice: 51, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Hand Gloves Dotted' },
+    { customerId: pranshuChennai._id, productId: prd('PRD0246'), basePrice: 53, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Bosch Cutting Wheel' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Chennai: ${clientRateCardsChennai.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Bengaluru Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsBengaluru = await ClientRateCard.create([
+    { customerId: pranshuBengaluru._id, productId: prd('PRD0023'), basePrice: 144, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Toilet Roll' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD0104'), basePrice: 64, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD0132'), basePrice: 123, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Safety Mask' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD0279'), basePrice: 15, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Emery Paper' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD0246'), basePrice: 54, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Bosch Cutting Wheel' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Bengaluru: ${clientRateCardsBengaluru.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Kolkata Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsKolkata = await ClientRateCard.create([
+    { customerId: pranshuKolkata._id, productId: prd('PRD0016'), basePrice: 725, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Taski R6' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD0074'), basePrice: 69, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Generic White Phenyl 5 Ltr' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD0104'), basePrice: 62, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD0132'), basePrice: 121, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Safety Mask' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD0203'), basePrice: 50, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Hand Gloves Dotted' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Kolkata: ${clientRateCardsKolkata.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Nexus Trading HQ (Delhi, 20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsNexusHQ = await ClientRateCard.create([
+    { customerId: nexusMain._id, productId: prd('PRD0011'), basePrice: 1235, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Taski R1' },
+    { customerId: nexusMain._id, productId: prd('PRD0016'), basePrice: 738, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Taski R6' },
+    { customerId: nexusMain._id, productId: prd('PRD0017'), basePrice: 636, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Taski R7' },
+    { customerId: nexusMain._id, productId: prd('PRD0023'), basePrice: 143, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Toilet Roll' },
+    { customerId: nexusMain._id, productId: prd('PRD0034'), basePrice: 206, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Harpic 500ml' },
+    { customerId: nexusMain._id, productId: prd('PRD0039'), basePrice: 111, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Lizol 500ml' },
+    { customerId: nexusMain._id, productId: prd('PRD0043'), basePrice: 36, unit: 'piece', hsnCode: '33074900', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Odonil 50gm Cube' },
+    { customerId: nexusMain._id, productId: prd('PRD0066'), basePrice: 71, unit: 'piece', hsnCode: '34013000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Dettol Pump 200ml' },
+    { customerId: nexusMain._id, productId: prd('PRD0074'), basePrice: 71, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Generic White Phenyl 5 Ltr' },
+    { customerId: nexusMain._id, productId: prd('PRD0096'), basePrice: 30, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Generic Urinal Screen' },
+    { customerId: nexusMain._id, productId: prd('PRD0104'), basePrice: 64, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: nexusMain._id, productId: prd('PRD0110'), basePrice: 98, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Wiper 21inch' },
+    { customerId: nexusMain._id, productId: prd('PRD0127'), basePrice: 81, unit: 'piece', hsnCode: '68053000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Scotch Brite' },
+    { customerId: nexusMain._id, productId: prd('PRD0132'), basePrice: 123, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Safety Mask' },
+    { customerId: nexusMain._id, productId: prd('PRD0197'), basePrice: 738, unit: 'piece', hsnCode: '62113990', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Boiler Suit' },
+    { customerId: nexusMain._id, productId: prd('PRD0203'), basePrice: 52, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Hand Gloves Dotted' },
+    { customerId: nexusMain._id, productId: prd('PRD0213'), basePrice: 281, unit: 'piece', hsnCode: '65119090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Safety Helmet' },
+    { customerId: nexusMain._id, productId: prd('PRD0246'), basePrice: 54, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Bosch Cutting Wheel' },
+    { customerId: nexusMain._id, productId: prd('PRD0279'), basePrice: 15, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Emery Paper' },
+    { customerId: nexusMain._id, productId: prd('PRD0313'), basePrice: 42, unit: 'roll', hsnCode: '39199090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Nexus HQ (Delhi): ${clientRateCardsNexusHQ.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Nexus Indore Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsNexusIndore = await ClientRateCard.create([
+    { customerId: nexusIndore._id, productId: prd('PRD0023'), basePrice: 141, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Toilet Roll' },
+    { customerId: nexusIndore._id, productId: prd('PRD0039'), basePrice: 109, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Lizol 500ml' },
+    { customerId: nexusIndore._id, productId: prd('PRD0096'), basePrice: 28, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Generic Urinal Screen' },
+    { customerId: nexusIndore._id, productId: prd('PRD0110'), basePrice: 96, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Wiper 21inch' },
+    { customerId: nexusIndore._id, productId: prd('PRD0279'), basePrice: 14, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Emery Paper' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Nexus Indore: ${clientRateCardsNexusIndore.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
   // VENDOR — Sharma Suppliers (linked to Pranshu's Company)
   // ══════════════════════════════════════════════════════════════════════════
 
   const sharmaSuppliersVendor = await Vendor.create({
     companyName: 'Sharma Suppliers',
+    vendorHandle: 'sharma-suppliers',
     brandName: 'Sharma Products',
     gstin: '27AABCR5055K1Z0',
     pan: 'AQUPA9866R',
+    msmeNumber: 'UDYAM-MH-01-0012345',
+    distributorBrands: ['Sharma Products', 'Generic'],
     contactPerson: {
       name: 'Akshay Sharma',
       email: 'vendor2@pranshu.com',
@@ -1091,9 +1247,12 @@ const run = async () => {
 
   const guptaOfficeVendor = await Vendor.create({
     companyName: 'Gupta Office Solutions',
+    vendorHandle: 'gupta-office',
     brandName: 'GOS Enterprises',
     gstin: '23AAFCG7821M1Z3',
     pan: 'AAFCG7821M',
+    msmeNumber: 'UDYAM-MP-02-0023456',
+    distributorBrands: ['GOS Enterprises', 'Generic'],
     contactPerson: {
       name: 'Rajesh Gupta',
       email: 'rajesh@guptaoffice.in',
@@ -1191,9 +1350,12 @@ const run = async () => {
 
   const capitalFacilitiesVendor = await Vendor.create({
     companyName: 'Capital Facilities Services',
+    vendorHandle: 'capital-facilities',
     brandName: 'CapFac',
     gstin: '07AABCC9012N1Z6',
     pan: 'AABCC9012N',
+    msmeNumber: 'UDYAM-DL-03-0034567',
+    distributorBrands: ['CapFac', 'Generic'],
     contactPerson: {
       name: 'Manish Tandon',
       email: 'manish@capitalfacilities.co.in',
@@ -1284,9 +1446,52 @@ const run = async () => {
   console.log(`🏭 Vendor: ${capitalFacilitiesVendor.companyName} (${capitalFacilitiesVendor.vendorCode})`);
   console.log(`   TradeNXT-managed | 6 categories | NCR region`);
   console.log(`   Credentials set (password123)`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // VENDOR RATE CARDS — Sharma Suppliers (20 products, below base price)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const vendorRateCardsSharma = await VendorRateCard.create([
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0011'), basePrice: 980, unit: 'can', hsnCode: '34022090', gstRate: 18, moq: 1, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Taski R1' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0016'), basePrice: 590, unit: 'can', hsnCode: '34022090', gstRate: 18, moq: 1, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Taski R6' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0017'), basePrice: 500, unit: 'can', hsnCode: '34022090', gstRate: 18, moq: 1, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Taski R7' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0023'), basePrice: 112, unit: 'pack', hsnCode: '48181090', gstRate: 12, moq: 5, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Toilet Roll' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0034'), basePrice: 162, unit: 'piece', hsnCode: '34022090', gstRate: 18, moq: 10, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Harpic 500ml' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0039'), basePrice: 84, unit: 'piece', hsnCode: '34022090', gstRate: 18, moq: 10, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Lizol 500ml' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0043'), basePrice: 25, unit: 'piece', hsnCode: '33074900', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Odonil 50gm Cube' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0066'), basePrice: 52, unit: 'piece', hsnCode: '34013000', gstRate: 18, moq: 12, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Dettol Pump 200ml' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0074'), basePrice: 50, unit: 'can', hsnCode: '38089400', gstRate: 18, moq: 5, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Generic White Phenyl 5 Ltr' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0096'), basePrice: 20, unit: 'piece', hsnCode: '34029090', gstRate: 18, moq: 50, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Generic Urinal Screen' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0104'), basePrice: 46, unit: 'piece', hsnCode: '96031000', gstRate: 5, moq: 10, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Soft Broom Steel Pipe 300gm' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0110'), basePrice: 72, unit: 'piece', hsnCode: '96039000', gstRate: 18, moq: 5, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Wiper 21inch' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0127'), basePrice: 58, unit: 'piece', hsnCode: '68053000', gstRate: 18, moq: 10, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Scotch Brite' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0132'), basePrice: 92, unit: 'piece', hsnCode: '63079090', gstRate: 18, moq: 10, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Safety Mask' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0197'), basePrice: 560, unit: 'piece', hsnCode: '62113990', gstRate: 5, moq: 5, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Boiler Suit' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0203'), basePrice: 38, unit: 'pair', hsnCode: '39261090', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Hand Gloves Dotted' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0213'), basePrice: 215, unit: 'piece', hsnCode: '65119090', gstRate: 18, moq: 5, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Safety Helmet' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0246'), basePrice: 38, unit: 'piece', hsnCode: '68042290', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Bosch Cutting Wheel' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0279'), basePrice: 10, unit: 'piece', hsnCode: '68052000', gstRate: 18, moq: 50, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Emery Paper' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD0313'), basePrice: 28, unit: 'roll', hsnCode: '39199090', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Vendor Rate Cards — Sharma Suppliers: ${vendorRateCardsSharma.length}`);
+
   // ══════════════════════════════════════════════════════════════════════════
   // ESCROW WALLETS (5)
   // ══════════════════════════════════════════════════════════════════════════
+
+  // Escrow Wallet for TradeNXT Platform (HQ)
+  await EscrowWallet.create({
+    ownerType: 'platform',
+    ownerId: null,
+    ownerRef: null,
+    ownerName: 'TradeNXT Platform',
+    branchId: null,
+    balance: 1250000,
+    holdAmount: 0,
+    isActive: true,
+    bankAccounts: []
+  });
 
   // Escrow Wallet for Sharma Suppliers vendor
   await EscrowWallet.create({
@@ -1294,7 +1499,7 @@ const run = async () => {
     ownerId: sharmaSuppliersVendor._id,
     ownerRef: 'Vendor',
     ownerName: 'Akshay',
-    balance: 0,
+    balance: 187450,
     holdAmount: 0,
     isActive: true,
     bankAccounts: [{
@@ -1311,18 +1516,18 @@ const run = async () => {
 
   // Escrow Wallets for Pranshu's Company - one per entity (HQ + 5 branches)
   await EscrowWallet.create([
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (HQ)",         branchId: null,                  balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Mumbai)",     branchId: pranshuMumbai._id,     balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Hyderabad)",  branchId: pranshuHyderabad._id,  balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Chennai)",    branchId: pranshuChennai._id,    balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Bengaluru)",  branchId: pranshuBengaluru._id,  balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Kolkata)",    branchId: pranshuKolkata._id,    balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (HQ)", branchId: null, balance: 234750, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Mumbai)", branchId: pranshuMumbai._id, balance: 162300, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Hyderabad)", branchId: pranshuHyderabad._id, balance: 198600, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Chennai)", branchId: pranshuChennai._id, balance: 143250, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Bengaluru)", branchId: pranshuBengaluru._id, balance: 217800, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: pranshuMain._id, ownerRef: 'Customer', ownerName: "Pranshu's Company (Kolkata)", branchId: pranshuKolkata._id, balance: 125500, holdAmount: 0, isActive: true, bankAccounts: [] },
   ]);
 
   // Escrow Wallets for Nexus Trading Co. - one per entity (HQ + branch)
   await EscrowWallet.create([
-    { ownerType: 'client', ownerId: nexusMain._id, ownerRef: 'Customer', ownerName: 'Nexus Trading Co. (HQ)', branchId: null, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] },
-    { ownerType: 'client', ownerId: nexusMain._id, ownerRef: 'Customer', ownerName: 'Nexus Trading Co. (Indore)', branchId: nexusIndore._id, balance: 0, holdAmount: 0, isActive: true, bankAccounts: [] }
+    { ownerType: 'client', ownerId: nexusMain._id, ownerRef: 'Customer', ownerName: 'Nexus Trading Co. (HQ)', branchId: null, balance: 245000, holdAmount: 0, isActive: true, bankAccounts: [] },
+    { ownerType: 'client', ownerId: nexusMain._id, ownerRef: 'Customer', ownerName: 'Nexus Trading Co. (Indore)', branchId: nexusIndore._id, balance: 178900, holdAmount: 0, isActive: true, bankAccounts: [] }
   ]);
 
   // Escrow Wallet for Gupta Office Solutions vendor
@@ -1331,7 +1536,7 @@ const run = async () => {
     ownerId: guptaOfficeVendor._id,
     ownerRef: 'Vendor',
     ownerName: 'Rajesh',
-    balance: 0,
+    balance: 213400,
     holdAmount: 0,
     isActive: true,
     bankAccounts: [{
@@ -1351,14 +1556,14 @@ const run = async () => {
   // ══════════════════════════════════════════════════════════════════════════
 
   await InvoiceSetting.create([
-    { customerId: pranshuMain._id,       paymentTerms: 'Net 30',    isActive: true },
-    { customerId: pranshuMumbai._id,     paymentTerms: 'Immediate', isActive: true },
-    { customerId: pranshuHyderabad._id,  paymentTerms: 'Net 30',    isActive: true },
-    { customerId: pranshuChennai._id,    paymentTerms: 'Net 30',    isActive: true },
-    { customerId: pranshuBengaluru._id,  paymentTerms: 'Net 15',    isActive: true },
-    { customerId: pranshuKolkata._id,    paymentTerms: 'Net 30',    isActive: true },
-    { customerId: nexusMain._id,         paymentTerms: 'Net 45',    isActive: true },
-    { customerId: nexusIndore._id,       paymentTerms: 'Net 30',    isActive: true }
+    { customerId: pranshuMain._id, paymentTerms: 'Net 30', isActive: true },
+    { customerId: pranshuMumbai._id, paymentTerms: 'Immediate', isActive: true },
+    { customerId: pranshuHyderabad._id, paymentTerms: 'Net 30', isActive: true },
+    { customerId: pranshuChennai._id, paymentTerms: 'Net 30', isActive: true },
+    { customerId: pranshuBengaluru._id, paymentTerms: 'Net 15', isActive: true },
+    { customerId: pranshuKolkata._id, paymentTerms: 'Net 30', isActive: true },
+    { customerId: nexusMain._id, paymentTerms: 'Net 45', isActive: true },
+    { customerId: nexusIndore._id, paymentTerms: 'Net 30', isActive: true }
   ]);
 
   console.log('📋 Invoice Settings: 8 (one per customer/branch)');
@@ -1369,7 +1574,7 @@ const run = async () => {
     ownerId: capitalFacilitiesVendor._id,
     ownerRef: 'Vendor',
     ownerName: 'Manish',
-    balance: 0,
+    balance: 156750,
     holdAmount: 0,
     isActive: true,
     bankAccounts: [{
@@ -1384,7 +1589,7 @@ const run = async () => {
     }]
   });
 
-  console.log('Escrow Wallets: 11 (3 vendors + 6 Pranshu + 2 Nexus)');
+  console.log('Escrow Wallets: 12 (1 platform + 3 vendors + 6 Pranshu + 2 Nexus)');
 
   // ══════════════════════════════════════════════════════════════════════════
   // BUDGETS (3)
@@ -1425,38 +1630,38 @@ const run = async () => {
   await CategoryMargin.create([
     { categoryId: categories.find(c => c.categoryId === 'EP-0013')._id, categoryName: 'Electrical Products', marginMin: 8, marginMax: 15, marginDefault: 10, floorMin: 3, isActive: true, updatedBy: adminId0 },
     { categoryId: categories.find(c => c.categoryId === 'HP-0005')._id, categoryName: 'Hand Wash & Phenyls', marginMin: 8, marginMax: 15, marginDefault: 10, floorMin: 3, isActive: true, updatedBy: adminId0 },
-    { categoryId: categories.find(c => c.categoryId === 'SF-0021')._id, categoryName: 'Safety Equipment',    marginMin: 8, marginMax: 15, marginDefault: 15, floorMin: 3, isActive: true, updatedBy: adminId0 },
-    { categoryId: categories.find(c => c.categoryId === 'CH-0001')._id, categoryName: 'Chemicals',           marginMin: 5, marginMax: 20, marginDefault: 12, floorMin: 3, isActive: true, updatedBy: adminId0 },
-    { categoryId: categories.find(c => c.categoryId === 'PT-0001')._id, categoryName: 'Power Tools',         marginMin: 10, marginMax: 25, marginDefault: 18, floorMin: 5, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'SF-0021')._id, categoryName: 'Safety Equipment', marginMin: 8, marginMax: 15, marginDefault: 15, floorMin: 3, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'CH-0001')._id, categoryName: 'Chemicals', marginMin: 5, marginMax: 20, marginDefault: 12, floorMin: 3, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'PT-0001')._id, categoryName: 'Power Tools', marginMin: 10, marginMax: 25, marginDefault: 18, floorMin: 5, isActive: true, updatedBy: adminId0 },
   ]);
 
   const prodBySku = (sku) => products.find(p => p.sku === sku);
 
   await ItemMarginOverride.create([
-    { productId: prodBySku('PRD0261')._id, overrideMargin: 20,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0341')._id, overrideMargin: 17,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0262')._id, overrideMargin: 30,  skipMrpCap: true,  reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0261')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0341')._id, overrideMargin: 17, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0262')._id, overrideMargin: 30, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
     { productId: prodBySku('PRD0296')._id, overrideMargin: 100, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0011')._id, overrideMargin: 22,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0043')._id, overrideMargin: 18,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0074')._id, overrideMargin: 12,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0104')._id, overrideMargin: 8,   skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0127')._id, overrideMargin: 25,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0149')._id, overrideMargin: 15,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0163')._id, overrideMargin: 20,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0175')._id, overrideMargin: 10,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0197')._id, overrideMargin: 14,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0213')._id, overrideMargin: 18,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0225')._id, overrideMargin: 22,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0247')._id, overrideMargin: 28,  skipMrpCap: true,  reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0275')._id, overrideMargin: 16,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0309')._id, overrideMargin: 12,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0325')._id, overrideMargin: 10,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0334')._id, overrideMargin: 35,  skipMrpCap: true,  reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0023')._id, overrideMargin: 9,   skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0057')._id, overrideMargin: 20,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0183')._id, overrideMargin: 22,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0352')._id, overrideMargin: 19,  skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0011')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0043')._id, overrideMargin: 18, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0074')._id, overrideMargin: 12, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0104')._id, overrideMargin: 8, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0127')._id, overrideMargin: 25, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0149')._id, overrideMargin: 15, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0163')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0175')._id, overrideMargin: 10, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0197')._id, overrideMargin: 14, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0213')._id, overrideMargin: 18, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0225')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0247')._id, overrideMargin: 28, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0275')._id, overrideMargin: 16, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0309')._id, overrideMargin: 12, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0325')._id, overrideMargin: 10, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0334')._id, overrideMargin: 35, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0023')._id, overrideMargin: 9, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0057')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0183')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD0352')._id, overrideMargin: 19, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
   ]);
 
   console.log('📊 CategoryMargins: 5 | ItemMarginOverrides: 24');
@@ -1485,7 +1690,7 @@ const run = async () => {
   const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60, 'Immediate': 0 };
   // Returns a random Date between two dates
   const rndDate = (from, to) => new Date(from.getTime() + Math.random() * (to.getTime() - from.getTime()));
-  const JAN1  = new Date('2026-01-01T08:00:00.000Z');
+  const JAN1 = new Date('2026-01-01T08:00:00.000Z');
   const TODAY = new Date('2026-07-20T18:00:00.000Z');
 
   const MarginEngine = require('../src/services/marginEngine');
@@ -1495,18 +1700,18 @@ const run = async () => {
     let subtotal = 0, totalDiscount = 0, taxableAmount = 0, gstTotal = 0, grandTotal = 0;
     const items = [];
     for (const { prod, qty } of lines) {
-      const vendorPrice  = prod.pricing.basePrice;
-      const mrResult     = await MarginEngine.calculate(prod._id, vendorPrice);
+      const vendorPrice = prod.pricing.basePrice;
+      const mrResult = await MarginEngine.calculate(prod._id, vendorPrice);
       // Use displayPrice if margin engine returns one, else fall back to basePrice
-      const unitPrice    = (!mrResult.suppressed && mrResult.displayPrice) ? mrResult.displayPrice : vendorPrice;
-      const discAmt      = 0;
-      const taxable      = parseFloat((unitPrice * qty).toFixed(2));
-      const gstAmt       = parseFloat((taxable * prod.pricing.gstRate / 100).toFixed(2));
-      const total        = parseFloat((taxable + gstAmt).toFixed(2));
-      subtotal      += taxable;
+      const unitPrice = (!mrResult.suppressed && mrResult.displayPrice) ? mrResult.displayPrice : vendorPrice;
+      const discAmt = 0;
+      const taxable = parseFloat((unitPrice * qty).toFixed(2));
+      const gstAmt = parseFloat((taxable * prod.pricing.gstRate / 100).toFixed(2));
+      const total = parseFloat((taxable + gstAmt).toFixed(2));
+      subtotal += taxable;
       taxableAmount += taxable;
-      gstTotal      += gstAmt;
-      grandTotal    += total;
+      gstTotal += gstAmt;
+      grandTotal += total;
       items.push({
         productId: prod._id, sku: prod.sku, name: prod.name,
         quantity: qty, unitPrice, discountPercent: 0, discountAmount: discAmt,
@@ -1523,17 +1728,17 @@ const run = async () => {
   const consolidatedMap = {}; // key: gstin|fallback -> invoiceDoc
   const upsertConsolidated = async ({ hqId, branchId, billingEntity, paymentTerms, cycleDays, orderDoc, singleInvoiceDoc, items, totals, placedDate, adminId }) => {
     const gstin = billingEntity?.gstin || billingEntity?.gstNumber || null;
-    const key   = branchId ? `${branchId}` : `${hqId}-hq`;
+    const key = branchId ? `${branchId}` : `${hqId}-hq`;
 
     const billingAddress = billingEntity?.billToAddress?.addressLine1 ? {
-      branchName:   billingEntity.companyName || '',
+      branchName: billingEntity.companyName || '',
       addressLine1: billingEntity.billToAddress.addressLine1 || '',
       addressLine2: billingEntity.billToAddress.addressLine2 || '',
-      city:         billingEntity.billToAddress.city         || '',
-      state:        billingEntity.billToAddress.state        || '',
-      pincode:      billingEntity.billToAddress.pincode      || '',
-      country:      'India',
-      gstin:        billingEntity.gstin || billingEntity.gstNumber || '',
+      city: billingEntity.billToAddress.city || '',
+      state: billingEntity.billToAddress.state || '',
+      pincode: billingEntity.billToAddress.pincode || '',
+      country: 'India',
+      gstin: billingEntity.gstin || billingEntity.gstNumber || '',
       gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
     } : {};
 
@@ -1566,12 +1771,12 @@ const run = async () => {
       if (!alreadyLinked) {
         existing.items.push(...items);
         existing.orderIds.push(orderDoc._id);
-        existing.amount               = parseFloat((existing.amount                    + totals.grandTotal).toFixed(2));
-        existing.totals.subtotal      = parseFloat((existing.totals.subtotal      + totals.subtotal).toFixed(2));
+        existing.amount = parseFloat((existing.amount + totals.grandTotal).toFixed(2));
+        existing.totals.subtotal = parseFloat((existing.totals.subtotal + totals.subtotal).toFixed(2));
         existing.totals.totalDiscount = parseFloat((existing.totals.totalDiscount + totals.totalDiscount).toFixed(2));
         existing.totals.taxableAmount = parseFloat((existing.totals.taxableAmount + totals.taxableAmount).toFixed(2));
-        existing.totals.gstTotal      = parseFloat((existing.totals.gstTotal      + totals.gstTotal).toFixed(2));
-        existing.totals.grandTotal    = parseFloat((existing.totals.grandTotal    + totals.grandTotal).toFixed(2));
+        existing.totals.gstTotal = parseFloat((existing.totals.gstTotal + totals.gstTotal).toFixed(2));
+        existing.totals.grandTotal = parseFloat((existing.totals.grandTotal + totals.grandTotal).toFixed(2));
         existing.notes = `Consolidated invoice · ${existing.orderIds.length} orders`;
         await existing.save();
       }
@@ -1594,10 +1799,10 @@ const run = async () => {
     }
   };
 
-    // Full order creation helper
+  // Full order creation helper
   const createOrder = async ({ num, placedByEmail, custId, branchId, hqId, billingEntity, vendor, lines, orderDate, paymentTerms }) => {
     const placedBy = userByEmail(placedByEmail);
-    const adminId  = userByEmail('admin@tradenxt.com');
+    const adminId = userByEmail('admin@tradenxt.com');
     const { items, totals } = await buildItems(lines);
     const cycleDays = TERMS_DAYS[paymentTerms] ?? 30;
     const deliveryDate = new Date(orderDate);
@@ -1605,7 +1810,7 @@ const run = async () => {
 
     // Billing + shipping address snapshot from billingEntity
     const ba = billingEntity.billToAddress || {};
-    const billingAddress = { addressLine1: ba.addressLine1||'', addressLine2: ba.addressLine2||'', city: ba.city||'', state: ba.state||'', pincode: ba.pincode||'', country: 'India' };
+    const billingAddress = { addressLine1: ba.addressLine1 || '', addressLine2: ba.addressLine2 || '', city: ba.city || '', state: ba.state || '', pincode: ba.pincode || '', country: 'India' };
     const shippingAddress = { ...billingAddress };
 
     // 1. Order
@@ -1634,10 +1839,10 @@ const run = async () => {
       createdAt: orderDate,
       updatedAt: deliveryDate,
       timeline: [
-        { status: 'approved',    timestamp: orderDate,    updatedBy: adminId, comments: 'Order approved' },
-        { status: 'processing',  timestamp: new Date(orderDate.getTime() + 86400000), updatedBy: adminId, comments: 'Processing' },
-        { status: 'shipped',     timestamp: new Date(orderDate.getTime() + 86400000 * 3), updatedBy: adminId, comments: 'Shipped' },
-        { status: 'delivered',   timestamp: deliveryDate, updatedBy: adminId, comments: 'Delivered' }
+        { status: 'approved', timestamp: orderDate, updatedBy: adminId, comments: 'Order approved' },
+        { status: 'processing', timestamp: new Date(orderDate.getTime() + 86400000), updatedBy: adminId, comments: 'Processing' },
+        { status: 'shipped', timestamp: new Date(orderDate.getTime() + 86400000 * 3), updatedBy: adminId, comments: 'Shipped' },
+        { status: 'delivered', timestamp: deliveryDate, updatedBy: adminId, comments: 'Delivered' }
       ]
     });
 
@@ -1647,14 +1852,14 @@ const run = async () => {
       challanDate: deliveryDate,
       challanType: 'Sale',
       deliverTo: {
-        branchName:   billingEntity.companyName || billingEntity.branchName || '',
+        branchName: billingEntity.companyName || billingEntity.branchName || '',
         addressLine1: ba.addressLine1 || '',
         addressLine2: ba.addressLine2 || '',
-        city:         ba.city         || '',
-        state:        ba.state        || '',
-        pincode:      ba.pincode      || '',
-        country:      'India',
-        gstin:        billingEntity.gstin || billingEntity.gstNumber || '',
+        city: ba.city || '',
+        state: ba.state || '',
+        pincode: ba.pincode || '',
+        country: 'India',
+        gstin: billingEntity.gstin || billingEntity.gstNumber || '',
         gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
       },
       placeOfSupply: ba.state || '',
@@ -1681,14 +1886,14 @@ const run = async () => {
       items: items.map(it => ({ ...it, challanNumber: challan.challanNumber })),
       totals,
       billingAddress: {
-        branchName:   billingEntity.companyName || '',
+        branchName: billingEntity.companyName || '',
         addressLine1: ba.addressLine1 || '',
         addressLine2: ba.addressLine2 || '',
-        city:         ba.city         || '',
-        state:        ba.state        || '',
-        pincode:      ba.pincode      || '',
-        country:      'India',
-        gstin:        billingEntity.gstin || billingEntity.gstNumber || '',
+        city: ba.city || '',
+        state: ba.state || '',
+        pincode: ba.pincode || '',
+        country: 'India',
+        gstin: billingEntity.gstin || billingEntity.gstNumber || '',
         gstTradeName: billingEntity.gstTradeName || billingEntity.companyName || ''
       },
       shippingAddress,
@@ -1711,7 +1916,7 @@ const run = async () => {
 
     // 6. ClientPayment — generated per consolidated invoice after all orders seeded (see post-seed pass below)
     // vendorPrice for vendor-side docs = sum of product base prices
-    const vendorPrice   = parseFloat(items.reduce((s, it) => {
+    const vendorPrice = parseFloat(items.reduce((s, it) => {
       const prod = products.find(p => p._id.toString() === it.productId.toString());
       return s + (prod?.pricing?.basePrice || it.unitPrice) * it.quantity;
     }, 0).toFixed(2));
@@ -1724,31 +1929,31 @@ const run = async () => {
       orderId: order._id,
       vendorId: vendor._id,
       items: items.map(it => ({
-        productId:   it.productId,
+        productId: it.productId,
         productName: it.name,
-        sku:         it.sku,
-        quantity:    it.quantity,
-        unit:        'pcs',
-        unitPrice:   parseFloat((it.unitPrice * 0.85).toFixed(2)),
-        totalPrice:  parseFloat((it.unitPrice * 0.85 * it.quantity).toFixed(2))
+        sku: it.sku,
+        quantity: it.quantity,
+        unit: 'pcs',
+        unitPrice: parseFloat((it.unitPrice * 0.85).toFixed(2)),
+        totalPrice: parseFloat((it.unitPrice * 0.85 * it.quantity).toFixed(2))
       })),
-      totalAmount:         vendorPrice,
-      vendorStatus:        'delivered',
-      assignedAt:          orderDate,
-      acknowledgedAt:      new Date(orderDate.getTime() + 30 * 60 * 1000),
-      acceptedAt:          new Date(orderDate.getTime() + 60 * 60 * 1000),
+      totalAmount: vendorPrice,
+      vendorStatus: 'delivered',
+      assignedAt: orderDate,
+      acknowledgedAt: new Date(orderDate.getTime() + 30 * 60 * 1000),
+      acceptedAt: new Date(orderDate.getTime() + 60 * 60 * 1000),
       expectedDeliveryDate: deliveryDate,
-      actualDeliveryDate:  deliveryDate,
-      tatDays:             vendor.leadTimeDays,
-      slaStatus:           'on_time',
+      actualDeliveryDate: deliveryDate,
+      tatDays: vendor.leadTimeDays,
+      slaStatus: 'on_time',
       deliveryAddress: {
-        branchName:   billingEntity.companyName || '',
+        branchName: billingEntity.companyName || '',
         addressLine1: ba.addressLine1 || '',
         addressLine2: ba.addressLine2 || '',
-        city:         ba.city         || '',
-        state:        ba.state        || '',
-        pincode:      ba.pincode      || '',
-        country:      'India'
+        city: ba.city || '',
+        state: ba.state || '',
+        pincode: ba.pincode || '',
+        country: 'India'
       },
       performanceMetrics: { acknowledgmentTime: 30, acceptanceTime: 60, fulfillmentTime: vendor.leadTimeDays, onTimeDelivery: true },
       isActive: true
@@ -1758,48 +1963,47 @@ const run = async () => {
     const vendorInvoiceDue = new Date(deliveryDate);
     vendorInvoiceDue.setDate(vendorInvoiceDue.getDate() + (vendor.creditDays || 30));
     const vendorInvoice = await Invoice.create({
-      invoiceType:    'single',
+      invoiceType: 'single',
       isVendorInvoice: true,
-      vendorId:       vendor._id,
-      vendorOrderId:  vendorOrder._id,
-      orderId:        order._id,
-      invoiceDate:    deliveryDate,
-      dueDate:        vendorInvoiceDue,
-      amount:         vendorPrice,
-      paymentTerms:   'Net 30',
+      vendorId: vendor._id,
+      vendorOrderId: vendorOrder._id,
+      orderId: order._id,
+      invoiceDate: deliveryDate,
+      dueDate: vendorInvoiceDue,
+      amount: vendorPrice,
+      paymentTerms: 'Net 30',
       items: items.map(it => ({
-        productId:     it.productId,
-        sku:           it.sku,
-        name:          it.name,
-        quantity:      it.quantity,
-        unitPrice:     parseFloat((it.unitPrice * 0.85).toFixed(2)),
+        productId: it.productId,
+        sku: it.sku,
+        name: it.name,
+        quantity: it.quantity,
+        unitPrice: parseFloat((it.unitPrice * 0.85).toFixed(2)),
         discountAmount: 0,
         taxableAmount: parseFloat((it.unitPrice * 0.85 * it.quantity).toFixed(2)),
-        gstRate:       it.gstRate,
-        gstAmount:     parseFloat((it.unitPrice * 0.85 * it.quantity * it.gstRate / 100).toFixed(2)),
-        totalAmount:   parseFloat((it.unitPrice * 0.85 * it.quantity * (1 + it.gstRate / 100)).toFixed(2)),
+        gstRate: it.gstRate,
+        gstAmount: parseFloat((it.unitPrice * 0.85 * it.quantity * it.gstRate / 100).toFixed(2)),
+        totalAmount: parseFloat((it.unitPrice * 0.85 * it.quantity * (1 + it.gstRate / 100)).toFixed(2)),
         challanNumber: challan.challanNumber
       })),
       totals: {
-        subtotal:      vendorPrice,
+        subtotal: vendorPrice,
         totalDiscount: 0,
         taxableAmount: vendorPrice,
-        gstTotal:      parseFloat((vendorPrice * 0.18).toFixed(2)),
-        grandTotal:    parseFloat((vendorPrice * 1.18).toFixed(2))
+        gstTotal: parseFloat((vendorPrice * 0.18).toFixed(2)),
+        grandTotal: parseFloat((vendorPrice * 1.18).toFixed(2))
       },
       billingAddress: {
-        branchName:   vendor.companyName,
+        branchName: vendor.companyName,
         addressLine1: vendor.address?.addressLine1 || '',
-        city:         vendor.address?.city         || '',
-        state:        vendor.address?.state        || '',
-        pincode:      vendor.address?.pincode      || '',
-        country:      'India',
-        gstin:        vendor.gstin || ''
+        city: vendor.address?.city || '',
+        state: vendor.address?.state || '',
+        pincode: vendor.address?.pincode || '',
+        country: 'India',
+        gstin: vendor.gstin || ''
       },
-      generatedBy:          adminId,
-      status:               'sent',
+      generatedBy: adminId,
+      status: 'sent',
       deliveryChallanNumber: challan.challanNumber,
-      threeWayMatch: { status: 'matched', matchedAt: deliveryDate, matchScore: 100 },
       notes: `Vendor invoice for order ${order.orderNumber}`
     });
 
@@ -1807,15 +2011,15 @@ const run = async () => {
     const settlementDate = new Date(deliveryDate);
     settlementDate.setDate(settlementDate.getDate() + (vendor.creditDays || 30));
     const vendorPayment = await VendorPayment.create({
-      orderId:          order._id,
-      vendorId:         vendor._id,
-      vendorOrderId:    vendorOrder._id,
+      orderId: order._id,
+      vendorId: vendor._id,
+      vendorOrderId: vendorOrder._id,
       vendorPrice,
       platformFeePercent: 2,
-      platformFeeAmount:  parseFloat((vendorPrice * 0.02).toFixed(2)),
-      netPayable:         parseFloat((vendorPrice * 0.98).toFixed(2)),
-      gstOnFee:           parseFloat((vendorPrice * 0.02 * 0.18).toFixed(2)),
-      status:             'delivery_confirmed',
+      platformFeeAmount: parseFloat((vendorPrice * 0.02).toFixed(2)),
+      netPayable: parseFloat((vendorPrice * 0.98).toFixed(2)),
+      gstOnFee: parseFloat((vendorPrice * 0.02 * 0.18).toFixed(2)),
+      status: 'delivery_confirmed',
       settlementDate,
       notes: `Payable for vendor order ${vendorOrder.vendorOrderNumber}`
     });
@@ -1827,16 +2031,16 @@ const run = async () => {
       vendorWallet.holdAmount = parseFloat((vendorWallet.holdAmount + netPayable).toFixed(2));
       await vendorWallet.save();
       await WalletTransaction.create({
-        walletId:        vendorWallet._id,
-        type:            'hold',
-        amount:          netPayable,
-        balanceAfter:    vendorWallet.balance,
-        description:     `Payable held for order ${order.orderNumber} — ${vendor.companyName}`,
-        referenceType:   'vendor_settlement',
-        referenceId:     order._id,
-        approvalStatus:  'pending',
-        paymentMode:     'bank_transfer',
-        initiatedBy:     adminId
+        walletId: vendorWallet._id,
+        type: 'hold',
+        amount: netPayable,
+        balanceAfter: vendorWallet.balance,
+        description: `Payable held for order ${order.orderNumber} — ${vendor.companyName}`,
+        referenceType: 'vendor_settlement',
+        referenceId: order._id,
+        approvalStatus: 'pending',
+        paymentMode: 'bank_transfer',
+        initiatedBy: adminId
       });
     }
 
@@ -3064,134 +3268,608 @@ const run = async () => {
   console.log('Orders 96-100 seeded');
 
   // ══════════════════════════════════════════════════════════════════════════
-  // ORDERS 101–106  — New branches (Chennai, Bengaluru, Kolkata) · 2 each
+  // ORDERS 101–105  (Jul 2026 · new branches · Chennai, Bengaluru, Kolkata)
   // ══════════════════════════════════════════════════════════════════════════
 
+  // Order 101 — Chennai branch admin · Sharma Suppliers · Jul
   await createOrder({
     placedByEmail: 'branch.chennai@pranshu.com',
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
-    billingEntity: pranshuChennai, vendor: sharmaSuppliersVendor,
+    billingEntity: pranshuChennai,
+    vendor: sharmaSuppliersVendor,
     lines: [{ prod: p('PRD0039'), qty: 5 }, { prod: p('PRD0132'), qty: 3 }, { prod: p('PRD0213'), qty: 4 }],
     orderDate: rndDate(new Date('2026-07-05T08:00:00Z'), new Date('2026-07-12T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
 
+  // Order 102 — Chennai central admin · Gupta Office · Jul
   await createOrder({
     placedByEmail: 'central.chennai@pranshu.com',
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
-    billingEntity: pranshuChennai, vendor: guptaOfficeVendor,
+    billingEntity: pranshuChennai,
+    vendor: guptaOfficeVendor,
     lines: [{ prod: p('PRD0197'), qty: 6 }, { prod: p('PRD0066'), qty: 4 }, { prod: p('PRD0104'), qty: 2 }],
     orderDate: rndDate(new Date('2026-07-10T08:00:00Z'), new Date('2026-07-16T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
 
+  // Order 103 — Bengaluru branch admin · Sharma Suppliers · Jul
   await createOrder({
     placedByEmail: 'branch.blr@pranshu.com',
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
-    billingEntity: pranshuBengaluru, vendor: sharmaSuppliersVendor,
+    billingEntity: pranshuBengaluru,
+    vendor: sharmaSuppliersVendor,
     lines: [{ prod: p('PRD0247'), qty: 2 }, { prod: p('PRD0203'), qty: 8 }, { prod: p('PRD0043'), qty: 5 }],
     orderDate: rndDate(new Date('2026-07-06T08:00:00Z'), new Date('2026-07-13T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
 
+  // Order 104 — Bengaluru central admin · Gupta Office · Jul
   await createOrder({
     placedByEmail: 'central.blr@pranshu.com',
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
-    billingEntity: pranshuBengaluru, vendor: guptaOfficeVendor,
+    billingEntity: pranshuBengaluru,
+    vendor: guptaOfficeVendor,
     lines: [{ prod: p('PRD0011'), qty: 3 }, { prod: p('PRD0212'), qty: 7 }, { prod: p('PRD0074'), qty: 4 }],
     orderDate: rndDate(new Date('2026-07-12T08:00:00Z'), new Date('2026-07-17T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
 
+  // Order 105 — Kolkata branch admin · Sharma Suppliers · Jul
   await createOrder({
     placedByEmail: 'branch.kol@pranshu.com',
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
-    billingEntity: pranshuKolkata, vendor: sharmaSuppliersVendor,
+    billingEntity: pranshuKolkata,
+    vendor: sharmaSuppliersVendor,
     lines: [{ prod: p('PRD0023'), qty: 10 }, { prod: p('PRD0110'), qty: 3 }, { prod: p('PRD0214'), qty: 5 }],
     orderDate: rndDate(new Date('2026-07-07T08:00:00Z'), new Date('2026-07-14T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
 
-  console.log('Orders 101-106 seeded');
+  console.log('Orders 101-105 seeded');
 
   // ══════════════════════════════════════════════════════════════════════════
-  // ORDERS 107–133  — 9 more orders each for Chennai, Bengaluru, Kolkata central admins
+  // ORDERS 106–110  (Jan–Apr 2026 · Chennai central admin · mixed vendors)
   // ══════════════════════════════════════════════════════════════════════════
 
-  // ── Chennai central admin ── (9 orders)
-  await createOrder({ placedByEmail: 'central.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0011'), qty: 3 }, { prod: p('PRD0043'), qty: 6 }, { prod: p('PRD0096'), qty: 4 }], orderDate: rndDate(new Date('2026-01-10T08:00:00Z'), new Date('2026-01-17T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'central.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0023'), qty: 8 }, { prod: p('PRD0110'), qty: 5 }, { prod: p('PRD0203'), qty: 3 }], orderDate: rndDate(new Date('2026-02-05T08:00:00Z'), new Date('2026-02-12T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'central.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0039'), qty: 4 }, { prod: p('PRD0074'), qty: 7 }, { prod: p('PRD0132'), qty: 2 }], orderDate: rndDate(new Date('2026-03-01T08:00:00Z'), new Date('2026-03-08T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'central.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0057'), qty: 5 }, { prod: p('PRD0114'), qty: 3 }, { prod: p('PRD0212'), qty: 6 }], orderDate: rndDate(new Date('2026-03-22T08:00:00Z'), new Date('2026-03-29T18:00:00Z')), paymentTerms: 'Net 30' });
+  // Order 106 — Chennai central admin · Sharma Suppliers · Jan
+  await createOrder({
+    placedByEmail: 'central.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0011'), qty: 3 }, { prod: p('PRD0043'), qty: 6 }, { prod: p('PRD0096'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-01-10T08:00:00Z'), new Date('2026-01-17T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 107 — Chennai central admin · Gupta Office · Feb
+  await createOrder({
+    placedByEmail: 'central.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0023'), qty: 8 }, { prod: p('PRD0110'), qty: 5 }, { prod: p('PRD0203'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-02-05T08:00:00Z'), new Date('2026-02-12T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 108 — Chennai central admin · Sharma Suppliers · Mar
+  await createOrder({
+    placedByEmail: 'central.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0039'), qty: 4 }, { prod: p('PRD0074'), qty: 7 }, { prod: p('PRD0132'), qty: 2 }],
+    orderDate: rndDate(new Date('2026-03-01T08:00:00Z'), new Date('2026-03-08T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 109 — Chennai central admin · Gupta Office · Mar
+  await createOrder({
+    placedByEmail: 'central.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0057'), qty: 5 }, { prod: p('PRD0114'), qty: 3 }, { prod: p('PRD0212'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-03-22T08:00:00Z'), new Date('2026-03-29T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 110 — Chennai central admin · Sharma Suppliers · Apr
+  await createOrder({
+    placedByEmail: 'central.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0066'), qty: 4 }, { prod: p('PRD0104'), qty: 5 }, { prod: p('PRD0198'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-04-15T08:00:00Z'), new Date('2026-04-22T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
   console.log('Orders 106-110 seeded');
-  await createOrder({ placedByEmail: 'central.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0066'), qty: 4 }, { prod: p('PRD0104'), qty: 5 }, { prod: p('PRD0198'), qty: 3 }], orderDate: rndDate(new Date('2026-04-15T08:00:00Z'), new Date('2026-04-22T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'central.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0087'), qty: 6 }, { prod: p('PRD0134'), qty: 4 }, { prod: p('PRD0213'), qty: 2 }], orderDate: rndDate(new Date('2026-05-08T08:00:00Z'), new Date('2026-05-15T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'central.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0099'), qty: 3 }, { prod: p('PRD0143'), qty: 5 }, { prod: p('PRD0214'), qty: 4 }], orderDate: rndDate(new Date('2026-06-02T08:00:00Z'), new Date('2026-06-09T18:00:00Z')), paymentTerms: 'Net 30' });
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 111–115  (May–Jun 2026 · Chennai central admin · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
 
-  // ── Bengaluru central admin ── (9 orders)
-  await createOrder({ placedByEmail: 'central.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0013'), qty: 4 }, { prod: p('PRD0044'), qty: 5 }, { prod: p('PRD0097'), qty: 3 }], orderDate: rndDate(new Date('2026-01-12T08:00:00Z'), new Date('2026-01-19T18:00:00Z')), paymentTerms: 'Net 15' });
-  await createOrder({ placedByEmail: 'central.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0025'), qty: 6 }, { prod: p('PRD0111'), qty: 4 }, { prod: p('PRD0204'), qty: 5 }], orderDate: rndDate(new Date('2026-02-08T08:00:00Z'), new Date('2026-02-15T18:00:00Z')), paymentTerms: 'Net 15' });
+  // Order 111 — Chennai central admin · Gupta Office · May
+  await createOrder({
+    placedByEmail: 'central.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0087'), qty: 6 }, { prod: p('PRD0134'), qty: 4 }, { prod: p('PRD0213'), qty: 2 }],
+    orderDate: rndDate(new Date('2026-05-08T08:00:00Z'), new Date('2026-05-15T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 112 — Chennai central admin · Sharma Suppliers · Jun
+  await createOrder({
+    placedByEmail: 'central.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0099'), qty: 3 }, { prod: p('PRD0143'), qty: 5 }, { prod: p('PRD0214'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-06-02T08:00:00Z'), new Date('2026-06-09T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 113 — Bengaluru central admin · Sharma Suppliers · Jan
+  await createOrder({
+    placedByEmail: 'central.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0013'), qty: 4 }, { prod: p('PRD0044'), qty: 5 }, { prod: p('PRD0097'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-01-12T08:00:00Z'), new Date('2026-01-19T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
+
+  // Order 114 — Bengaluru central admin · Gupta Office · Feb
+  await createOrder({
+    placedByEmail: 'central.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0025'), qty: 6 }, { prod: p('PRD0111'), qty: 4 }, { prod: p('PRD0204'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-02-08T08:00:00Z'), new Date('2026-02-15T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
+
+  // Order 115 — Bengaluru central admin · Sharma Suppliers · Mar
+  await createOrder({
+    placedByEmail: 'central.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0040'), qty: 3 }, { prod: p('PRD0075'), qty: 6 }, { prod: p('PRD0133'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-03-04T08:00:00Z'), new Date('2026-03-11T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
+
   console.log('Orders 111-115 seeded');
-  await createOrder({ placedByEmail: 'central.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0040'), qty: 3 }, { prod: p('PRD0075'), qty: 6 }, { prod: p('PRD0133'), qty: 4 }], orderDate: rndDate(new Date('2026-03-04T08:00:00Z'), new Date('2026-03-11T18:00:00Z')), paymentTerms: 'Net 15' });
-  await createOrder({ placedByEmail: 'central.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0058'), qty: 4 }, { prod: p('PRD0115'), qty: 5 }, { prod: p('PRD0215'), qty: 2 }], orderDate: rndDate(new Date('2026-03-25T08:00:00Z'), new Date('2026-04-01T18:00:00Z')), paymentTerms: 'Net 15' });
-  await createOrder({ placedByEmail: 'central.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0067'), qty: 5 }, { prod: p('PRD0105'), qty: 4 }, { prod: p('PRD0199'), qty: 6 }], orderDate: rndDate(new Date('2026-04-18T08:00:00Z'), new Date('2026-04-25T18:00:00Z')), paymentTerms: 'Net 15' });
-  await createOrder({ placedByEmail: 'central.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0088'), qty: 3 }, { prod: p('PRD0135'), qty: 7 }, { prod: p('PRD0216'), qty: 4 }], orderDate: rndDate(new Date('2026-05-11T08:00:00Z'), new Date('2026-05-18T18:00:00Z')), paymentTerms: 'Net 15' });
-  await createOrder({ placedByEmail: 'central.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0100'), qty: 5 }, { prod: p('PRD0144'), qty: 3 }, { prod: p('PRD0219'), qty: 4 }], orderDate: rndDate(new Date('2026-06-05T08:00:00Z'), new Date('2026-06-12T18:00:00Z')), paymentTerms: 'Net 15' });
 
-  console.log('Orders 116-120 seeded');
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 116–120  (Mar–Jun 2026 · Bengaluru central admin · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
 
-  // ── Kolkata central admin ── (9 orders)
-  await createOrder({ placedByEmail: 'central.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0014'), qty: 3 }, { prod: p('PRD0045'), qty: 5 }, { prod: p('PRD0098'), qty: 4 }], orderDate: rndDate(new Date('2026-01-15T08:00:00Z'), new Date('2026-01-22T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'central.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0027'), qty: 7 }, { prod: p('PRD0112'), qty: 3 }, { prod: p('PRD0205'), qty: 4 }], orderDate: rndDate(new Date('2026-02-10T08:00:00Z'), new Date('2026-02-17T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'central.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0041'), qty: 5 }, { prod: p('PRD0076'), qty: 4 }, { prod: p('PRD0136'), qty: 3 }], orderDate: rndDate(new Date('2026-03-07T08:00:00Z'), new Date('2026-03-14T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'central.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0059'), qty: 6 }, { prod: p('PRD0116'), qty: 4 }, { prod: p('PRD0217'), qty: 3 }], orderDate: rndDate(new Date('2026-03-28T08:00:00Z'), new Date('2026-04-04T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'central.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0068'), qty: 4 }, { prod: p('PRD0106'), qty: 6 }, { prod: p('PRD0200'), qty: 3 }], orderDate: rndDate(new Date('2026-04-20T08:00:00Z'), new Date('2026-04-27T18:00:00Z')), paymentTerms: 'Net 30' });
-  console.log('Orders 121-125 seeded');
-  await createOrder({ placedByEmail: 'central.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0089'), qty: 5 }, { prod: p('PRD0137'), qty: 3 }, { prod: p('PRD0218'), qty: 4 }], orderDate: rndDate(new Date('2026-05-14T08:00:00Z'), new Date('2026-05-21T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'central.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0101'), qty: 4 }, { prod: p('PRD0145'), qty: 5 }, { prod: p('PRD0223'), qty: 3 }], orderDate: rndDate(new Date('2026-06-08T08:00:00Z'), new Date('2026-06-15T18:00:00Z')), paymentTerms: 'Net 30' });
+  // Order 116 — Bengaluru central admin · Gupta Office · Mar
+  await createOrder({
+    placedByEmail: 'central.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0058'), qty: 4 }, { prod: p('PRD0115'), qty: 5 }, { prod: p('PRD0215'), qty: 2 }],
+    orderDate: rndDate(new Date('2026-03-25T08:00:00Z'), new Date('2026-04-01T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
 
+  // Order 117 — Bengaluru central admin · Sharma Suppliers · Apr
+  await createOrder({
+    placedByEmail: 'central.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0067'), qty: 5 }, { prod: p('PRD0105'), qty: 4 }, { prod: p('PRD0199'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-04-18T08:00:00Z'), new Date('2026-04-25T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
 
-  // ── Chennai branch admin ── (9 more = 10 total)
-  await createOrder({ placedByEmail: 'branch.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0015'), qty: 4 }, { prod: p('PRD0046'), qty: 6 }, { prod: p('PRD0102'), qty: 3 }], orderDate: rndDate(new Date('2026-01-18T08:00:00Z'), new Date('2026-01-25T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0028'), qty: 5 }, { prod: p('PRD0117'), qty: 4 }, { prod: p('PRD0206'), qty: 2 }], orderDate: rndDate(new Date('2026-02-14T08:00:00Z'), new Date('2026-02-21T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0042'), qty: 3 }, { prod: p('PRD0077'), qty: 5 }, { prod: p('PRD0138'), qty: 4 }], orderDate: rndDate(new Date('2026-03-10T08:00:00Z'), new Date('2026-03-17T18:00:00Z')), paymentTerms: 'Net 30' });
-  console.log('Orders 126-130 seeded');
-  await createOrder({ placedByEmail: 'branch.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0060'), qty: 6 }, { prod: p('PRD0118'), qty: 3 }, { prod: p('PRD0226'), qty: 5 }], orderDate: rndDate(new Date('2026-04-01T08:00:00Z'), new Date('2026-04-08T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0069'), qty: 4 }, { prod: p('PRD0107'), qty: 5 }, { prod: p('PRD0227'), qty: 3 }], orderDate: rndDate(new Date('2026-04-28T08:00:00Z'), new Date('2026-05-05T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0090'), qty: 3 }, { prod: p('PRD0139'), qty: 6 }, { prod: p('PRD0228'), qty: 4 }], orderDate: rndDate(new Date('2026-05-19T08:00:00Z'), new Date('2026-05-26T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.chennai@pranshu.com', custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id, billingEntity: pranshuChennai, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0103'), qty: 5 }, { prod: p('PRD0146'), qty: 3 }, { prod: p('PRD0229'), qty: 4 }], orderDate: rndDate(new Date('2026-06-12T08:00:00Z'), new Date('2026-06-19T18:00:00Z')), paymentTerms: 'Net 30' });
+  // Order 118 — Bengaluru central admin · Gupta Office · May
+  await createOrder({
+    placedByEmail: 'central.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0088'), qty: 3 }, { prod: p('PRD0135'), qty: 7 }, { prod: p('PRD0216'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-05-11T08:00:00Z'), new Date('2026-05-18T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
 
+  // Order 119 — Bengaluru central admin · Sharma Suppliers · Jun
+  await createOrder({
+    placedByEmail: 'central.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0100'), qty: 5 }, { prod: p('PRD0144'), qty: 3 }, { prod: p('PRD0219'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-06-05T08:00:00Z'), new Date('2026-06-12T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
 
-  // ── Bengaluru branch admin ── (9 more = 10 total)
-  await createOrder({ placedByEmail: 'branch.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0016'), qty: 5 }, { prod: p('PRD0047'), qty: 4 }, { prod: p('PRD0103'), qty: 3 }], orderDate: rndDate(new Date('2026-01-20T08:00:00Z'), new Date('2026-01-27T18:00:00Z')), paymentTerms: 'Net 15' });
-  console.log('Orders 131-135 seeded');
-  await createOrder({ placedByEmail: 'branch.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0029'), qty: 3 }, { prod: p('PRD0119'), qty: 6 }, { prod: p('PRD0207'), qty: 4 }], orderDate: rndDate(new Date('2026-02-17T08:00:00Z'), new Date('2026-02-24T18:00:00Z')), paymentTerms: 'Net 15' });
-  await createOrder({ placedByEmail: 'branch.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0044'), qty: 4 }, { prod: p('PRD0078'), qty: 5 }, { prod: p('PRD0140'), qty: 3 }], orderDate: rndDate(new Date('2026-03-13T08:00:00Z'), new Date('2026-03-20T18:00:00Z')), paymentTerms: 'Net 15' });
-  await createOrder({ placedByEmail: 'branch.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0061'), qty: 5 }, { prod: p('PRD0120'), qty: 3 }, { prod: p('PRD0232'), qty: 6 }], orderDate: rndDate(new Date('2026-04-04T08:00:00Z'), new Date('2026-04-11T18:00:00Z')), paymentTerms: 'Net 15' });
-  await createOrder({ placedByEmail: 'branch.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0070'), qty: 3 }, { prod: p('PRD0108'), qty: 5 }, { prod: p('PRD0233'), qty: 4 }], orderDate: rndDate(new Date('2026-05-01T08:00:00Z'), new Date('2026-05-08T18:00:00Z')), paymentTerms: 'Net 15' });
-  await createOrder({ placedByEmail: 'branch.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0091'), qty: 6 }, { prod: p('PRD0141'), qty: 4 }, { prod: p('PRD0234'), qty: 3 }], orderDate: rndDate(new Date('2026-05-22T08:00:00Z'), new Date('2026-05-29T18:00:00Z')), paymentTerms: 'Net 15' });
-  console.log('Orders 136-140 seeded');
-  await createOrder({ placedByEmail: 'branch.blr@pranshu.com', custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id, billingEntity: pranshuBengaluru, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0102'), qty: 4 }, { prod: p('PRD0146'), qty: 3 }, { prod: p('PRD0235'), qty: 5 }], orderDate: rndDate(new Date('2026-06-15T08:00:00Z'), new Date('2026-06-22T18:00:00Z')), paymentTerms: 'Net 15' });
-
-
-  // ── Kolkata branch admin ── (9 more = 10 total)
-  await createOrder({ placedByEmail: 'branch.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0017'), qty: 4 }, { prod: p('PRD0048'), qty: 5 }, { prod: p('PRD0103'), qty: 3 }], orderDate: rndDate(new Date('2026-01-22T08:00:00Z'), new Date('2026-01-29T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0030'), qty: 6 }, { prod: p('PRD0121'), qty: 3 }, { prod: p('PRD0208'), qty: 4 }], orderDate: rndDate(new Date('2026-02-20T08:00:00Z'), new Date('2026-02-27T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0045'), qty: 3 }, { prod: p('PRD0079'), qty: 5 }, { prod: p('PRD0141'), qty: 4 }], orderDate: rndDate(new Date('2026-03-16T08:00:00Z'), new Date('2026-03-23T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0062'), qty: 5 }, { prod: p('PRD0122'), qty: 4 }, { prod: p('PRD0238'), qty: 3 }], orderDate: rndDate(new Date('2026-04-07T08:00:00Z'), new Date('2026-04-14T18:00:00Z')), paymentTerms: 'Net 30' });
-  console.log('Orders 141-145 seeded');
-  await createOrder({ placedByEmail: 'branch.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0071'), qty: 4 }, { prod: p('PRD0109'), qty: 3 }, { prod: p('PRD0239'), qty: 5 }], orderDate: rndDate(new Date('2026-05-04T08:00:00Z'), new Date('2026-05-11T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0092'), qty: 6 }, { prod: p('PRD0142'), qty: 4 }, { prod: p('PRD0240'), qty: 3 }], orderDate: rndDate(new Date('2026-05-25T08:00:00Z'), new Date('2026-06-01T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0103'), qty: 3 }, { prod: p('PRD0147'), qty: 5 }, { prod: p('PRD0241'), qty: 4 }], orderDate: rndDate(new Date('2026-06-18T08:00:00Z'), new Date('2026-06-25T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: sharmaSuppliersVendor, lines: [{ prod: p('PRD0121'), qty: 5 }, { prod: p('PRD0152'), qty: 3 }, { prod: p('PRD0242'), qty: 4 }], orderDate: rndDate(new Date('2026-07-05T08:00:00Z'), new Date('2026-07-11T18:00:00Z')), paymentTerms: 'Net 30' });
-  await createOrder({ placedByEmail: 'branch.kol@pranshu.com', custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id, billingEntity: pranshuKolkata, vendor: guptaOfficeVendor,    lines: [{ prod: p('PRD0127'), qty: 4 }, { prod: p('PRD0160'), qty: 5 }, { prod: p('PRD0243'), qty: 3 }], orderDate: rndDate(new Date('2026-07-16T08:00:00Z'), new Date('2026-07-19T18:00:00Z')), paymentTerms: 'Net 30' });
-
-
+  // Order 120 — Kolkata central admin · Sharma Suppliers · Jan
   await createOrder({
     placedByEmail: 'central.kol@pranshu.com',
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
-    billingEntity: pranshuKolkata, vendor: guptaOfficeVendor,
+    billingEntity: pranshuKolkata,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0014'), qty: 3 }, { prod: p('PRD0045'), qty: 5 }, { prod: p('PRD0098'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-01-15T08:00:00Z'), new Date('2026-01-22T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('Orders 116-120 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 121–125  (Feb–Apr 2026 · Kolkata central admin · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 121 — Kolkata central admin · Gupta Office · Feb
+  await createOrder({
+    placedByEmail: 'central.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0027'), qty: 7 }, { prod: p('PRD0112'), qty: 3 }, { prod: p('PRD0205'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-02-10T08:00:00Z'), new Date('2026-02-17T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 122 — Kolkata central admin · Sharma Suppliers · Mar
+  await createOrder({
+    placedByEmail: 'central.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0041'), qty: 5 }, { prod: p('PRD0076'), qty: 4 }, { prod: p('PRD0136'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-03-07T08:00:00Z'), new Date('2026-03-14T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 123 — Kolkata central admin · Gupta Office · Mar
+  await createOrder({
+    placedByEmail: 'central.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0059'), qty: 6 }, { prod: p('PRD0116'), qty: 4 }, { prod: p('PRD0217'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-03-28T08:00:00Z'), new Date('2026-04-04T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 124 — Kolkata central admin · Sharma Suppliers · Apr
+  await createOrder({
+    placedByEmail: 'central.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0068'), qty: 4 }, { prod: p('PRD0106'), qty: 6 }, { prod: p('PRD0200'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-04-20T08:00:00Z'), new Date('2026-04-27T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 125 — Kolkata central admin · Gupta Office · May
+  await createOrder({
+    placedByEmail: 'central.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0089'), qty: 5 }, { prod: p('PRD0137'), qty: 3 }, { prod: p('PRD0218'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-05-14T08:00:00Z'), new Date('2026-05-21T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('Orders 121-125 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 126–130  (Jun 2026–Mar 2026 · Kolkata central + Chennai branch)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 126 — Kolkata central admin · Sharma Suppliers · Jun
+  await createOrder({
+    placedByEmail: 'central.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0101'), qty: 4 }, { prod: p('PRD0145'), qty: 5 }, { prod: p('PRD0223'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-06-08T08:00:00Z'), new Date('2026-06-15T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 127 — Chennai branch admin · Gupta Office · Jan
+  await createOrder({
+    placedByEmail: 'branch.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0015'), qty: 4 }, { prod: p('PRD0046'), qty: 6 }, { prod: p('PRD0102'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-01-18T08:00:00Z'), new Date('2026-01-25T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 128 — Chennai branch admin · Sharma Suppliers · Feb
+  await createOrder({
+    placedByEmail: 'branch.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0028'), qty: 5 }, { prod: p('PRD0117'), qty: 4 }, { prod: p('PRD0206'), qty: 2 }],
+    orderDate: rndDate(new Date('2026-02-14T08:00:00Z'), new Date('2026-02-21T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 129 — Chennai branch admin · Gupta Office · Mar
+  await createOrder({
+    placedByEmail: 'branch.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0042'), qty: 3 }, { prod: p('PRD0077'), qty: 5 }, { prod: p('PRD0138'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-03-10T08:00:00Z'), new Date('2026-03-17T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 130 — Chennai branch admin · Sharma Suppliers · Apr
+  await createOrder({
+    placedByEmail: 'branch.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0060'), qty: 6 }, { prod: p('PRD0118'), qty: 3 }, { prod: p('PRD0226'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-04-01T08:00:00Z'), new Date('2026-04-08T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('Orders 126-130 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 131–135  (Apr–Jan 2026 · Chennai branch + Bengaluru branch)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 131 — Chennai branch admin · Gupta Office · Apr
+  await createOrder({
+    placedByEmail: 'branch.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0069'), qty: 4 }, { prod: p('PRD0107'), qty: 5 }, { prod: p('PRD0227'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-04-28T08:00:00Z'), new Date('2026-05-05T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 132 — Chennai branch admin · Sharma Suppliers · May
+  await createOrder({
+    placedByEmail: 'branch.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0090'), qty: 3 }, { prod: p('PRD0139'), qty: 6 }, { prod: p('PRD0228'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-05-19T08:00:00Z'), new Date('2026-05-26T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 133 — Chennai branch admin · Gupta Office · Jun
+  await createOrder({
+    placedByEmail: 'branch.chennai@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
+    billingEntity: pranshuChennai,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0103'), qty: 5 }, { prod: p('PRD0146'), qty: 3 }, { prod: p('PRD0229'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-06-12T08:00:00Z'), new Date('2026-06-19T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 134 — Bengaluru branch admin · Sharma Suppliers · Jan
+  await createOrder({
+    placedByEmail: 'branch.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0016'), qty: 5 }, { prod: p('PRD0047'), qty: 4 }, { prod: p('PRD0103'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-01-20T08:00:00Z'), new Date('2026-01-27T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
+
+  // Order 135 — Bengaluru branch admin · Gupta Office · Feb
+  await createOrder({
+    placedByEmail: 'branch.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0029'), qty: 3 }, { prod: p('PRD0119'), qty: 6 }, { prod: p('PRD0207'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-02-17T08:00:00Z'), new Date('2026-02-24T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
+
+  console.log('Orders 131-135 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 136–140  (Mar–Jun 2026 · Bengaluru branch admin · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 136 — Bengaluru branch admin · Sharma Suppliers · Mar
+  await createOrder({
+    placedByEmail: 'branch.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0044'), qty: 4 }, { prod: p('PRD0078'), qty: 5 }, { prod: p('PRD0140'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-03-13T08:00:00Z'), new Date('2026-03-20T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
+
+  // Order 137 — Bengaluru branch admin · Gupta Office · Apr
+  await createOrder({
+    placedByEmail: 'branch.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0061'), qty: 5 }, { prod: p('PRD0120'), qty: 3 }, { prod: p('PRD0232'), qty: 6 }],
+    orderDate: rndDate(new Date('2026-04-04T08:00:00Z'), new Date('2026-04-11T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
+
+  // Order 138 — Bengaluru branch admin · Sharma Suppliers · May
+  await createOrder({
+    placedByEmail: 'branch.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0070'), qty: 3 }, { prod: p('PRD0108'), qty: 5 }, { prod: p('PRD0233'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-05-01T08:00:00Z'), new Date('2026-05-08T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
+
+  // Order 139 — Bengaluru branch admin · Gupta Office · May
+  await createOrder({
+    placedByEmail: 'branch.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0091'), qty: 6 }, { prod: p('PRD0141'), qty: 4 }, { prod: p('PRD0234'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-05-22T08:00:00Z'), new Date('2026-05-29T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
+
+  // Order 140 — Bengaluru branch admin · Sharma Suppliers · Jun
+  await createOrder({
+    placedByEmail: 'branch.blr@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
+    billingEntity: pranshuBengaluru,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0102'), qty: 4 }, { prod: p('PRD0146'), qty: 3 }, { prod: p('PRD0235'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-06-15T08:00:00Z'), new Date('2026-06-22T18:00:00Z')),
+    paymentTerms: 'Net 15'
+  });
+
+  console.log('Orders 136-140 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 141–145  (Jan–Apr 2026 · Kolkata branch admin · mixed vendors)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 141 — Kolkata branch admin · Gupta Office · Jan
+  await createOrder({
+    placedByEmail: 'branch.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0017'), qty: 4 }, { prod: p('PRD0048'), qty: 5 }, { prod: p('PRD0103'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-01-22T08:00:00Z'), new Date('2026-01-29T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 142 — Kolkata branch admin · Sharma Suppliers · Feb
+  await createOrder({
+    placedByEmail: 'branch.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0030'), qty: 6 }, { prod: p('PRD0121'), qty: 3 }, { prod: p('PRD0208'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-02-20T08:00:00Z'), new Date('2026-02-27T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 143 — Kolkata branch admin · Gupta Office · Mar
+  await createOrder({
+    placedByEmail: 'branch.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0045'), qty: 3 }, { prod: p('PRD0079'), qty: 5 }, { prod: p('PRD0141'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-03-16T08:00:00Z'), new Date('2026-03-23T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 144 — Kolkata branch admin · Sharma Suppliers · Apr
+  await createOrder({
+    placedByEmail: 'branch.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0062'), qty: 5 }, { prod: p('PRD0122'), qty: 4 }, { prod: p('PRD0238'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-04-07T08:00:00Z'), new Date('2026-04-14T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 145 — Kolkata branch admin · Gupta Office · May
+  await createOrder({
+    placedByEmail: 'branch.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0071'), qty: 4 }, { prod: p('PRD0109'), qty: 3 }, { prod: p('PRD0239'), qty: 5 }],
+    orderDate: rndDate(new Date('2026-05-04T08:00:00Z'), new Date('2026-05-11T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  console.log('Orders 141-145 seeded');
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORDERS 146–150  (May–Jul 2026 · Kolkata branch + central admin)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Order 146 — Kolkata branch admin · Sharma Suppliers · May
+  await createOrder({
+    placedByEmail: 'branch.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0092'), qty: 6 }, { prod: p('PRD0142'), qty: 4 }, { prod: p('PRD0240'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-05-25T08:00:00Z'), new Date('2026-06-01T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 147 — Kolkata branch admin · Gupta Office · Jun
+  await createOrder({
+    placedByEmail: 'branch.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0103'), qty: 3 }, { prod: p('PRD0147'), qty: 5 }, { prod: p('PRD0241'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-06-18T08:00:00Z'), new Date('2026-06-25T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 148 — Kolkata branch admin · Sharma Suppliers · Jul
+  await createOrder({
+    placedByEmail: 'branch.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: sharmaSuppliersVendor,
+    lines: [{ prod: p('PRD0121'), qty: 5 }, { prod: p('PRD0152'), qty: 3 }, { prod: p('PRD0242'), qty: 4 }],
+    orderDate: rndDate(new Date('2026-07-05T08:00:00Z'), new Date('2026-07-11T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 149 — Kolkata branch admin · Gupta Office · Jul
+  await createOrder({
+    placedByEmail: 'branch.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: guptaOfficeVendor,
+    lines: [{ prod: p('PRD0127'), qty: 4 }, { prod: p('PRD0160'), qty: 5 }, { prod: p('PRD0243'), qty: 3 }],
+    orderDate: rndDate(new Date('2026-07-16T08:00:00Z'), new Date('2026-07-19T18:00:00Z')),
+    paymentTerms: 'Net 30'
+  });
+
+  // Order 150 — Kolkata central admin · Gupta Office · Jul
+  await createOrder({
+    placedByEmail: 'central.kol@pranshu.com',
+    custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
+    billingEntity: pranshuKolkata,
+    vendor: guptaOfficeVendor,
     lines: [{ prod: p('PRD0057'), qty: 6 }, { prod: p('PRD0134'), qty: 2 }, { prod: p('PRD0198'), qty: 4 }],
     orderDate: rndDate(new Date('2026-07-13T08:00:00Z'), new Date('2026-07-18T18:00:00Z')),
     paymentTerms: 'Net 30'
@@ -3208,7 +3886,7 @@ const run = async () => {
   console.log(`  Vendor Mappings: ${await VendorMapping.countDocuments()}`);
   console.log(`  Invoice Settings: ${await InvoiceSetting.countDocuments()}`);
   console.log(`  Catalog mappings: ${await CustomerProductCatalog.countDocuments()}`);
-  console.log('Escrow Wallets: 11 (3 vendors + 6 Pranshu + 2 Nexus)');
+  console.log('Escrow Wallets: 12 (1 platform + 3 vendors + 6 Pranshu + 2 Nexus)');
   // ══════════════════════════════════════════════════════════════════════════
   // POST-SEED: Create one ClientPayment per consolidated invoice
   // ══════════════════════════════════════════════════════════════════════════
@@ -3222,8 +3900,8 @@ const run = async () => {
   });
   for (const ci of consolidatedInvoices) {
     const grandTotal = ci.amount || ci.totals?.grandTotal || 0;
-    const taxable    = ci.totals?.taxableAmount || ci.totals?.subtotal || 0;
-    const gstAmount  = ci.totals?.gstTotal || 0;
+    const taxable = ci.totals?.taxableAmount || ci.totals?.subtotal || 0;
+    const gstAmount = ci.totals?.gstTotal || 0;
 
     // Compute vendor cost from actual product base prices
     let totalVendorCost = 0;
@@ -3237,11 +3915,11 @@ const run = async () => {
     let vendorPrice, margin;
     if (totalVendorCost > 0 && totalVendorCost <= taxable) {
       vendorPrice = totalVendorCost;
-      margin      = parseFloat((taxable - vendorPrice).toFixed(2));
+      margin = parseFloat((taxable - vendorPrice).toFixed(2));
     } else {
       // Fallback: no product data or data mismatch
       vendorPrice = parseFloat((taxable * 0.85).toFixed(2));
-      margin      = parseFloat((taxable * 0.15).toFixed(2));
+      margin = parseFloat((taxable * 0.15).toFixed(2));
     }
 
     await ClientPayment.create({
@@ -3296,8 +3974,18 @@ const run = async () => {
   console.log('   Gupta Office Solutions:    rajesh@guptaoffice.in (username: tradenxt-ven-00000002)');
   console.log('   Capital Facilities Svc:    manish@capitalfacilities.co.in (username: tradenxt-ven-00000003)\n');
 
+};
+
+const run = async () => {
+  await mongoose.connect(MONGODB_URI);
+  console.log('✅ Connected to MongoDB');
+  await runSeed();
   await mongoose.disconnect();
 };
 
-run().catch(e => { console.error('❌', e); process.exit(1); });
+if (require.main === module) {
+  run().catch(e => { console.error('❌', e); process.exit(1); });
+}
+
+module.exports = { runSeed };
 
