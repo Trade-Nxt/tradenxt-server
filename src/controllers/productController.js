@@ -537,7 +537,7 @@ const bulkVisibilityTemplate = async (req, res) => {
     const wb = XLSX.utils.book_new();
 
     // Sheet 1: Upload template
-    const exampleProduct = products?.sku || 'PRD0001';
+    const exampleProduct = products?.sku || 'PRD00000001';
     const exampleClients = customers.slice(0, 3).map(c => c.customerCode).join(',');
     const uploadSheet = XLSX.utils.aoa_to_sheet([
       ['Product SKU', 'Client Customer Codes (comma-separated)'],

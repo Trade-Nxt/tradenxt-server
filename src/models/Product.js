@@ -125,7 +125,7 @@ const productSchema = new mongoose.Schema({
 productSchema.pre('save', async function(next) {
   if (!this.sku) {
     const count = await mongoose.model('Product').countDocuments();
-    this.sku = `PRD${String(count + 1).padStart(4, '0')}`;
+    this.sku = `PRD${String(count + 1).padStart(8, '0')}`;
   }
   next();
 });

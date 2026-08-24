@@ -226,7 +226,7 @@ const CATEGORY_TEMPLATE_COLUMNS = ['Category ID', 'Main Category', 'Sub Category
 const normalizeCategoryId = (id) => {
   const match = String(id).trim().toUpperCase().match(/^([A-Z]{2})-(\d+)$/);
   if (!match) return null;
-  return `${match[1]}-${match[2].padStart(4, '0')}`;
+  return `${match[1]}-${match[2].padStart(8, '0')}`;
 };
 
 const excelCategoryUpload = async (req, res) => {
@@ -281,7 +281,7 @@ const excelCategoryUpload = async (req, res) => {
 
       const categoryId = normalizeCategoryId(rawId);
       if (!categoryId) {
-        results.errors.push({ row: rowNum, error: `Invalid Category ID format "${rawId}". Expected format: XX-0001 or XX-001`, data: row });
+        results.errors.push({ row: rowNum, error: `Invalid Category ID format "${rawId}". Expected format: XX-00000001 or XX-0001`, data: row });
         continue;
       }
 
