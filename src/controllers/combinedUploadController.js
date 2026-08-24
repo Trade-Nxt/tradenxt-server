@@ -24,7 +24,7 @@ const normalizeUnit = (raw) => {
 const normalizeCategoryId = (id) => {
   const match = String(id).trim().toUpperCase().match(/^([A-Z]{2})-(\d+)$/);
   if (!match) return null;
-  return `${match[1]}-${match[2].padStart(4, '0')}`;
+  return `${match[1]}-${match[2].padStart(8, '0')}`;
 };
 
 const assignToAllCustomers = async (productId, basePrice) => {
@@ -181,7 +181,7 @@ const downloadCombinedTemplate = (req, res) => {
   const wb = XLSX.utils.book_new();
   const headers = ['Category_ID', 'Level_1_Main_Category', 'Level_2_Sub_Category', 'Level_3_Product_Type', 'Level_4_Variant', 'UOM', 'Typical_Package', 'Target_Segment', 'HSN_Code_Reference'];
   const sample = [
-    'OS-001', 'Office Stationery', 'Writing Instruments', 'Pens', 'Ball Point Pen', 'Piece', 'Box of 10', 'All', '96081010',
+    'OS-00000001', 'Office Stationery', 'Writing Instruments', 'Pens', 'Ball Point Pen', 'Piece', 'Box of 10', 'All', '96081010',
   ];
   const ws = XLSX.utils.aoa_to_sheet([headers, sample]);
   XLSX.utils.book_append_sheet(wb, ws, 'Combined');
