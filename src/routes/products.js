@@ -1,5 +1,6 @@
 const express = require('express');
 const {
+  createProduct,
   getProducts,
   getProduct,
   updateProduct,
@@ -22,7 +23,6 @@ const { upload } = require('../services/s3Storage');
 const multer = require('multer');
 const excelUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const { USER_ROLES } = require('../config/constants');
-const productImageRoute = require('./product.routes');
 
 const router = express.Router();
 
@@ -32,8 +32,10 @@ router.use(authenticate);
 // Apply pricing filter middleware to all product routes
 router.use(hidePricingForBranchAdmin);
 
-// POST / — multipart product creation with image upload (handled by product.routes.js)
-router.use('/', productImageRoute);
+router.post('/',
+  authorize([USER_ROLES.SUPER_ADMIN]),
+  createProduct
+);
 
 router.get('/', getProducts);
 
