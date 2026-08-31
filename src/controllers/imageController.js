@@ -1,6 +1,8 @@
 const axios = require('axios');
+const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const ProductImage = require('../models/ProductImage');
+const Category = require('../models/Category');
 
 const LAMBDA_URL = 'https://fn8itwhw3f.execute-api.ap-south-1.amazonaws.com/Prod/upload-url';
 
@@ -58,9 +60,10 @@ const confirmProductImage = async ({ productId, imagePrefix, imageUrls, isPrimar
     }
   });
 
+  const uploadedByValue = mongoose.Types.ObjectId.isValid(uploadedBy) ? uploadedBy : undefined;
   await ProductImage.findOneAndUpdate(
     { productId, imagePrefix },
-    { productId, imagePrefix, status: 'confirmed', uploadedBy },
+    { productId, imagePrefix, status: 'confirmed', ...(uploadedByValue && { uploadedBy: uploadedByValue }) },
     { upsert: true }
   );
 
@@ -73,7 +76,10 @@ const getUploadUrl = async (req, res) => {
     if (!categoryId || !productId || !fileName || !contentType) {
       return res.status(400).json({ error: 'categoryId, productId, fileName, contentType are required' });
     }
-    const data = await getPresignedUploadUrl({ categoryId, productId, fileName, contentType });
+    // categoryId from frontend is a MongoDB _id — resolve to the string categoryId (e.g. IT-00000001)
+    const category = await Category.findById(categoryId).select('categoryId').lean();
+    if (!category) return res.status(400).json({ error: 'Category not found' });
+    const data = await getPresignedUploadUrl({ categoryId: category.categoryId, productId, fileName, contentType });
     console.log('[ImageController] AWS response:', JSON.stringify(data));
     res.json(data);
   } catch (error) {
