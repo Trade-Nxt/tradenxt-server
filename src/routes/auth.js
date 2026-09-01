@@ -1,9 +1,10 @@
 const express = require('express');
-const { login, refreshToken, logout, getMe, changePassword, updateProfile, uploadAvatar, getAvatarUploadUrl, confirmAvatar, cxoLogin } = require('../controllers/authController');
-const { authenticate } = require('../middleware/auth');
+const { login, refreshToken, logout, getMe, changePassword, updateProfile, uploadAvatar, getAvatarUploadUrl, confirmAvatar, cxoLogin, createAdminUser, deleteAdminUser, toggleAdminUser, listAdminUsers } = require('../controllers/authController');
+const { authenticate, authorize } = require('../middleware/auth');
 const { validate, loginSchema } = require('../middleware/validation');
 const { upload } = require('../services/s3Storage');
 const { z } = require('zod');
+const { USER_ROLES } = require('../config/constants');
 
 const router = express.Router();
 
@@ -23,5 +24,11 @@ router.put('/profile', authenticate, updateProfile);
 router.post('/profile/avatar', authenticate, upload.single('avatar'), uploadAvatar);
 router.get('/profile/avatar-upload-url', authenticate, getAvatarUploadUrl);
 router.post('/profile/avatar-confirm', authenticate, confirmAvatar);
+
+// Cognito admin user management — super_admin only
+router.get('/admin-users', authenticate, authorize(['super_admin']), listAdminUsers);
+router.post('/admin-users', createAdminUser); // bootstrap route — no auth, guarded by BOOTSTRAP_SECRET in controller
+router.delete('/admin-users/:email', authenticate, authorize(['super_admin']), deleteAdminUser);
+router.patch('/admin-users/:email/toggle', authenticate, authorize(['super_admin']), toggleAdminUser);
 
 module.exports = router;

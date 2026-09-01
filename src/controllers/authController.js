@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 const Customer = require('../models/Customer');
 const Vendor = require('../models/Vendor');
 const { generateTokens } = require('../config/auth');
+const { createCognitoUser, deleteCognitoUser, disableCognitoUser, enableCognitoUser, listCognitoUsers } = require('../services/cognitoService');
 
 const login = async (req, res) => {
   try {
@@ -551,6 +552,73 @@ const cxoLogin = async (req, res) => {
   }
 };
 
+const createAdminUser = async (req, res) => {
+  try {
+    const { email, firstName, lastName, bootstrapSecret } = req.body;
+    if (!email || !firstName || !lastName) {
+      return res.status(400).json({ error: 'email, firstName and lastName are required' });
+    }
+    const secret = process.env.BOOTSTRAP_SECRET;
+    if (!secret || bootstrapSecret !== secret) {
+      return res.status(403).json({ error: 'Invalid bootstrap secret.' });
+    }
+    await createCognitoUser({ email, firstName, lastName });
+    res.status(201).json({ success: true, message: `User created. A temporary password has been sent to ${email}.` });
+  } catch (error) {
+    if (error.name === 'UsernameExistsException') {
+      return res.status(409).json({ error: 'A user with this email already exists in Cognito.' });
+    }
+    console.error('[createAdminUser]', error.name, error.message);
+    res.status(500).json({ error: error.message || 'Failed to create user.' });
+  }
+};
+
+const deleteAdminUser = async (req, res) => {
+  try {
+    const { email } = req.params;
+    await deleteCognitoUser(email);
+    res.json({ success: true, message: 'User deleted from Cognito.' });
+  } catch (error) {
+    console.error('[deleteAdminUser]', error);
+    res.status(500).json({ error: 'Failed to delete user.' });
+  }
+};
+
+const toggleAdminUser = async (req, res) => {
+  try {
+    const { email } = req.params;
+    const { enabled } = req.body;
+    if (enabled) {
+      await enableCognitoUser(email);
+    } else {
+      await disableCognitoUser(email);
+    }
+    res.json({ success: true, message: `User ${enabled ? 'enabled' : 'disabled'}.` });
+  } catch (error) {
+    console.error('[toggleAdminUser]', error);
+    res.status(500).json({ error: 'Failed to update user status.' });
+  }
+};
+
+const listAdminUsers = async (req, res) => {
+  try {
+    const result = await listCognitoUsers();
+    const users = result.Users.map(u => ({
+      username: u.Username,
+      status: u.UserStatus,
+      enabled: u.Enabled,
+      createdAt: u.UserCreateDate,
+      email: u.Attributes?.find(a => a.Name === 'email')?.Value,
+      firstName: u.Attributes?.find(a => a.Name === 'given_name')?.Value,
+      lastName: u.Attributes?.find(a => a.Name === 'family_name')?.Value,
+    }));
+    res.json({ success: true, users });
+  } catch (error) {
+    console.error('[listAdminUsers]', error);
+    res.status(500).json({ error: 'Failed to list users.' });
+  }
+};
+
 module.exports = {
   login,
   adminLogin,
@@ -562,5 +630,9 @@ module.exports = {
   updateProfile,
   uploadAvatar,
   getAvatarUploadUrl,
-  confirmAvatar
+  confirmAvatar,
+  createAdminUser,
+  deleteAdminUser,
+  toggleAdminUser,
+  listAdminUsers,
 };
