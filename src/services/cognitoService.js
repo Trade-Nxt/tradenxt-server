@@ -9,6 +9,12 @@ const {
 
 const client = new CognitoIdentityProviderClient({
   region: process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1',
+  ...(process.env.COGNITO_AWS_ACCESS_KEY_ID && {
+    credentials: {
+      accessKeyId: process.env.COGNITO_AWS_ACCESS_KEY_ID,
+      secretAccessKey: process.env.COGNITO_AWS_SECRET_ACCESS_KEY,
+    },
+  }),
 });
 
 const USER_POOL_ID = process.env.COGNITO_USER_POOL_ID;
