@@ -17,6 +17,7 @@ const client = new CognitoIdentityProviderClient({
   }),
 });
 
+
 const USER_POOL_ID = process.env.COGNITO_USER_POOL_ID;
 
 const createCognitoUser = async ({ email, firstName, lastName }) => {
