@@ -27,7 +27,7 @@ router.post('/profile/avatar-confirm', authenticate, confirmAvatar);
 
 // Cognito admin user management — super_admin only
 router.get('/admin-users', authenticate, authorize(['super_admin']), listAdminUsers);
-router.post('/admin-users', createAdminUser); // bootstrap route — no auth, guarded by BOOTSTRAP_SECRET in controller
+router.post('/admin-users', createAdminUser); // guarded by BOOTSTRAP_SECRET in controller
 router.delete('/admin-users/:email', authenticate, authorize(['super_admin']), deleteAdminUser);
 router.patch('/admin-users/:email/toggle', authenticate, authorize(['super_admin']), toggleAdminUser);
 

@@ -6,6 +6,17 @@ const Customer = require('../models/Customer');
 const Vendor = require('../models/Vendor');
 const { generateTokens } = require('../config/auth');
 const { createCognitoUser, deleteCognitoUser, disableCognitoUser, enableCognitoUser, listCognitoUsers } = require('../services/cognitoService');
+const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+const { uploadToS3 } = require('../services/s3Storage');
+
+const timingSafeEqual = (a, b) => {
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
+  } catch {
+    return false
+  }
+}
 
 const login = async (req, res) => {
   try {
@@ -20,7 +31,7 @@ const login = async (req, res) => {
     // Hardcoded super admin login — credentials from env vars
     const adminEmail = process.env.ADMIN_EMAIL || 'admin@tradenxt.com';
     const adminPassword = process.env.ADMIN_PASSWORD || 'tradenxt123';
-    if (identifier === adminEmail && password === adminPassword) {
+    if (timingSafeEqual(identifier, adminEmail) && timingSafeEqual(password, adminPassword)) {
       const { accessToken, refreshToken } = generateTokens('admin');
       return res.json({
         success: true,
@@ -380,7 +391,6 @@ const updateProfile = async (req, res) => {
 const uploadAvatar = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
-    const { uploadToS3 } = require('../services/s3Storage'); // s3Storage loaded lazily — optional service
     const result = await uploadToS3(req.file, 'profile-avatars');
     const imageUrl = typeof result === 'string' ? result : result.url;
 
@@ -398,9 +408,6 @@ const uploadAvatar = async (req, res) => {
 
 const getAvatarUploadUrl = async (req, res) => {
   try {
-    const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3'); // AWS SDK loaded lazily — optional
-    const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
-
     const bucketName = process.env.AWS_S3_BUCKET_NAME;
     const region = process.env.AWS_S3_REGION || 'ap-south-1';
 
@@ -480,10 +487,9 @@ const adminLogin = async (req, res) => {
     const { email, password } = req.body;
     const adminEmail = process.env.ADMIN_EMAIL || 'admin@tradenxt.com';
     const adminPassword = process.env.ADMIN_PASSWORD || 'tradenxt123';
-    if (email !== adminEmail || password !== adminPassword) {
+    if (!timingSafeEqual(email, adminEmail) || !timingSafeEqual(password, adminPassword)) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
-
     const { accessToken, refreshToken } = generateTokens('admin');
     return res.json({
       success: true,
