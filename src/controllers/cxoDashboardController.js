@@ -273,6 +273,58 @@ const getCXODashboard = async (req, res) => {
       });
     });
 
+    // ── 7a. Headquarters stats ──────────────────────────────────────────────
+    // HQ orders: branchId is null OR branchId equals company._id (central_admin orders)
+    const branchIdStrings = new Set(branchIds.map(id => id.toString()));
+    const companyIdStr = company._id.toString();
+
+    const hqOrders   = orders.filter(o => {
+      const bid = o.branchId?.toString();
+      return !bid || bid === companyIdStr || !branchIdStrings.has(bid);
+    });
+    const hqInvoices = invoices.filter(i => {
+      const bid = i.branchId?.toString();
+      return !bid || bid === companyIdStr || !branchIdStrings.has(bid);
+    });
+    const hqBudgets  = budgets.filter(b => {
+      const bid = b.branchId?.toString();
+      return !bid || bid === companyIdStr || !branchIdStrings.has(bid);
+    });
+    const hqPayments = payments.filter(p => {
+      const bid = p.branchId?.toString();
+      return !bid || bid === companyIdStr || !branchIdStrings.has(bid);
+    });
+    const hqWallet   = wallets.find(w => !w.branchId || w.branchId.toString() === companyIdStr);
+
+    const hqStats = computeStats(hqOrders, hqInvoices, hqBudgets, hqPayments);
+    const hqUsers = branchUsersMap['hq'] || [];
+
+    const headquarters = {
+      companyName: company.companyName,
+      city: company.billToAddress?.city || null,
+      state: company.billToAddress?.state || null,
+      gstin: company.gstin || null,
+      contact: company.contactDetails || null,
+      logoUrl: company.logoUrl || null,
+      wallet: {
+        balance: hqWallet?.balance || 0,
+        holdAmount: hqWallet?.holdAmount || 0,
+      },
+      users: hqUsers,
+      recentOrders: hqOrders
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .slice(0, 10)
+        .map(o => ({
+          orderNumber: o.orderNumber,
+          status: o.status,
+          grandTotal: o.totals?.grandTotal || 0,
+          itemCount: o.items?.length || 0,
+          branchName: 'Headquarters',
+          createdAt: o.createdAt,
+        })),
+      stats: hqStats,
+    };
+
     // ── 7. Per-branch stats ───────────────────────────────────────────────────
     const branchesWithStats = branches.map(branch => {
       const bId = branch._id.toString();
@@ -336,6 +388,7 @@ const getCXODashboard = async (req, res) => {
     // ── 9. Return ─────────────────────────────────────────────────────────────
     return res.json({
       success: true,
+      headquarters,
       company: {
         _id: company._id,
         companyName: company.companyName,

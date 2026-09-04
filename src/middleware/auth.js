@@ -1,6 +1,30 @@
 const jwt = require('jsonwebtoken');
+const jwksClient = require('jwks-rsa');
 const User = require('../models/User');
 const Customer = require('../models/Customer');
+
+const region = process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'
+const POOL_ID = process.env.COGNITO_USER_POOL_ID
+const COGNITO_ISSUER = `https://cognito-idp.${region}.amazonaws.com/${POOL_ID}`
+
+const cognitoJwks = jwksClient({
+  jwksUri: `${COGNITO_ISSUER}/.well-known/jwks.json`,
+  cache: true,
+  rateLimit: true,
+})
+
+const verifyCognitoToken = (token) => new Promise((resolve, reject) => {
+  const getKey = (header, callback) => {
+    cognitoJwks.getSigningKey(header.kid, (err, key) => {
+      if (err) return callback(err)
+      callback(null, key.getPublicKey())
+    })
+  }
+  jwt.verify(token, getKey, { algorithms: ['RS256'] }, (err, decoded) => {
+    if (err) return reject(err)
+    resolve(decoded)
+  })
+})
 
 const authenticate = async (req, res, next) => {
   try {
@@ -8,6 +32,28 @@ const authenticate = async (req, res, next) => {
     
     if (!token) {
       return res.status(401).json({ error: 'Access denied. No token provided.' });
+    }
+
+    // Detect Cognito token (RS256, has cognito issuer) vs server JWT (HS256)
+    const unverified = jwt.decode(token, { complete: true })
+    if (unverified?.header?.alg === 'RS256') {
+      // Verify token issuer matches our single pool
+      const tokenIssuer = unverified?.payload?.iss
+      if (tokenIssuer !== COGNITO_ISSUER) {
+        return res.status(401).json({ error: 'Invalid token issuer.' })
+      }
+
+      let decoded = null
+      try {
+        decoded = await verifyCognitoToken(token)
+      } catch {
+        return res.status(401).json({ error: 'Invalid token.' })
+      }
+
+      // Role is determined by MongoDB lookup in cognitoLogin — not from Cognito token
+      req.cognitoEmail = decoded.email || ''
+      req.user = { _id: 'cognito_pending', role: 'cognito_pending', isActive: true }
+      return next()
     }
 
     if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET environment variable is not set');

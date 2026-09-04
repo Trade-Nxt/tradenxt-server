@@ -21,6 +21,8 @@ const VendorMapping = require('../src/models/VendorMapping');
 const InvoiceSetting = require('../src/models/InvoiceSetting');
 const EscrowWallet = require('../src/models/EscrowWallet');
 const Budget = require('../src/models/Budget');
+const ClientRateCard = require('../src/models/ClientRateCard');
+const VendorRateCard = require('../src/models/VendorRateCard');
 
 const runSeed = async () => {
   // Drop all collections to ensure a clean slate
@@ -37,238 +39,238 @@ const runSeed = async () => {
   // ══════════════════════════════════════════════════════════════════════════
 
   const categories = await Category.create([
-    { categoryId: 'CH-0001', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Bathroom Cleaner (Diversey)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0002', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Hard Surface Cleaner & Teapol (Diversey)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0003', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Glass Cleaner (Diversey)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0004', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Furniture Maintainer (Diversey)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0005', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Liquid Air Freshener (Diversey)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0006', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Toilet Bowl Cleaner (Diversey)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0007', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Floor Cleaner (Diversey)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0008', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Steel Polish (Diversey)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0009', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Bathroom Hard Water Cleaner (Diversey)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0010', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Taski TR 101', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0011', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Taski TR 103', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0012', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Sumo D-7', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0013', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Toilet & Surface Cleaners', level3ProductType: 'Toilet Cleaner (Harpic)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0014', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Toilet & Surface Cleaners', level3ProductType: 'Bathroom Cleaner (Red Harpic)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0015', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Toilet & Surface Cleaners', level3ProductType: 'Glass Cleaner (Colin)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0016', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Toilet & Surface Cleaners', level3ProductType: 'Floor/Surface Cleaner (Lizol)', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0017', level1MainCategory: 'Chemicals', level2SubCategory: 'Generic/Unbranded Cleaners', level3ProductType: 'Toilet & Surface Cleaner - Generic', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0018', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Air Fresheners', level3ProductType: 'Air Freshener Block/Cube (Odonil)', hsnCode: '33074900', isActive: true },
-    { categoryId: 'CH-0019', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Air Fresheners', level3ProductType: 'Air Freshener Spray', hsnCode: '33074900', isActive: true },
-    { categoryId: 'CH-0020', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Air Fresheners', level3ProductType: 'Air Freshener Hanging/Zipper (Odonil)', hsnCode: '33074900', isActive: true },
-    { categoryId: 'CH-0021', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Air Fresheners', level3ProductType: 'Air Freshener Gel/Matic (Godrej Aer)', hsnCode: '33074900', isActive: true },
-    { categoryId: 'CH-0022', level1MainCategory: 'Chemicals', level2SubCategory: 'Insecticides', level3ProductType: 'Insect Repellent/Killer (HIT/All Out)', hsnCode: '38089191', isActive: true },
-    { categoryId: 'CH-0023', level1MainCategory: 'Chemicals', level2SubCategory: 'Dishwashing Products', level3ProductType: 'Dishwash Liquid', hsnCode: '34022090', isActive: true },
-    { categoryId: 'CH-0024', level1MainCategory: 'Chemicals', level2SubCategory: 'Solvents', level3ProductType: 'Thinner', hsnCode: '38140090', isActive: true },
-    { categoryId: 'EP-0001', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cables & Wires', level3ProductType: 'Electric Cable', hsnCode: '85444990', isActive: true },
-    { categoryId: 'EP-0002', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cables & Wires', level3ProductType: 'PVC Insulated Wire', hsnCode: '85444990', isActive: true },
-    { categoryId: 'EP-0003', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cable Accessories', level3ProductType: 'Aluminium Ferrule', hsnCode: '85369090', isActive: true },
-    { categoryId: 'EP-0004', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cable Accessories', level3ProductType: 'Cable Tie', hsnCode: '39262090', isActive: true },
-    { categoryId: 'EP-0005', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cable Accessories', level3ProductType: 'Copper Cable Lugs', hsnCode: '85369090', isActive: true },
-    { categoryId: 'EP-0006', level1MainCategory: 'Electrical Products', level2SubCategory: 'Testing & Measuring Instruments', level3ProductType: 'Digital Multi Meter', hsnCode: '90303390', isActive: true },
-    { categoryId: 'EP-0007', level1MainCategory: 'Electrical Products', level2SubCategory: 'Switchgear & Protection', level3ProductType: 'L&T MCB', hsnCode: '85362000', isActive: true },
-    { categoryId: 'EP-0008', level1MainCategory: 'Electrical Products', level2SubCategory: 'Switchgear & Protection', level3ProductType: 'Industrial Socket Panel', hsnCode: '85369090', isActive: true },
-    { categoryId: 'EP-0009', level1MainCategory: 'Electrical Products', level2SubCategory: 'Lighting', level3ProductType: 'LED Flood Light', hsnCode: '94054090', isActive: true },
-    { categoryId: 'EP-0010', level1MainCategory: 'Electrical Products', level2SubCategory: 'Sockets & Plugs', level3ProductType: 'Top Socket', hsnCode: '85366900', isActive: true },
-    { categoryId: 'EP-0011', level1MainCategory: 'Electrical Products', level2SubCategory: 'Sockets & Plugs', level3ProductType: 'Trishul Top Socket', hsnCode: '85366900', isActive: true },
-    { categoryId: 'EP-0012', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cable Accessories', level3ProductType: 'PVC Electric Tape', hsnCode: '39199090', isActive: true },
-    { categoryId: 'EP-0013', level1MainCategory: 'Electrical Products', level2SubCategory: 'Batteries', level3ProductType: 'Dry Cell Battery (AA)', hsnCode: '85065000', isActive: true },
-    { categoryId: 'GS-0001', level1MainCategory: 'Gift Sets', level2SubCategory: 'Standard Corporate Gift Sets', level3ProductType: 'Mug, Notebook & Pen Gift Set', hsnCode: '49019900', isActive: true },
-    { categoryId: 'GS-0002', level1MainCategory: 'Gift Sets', level2SubCategory: 'Premium Gift Sets', level3ProductType: 'Ceramic Gift Set', hsnCode: '49019900', isActive: true },
-    { categoryId: 'GS-0003', level1MainCategory: 'Gift Sets', level2SubCategory: 'Premium Gift Sets', level3ProductType: '5-Piece Gift Set', hsnCode: '49019900', isActive: true },
-    { categoryId: 'GW-0001', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Regulators & Gauges', level3ProductType: 'Gas Regulator - Single Meter Single Stage', hsnCode: '84813090', isActive: true },
-    { categoryId: 'GW-0002', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Regulators & Gauges', level3ProductType: 'Gas Regulator - Double Meter Single Stage', hsnCode: '84813090', isActive: true },
-    { categoryId: 'GW-0003', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Torches & Nozzles', level3ProductType: 'Gas Cutting Torch', hsnCode: '84679900', isActive: true },
-    { categoryId: 'GW-0004', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Torches & Nozzles', level3ProductType: 'Gas Cutting Nozzle', hsnCode: '84679900', isActive: true },
-    { categoryId: 'GW-0005', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Hoses & Safety Accessories', level3ProductType: 'Eropia Back Fire Arrestor', hsnCode: '84819090', isActive: true },
-    { categoryId: 'GW-0006', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Hoses & Safety Accessories', level3ProductType: 'Eropia Gas Hose Pipe', hsnCode: '39173990', isActive: true },
-    { categoryId: 'GW-0007', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Hoses & Safety Accessories', level3ProductType: 'Hose Clamp', hsnCode: '73079990', isActive: true },
-    { categoryId: 'GW-0008', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Welding Accessories', level3ProductType: 'Gas Welding Lighter', hsnCode: '36050000', isActive: true },
-    { categoryId: 'GW-0009', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Welding Accessories', level3ProductType: 'Gas Cylinder Key Hero', hsnCode: '82055900', isActive: true },
-    { categoryId: 'GW-0010', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Welding Accessories', level3ProductType: 'LPG Adapter', hsnCode: '84818090', isActive: true },
-    { categoryId: 'GW-0011', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Regulators & Gauges', level3ProductType: 'CO2 Regulator / Flow Meter', hsnCode: '90262000', isActive: true },
-    { categoryId: 'GW-0012', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Regulators & Gauges', level3ProductType: 'Pressure Gauge H Guru', hsnCode: '90262000', isActive: true },
-    { categoryId: 'GW-0013', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Torches & Nozzles', level3ProductType: 'Argon Torch', hsnCode: '85151900', isActive: true },
-    { categoryId: 'GW-0014', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Electrodes & Consumables', level3ProductType: 'Tungsten Electrode', hsnCode: '85159000', isActive: true },
-    { categoryId: 'GW-0015', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Torches & Nozzles', level3ProductType: 'Ceramic Nozzle', hsnCode: '69091900', isActive: true },
-    { categoryId: 'GW-0016', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Torches & Nozzles', level3ProductType: 'Conical Nozzle', hsnCode: '69091900', isActive: true },
-    { categoryId: 'GW-0017', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'MIG Welding Equipment', level3ProductType: 'MIG Welding Machine', hsnCode: '85152900', isActive: true },
-    { categoryId: 'GW-0018', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'MIG Welding Equipment', level3ProductType: 'Mig Torch 36 KD', hsnCode: '85159000', isActive: true },
-    { categoryId: 'GW-0019', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'MIG Welding Equipment', level3ProductType: 'Mig Wire', hsnCode: '72299090', isActive: true },
-    { categoryId: 'GW-0020', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'MIG Welding Equipment', level3ProductType: 'Cable Connector', hsnCode: '85369090', isActive: true },
-    { categoryId: 'GW-0021', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'MIG Welding Equipment', level3ProductType: 'Liner', hsnCode: '85159000', isActive: true },
-    { categoryId: 'HE-0001', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Brooms', level3ProductType: 'Broom', hsnCode: '96031000', isActive: true },
-    { categoryId: 'HE-0002', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Wipers & Brushes', level3ProductType: 'Wiper / Brush', hsnCode: '96039000', isActive: true },
-    { categoryId: 'HE-0003', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Dust Control & Spray Bottles', level3ProductType: 'Dust Control / Spray Bottle', hsnCode: '96039000', isActive: true },
-    { categoryId: 'HE-0004', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Scrubbers & Pads', level3ProductType: 'Scrubber / Scotch Pad / Sponge', hsnCode: '68053000', isActive: true },
-    { categoryId: 'HE-0005', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Dispensers & Fixtures', level3ProductType: 'Soap Dispenser', hsnCode: '39249090', isActive: true },
-    { categoryId: 'HE-0006', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Bins & Containers', level3ProductType: 'Dustbin (Steel)', hsnCode: '73239390', isActive: true },
-    { categoryId: 'HE-0007', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Disposables', level3ProductType: 'Disposable Pantry Cap', hsnCode: '63079090', isActive: true },
-    { categoryId: 'HN-0001', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Adjustable Wrench', hsnCode: '82041200', isActive: true },
-    { categoryId: 'HN-0002', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Air Impact Wrench', hsnCode: '84672900', isActive: true },
-    { categoryId: 'HN-0003', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Chain Pipe Wrench', hsnCode: '82041200', isActive: true },
-    { categoryId: 'HN-0004', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Double Open & Ring Spanners', hsnCode: '82041100', isActive: true },
-    { categoryId: 'HN-0005', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Slogging Spanner', hsnCode: '82041200', isActive: true },
-    { categoryId: 'HN-0006', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Torque Wrench', hsnCode: '82041200', isActive: true },
-    { categoryId: 'HN-0007', level1MainCategory: 'Hand Tools', level2SubCategory: 'Sockets & Ratchets', level3ProductType: 'Reversible Ratchet Handle', hsnCode: '82042000', isActive: true },
-    { categoryId: 'HN-0008', level1MainCategory: 'Hand Tools', level2SubCategory: 'Pliers & Cutters', level3ProductType: 'Combination Plier', hsnCode: '82035000', isActive: true },
-    { categoryId: 'HN-0009', level1MainCategory: 'Hand Tools', level2SubCategory: 'Pliers & Cutters', level3ProductType: 'Nose Plier', hsnCode: '82035000', isActive: true },
-    { categoryId: 'HN-0010', level1MainCategory: 'Hand Tools', level2SubCategory: 'Pliers & Cutters', level3ProductType: 'Wire Stripper', hsnCode: '82032000', isActive: true },
-    { categoryId: 'HN-0011', level1MainCategory: 'Hand Tools', level2SubCategory: 'Sockets & Ratchets', level3ProductType: 'Allen Key Set', hsnCode: '82059000', isActive: true },
-    { categoryId: 'HN-0012', level1MainCategory: 'Hand Tools', level2SubCategory: 'Sockets & Ratchets', level3ProductType: 'Drive Hex Sockets Set', hsnCode: '82042000', isActive: true },
-    { categoryId: 'HN-0013', level1MainCategory: 'Hand Tools', level2SubCategory: 'Screwdrivers', level3ProductType: 'Screw Drivers', hsnCode: '82059090', isActive: true },
-    { categoryId: 'HN-0014', level1MainCategory: 'Hand Tools', level2SubCategory: 'Screwdrivers', level3ProductType: 'Screwdriver Set', hsnCode: '82059090', isActive: true },
-    { categoryId: 'HN-0015', level1MainCategory: 'Hand Tools', level2SubCategory: 'Measuring & Marking Tools', level3ProductType: 'Filler Gauge', hsnCode: '90319090', isActive: true },
-    { categoryId: 'HN-0016', level1MainCategory: 'Hand Tools', level2SubCategory: 'Measuring & Marking Tools', level3ProductType: 'Outside Micrometer', hsnCode: '90317090', isActive: true },
-    { categoryId: 'HN-0017', level1MainCategory: 'Hand Tools', level2SubCategory: 'Measuring & Marking Tools', level3ProductType: 'Try Square', hsnCode: '90173090', isActive: true },
-    { categoryId: 'HN-0018', level1MainCategory: 'Hand Tools', level2SubCategory: 'Measuring & Marking Tools', level3ProductType: 'Number Punch', hsnCode: '82055100', isActive: true },
-    { categoryId: 'HN-0019', level1MainCategory: 'Hand Tools', level2SubCategory: 'Filing & Finishing Tools', level3ProductType: 'Flat File Bastard', hsnCode: '82032000', isActive: true },
-    { categoryId: 'HN-0020', level1MainCategory: 'Hand Tools', level2SubCategory: 'Striking Tools', level3ProductType: 'Claw Hammer', hsnCode: '82051000', isActive: true },
-    { categoryId: 'HN-0021', level1MainCategory: 'Hand Tools', level2SubCategory: 'Lifting & Lubrication Tools', level3ProductType: 'Hydraulic Jack', hsnCode: '84254200', isActive: true },
-    { categoryId: 'HN-0022', level1MainCategory: 'Hand Tools', level2SubCategory: 'Lifting & Lubrication Tools', level3ProductType: 'Grease Gun', hsnCode: '84241000', isActive: true },
-    { categoryId: 'HN-0023', level1MainCategory: 'Hand Tools', level2SubCategory: 'Cutting Tools', level3ProductType: 'Hexaframe and Hexablade', hsnCode: '82029900', isActive: true },
-    { categoryId: 'HN-0024', level1MainCategory: 'Hand Tools', level2SubCategory: 'Clamping Tools', level3ProductType: 'Pipe Vice', hsnCode: '82055900', isActive: true },
-    { categoryId: 'HN-0025', level1MainCategory: 'Hand Tools', level2SubCategory: 'Scrapers', level3ProductType: 'Glass Scraper', hsnCode: '82054000', isActive: true },
-    { categoryId: 'HP-0001', level1MainCategory: 'Hand Wash & Phenyls', level2SubCategory: 'Hand Wash', level3ProductType: 'Liquid Hand Wash', hsnCode: '34013000', isActive: true },
-    { categoryId: 'HP-0002', level1MainCategory: 'Hand Wash & Phenyls', level2SubCategory: 'Phenyls & Disinfectants', level3ProductType: 'Phenyl / Disinfectant Floor Cleaner', hsnCode: '38089400', isActive: true },
-    { categoryId: 'HP-0003', level1MainCategory: 'Hand Wash & Phenyls', level2SubCategory: 'Industrial Acids', level3ProductType: 'Hydrochloric Acid', hsnCode: '28061000', isActive: true },
-    { categoryId: 'HP-0004', level1MainCategory: 'Hand Wash & Phenyls', level2SubCategory: 'Washing Powder', level3ProductType: 'Detergent Washing Powder', hsnCode: '34022090', isActive: true },
-    { categoryId: 'HP-0005', level1MainCategory: 'Hand Wash & Phenyls', level2SubCategory: 'Bar Soap', level3ProductType: 'Bar Soap', hsnCode: '34011190', isActive: true },
-    { categoryId: 'HW-0001', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Ladders', level3ProductType: 'Aluminium Ladder', hsnCode: '76109090', isActive: true },
-    { categoryId: 'HW-0002', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Fasteners', level3ProductType: 'Anchor Fastener', hsnCode: '73181590', isActive: true },
-    { categoryId: 'HW-0003', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Fasteners', level3ProductType: 'Unbrako Nut Bolt', hsnCode: '73181590', isActive: true },
-    { categoryId: 'HW-0005', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Lifting & Rigging Hardware', level3ProductType: 'Shackle / Turn Buckle', hsnCode: '73259990', isActive: true },
-    { categoryId: 'HW-0006', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Valves', level3ProductType: 'Auto Drain Valve Half Inch', hsnCode: '84818090', isActive: true },
-    { categoryId: 'HW-0007', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Valves', level3ProductType: 'Butterfly Valve', hsnCode: '84818090', isActive: true },
-    { categoryId: 'HW-0008', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Valves', level3ProductType: 'S.S Ball Valve', hsnCode: '84818090', isActive: true },
-    { categoryId: 'HW-0009', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Valves', level3ProductType: 'Solenoid Valve', hsnCode: '85059090', isActive: true },
-    { categoryId: 'HW-0010', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Auto Level with Stand', hsnCode: '90151000', isActive: true },
-    { categoryId: 'HW-0011', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Vernier Caliper Manual', hsnCode: '90173090', isActive: true },
-    { categoryId: 'HW-0013', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Measuring Tape', hsnCode: '90171000', isActive: true },
-    { categoryId: 'HW-0014', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Spirit / Precision Level', hsnCode: '90173090', isActive: true },
-    { categoryId: 'HW-0015', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Freemans Rodo Meter', hsnCode: '90173090', isActive: true },
-    { categoryId: 'HW-0016', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Freemans Oil Dip Tape 15mtr SS', hsnCode: '90171000', isActive: true },
-    { categoryId: 'HW-0017', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Lifting & Rigging Hardware', level3ProductType: 'Gas Cylinder Key Chain Block 5 Ton', hsnCode: '84256900', isActive: true },
-    { categoryId: 'HW-0018', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Lifting & Rigging Hardware', level3ProductType: 'Webbing Sling', hsnCode: '63079090', isActive: true },
-    { categoryId: 'HW-0019', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Gaskets & Seals', level3ProductType: 'Champion Gasket', hsnCode: '84841090', isActive: true },
-    { categoryId: 'HW-0020', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Emery Paper', hsnCode: '68052000', isActive: true },
-    { categoryId: 'HW-0021', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Wire Brush', hsnCode: '96039000', isActive: true },
-    { categoryId: 'HW-0022', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Painting Supplies', level3ProductType: 'Paint Brush', hsnCode: '96031090', isActive: true },
-    { categoryId: 'HW-0023', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Ropes & Tapes', level3ProductType: 'PP Rope', hsnCode: '56079090', isActive: true },
-    { categoryId: 'HW-0024', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Ropes & Tapes', level3ProductType: 'Floor Marking Tape', hsnCode: '39191090', isActive: true },
-    { categoryId: 'HW-0025', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Spray Equipment', level3ProductType: 'Spray Gun', hsnCode: '84243090', isActive: true },
-    { categoryId: 'HW-0026', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Spray Equipment', level3ProductType: 'Nozzle P80', hsnCode: '84818090', isActive: true },
-    { categoryId: 'HW-0027', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Cleaning Cloth & Gloves', level3ProductType: 'Cleaning Cloth / Rubber Gloves', hsnCode: '63079090', isActive: true },
-    { categoryId: 'HW-0028', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Cutting Tools', level3ProductType: 'Chisel Set 500x500-5-400x400', hsnCode: '82059090', isActive: true },
-    { categoryId: 'HW-0029', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Cutting Tools', level3ProductType: 'Freemans Snap Off Cutter', hsnCode: '82141000', isActive: true },
-    { categoryId: 'KW-0001', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Machines', level3ProductType: 'Arc Welding Machine', hsnCode: '85152900', isActive: true },
-    { categoryId: 'KW-0002', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Machines', level3ProductType: 'Plasma Welding Machine', hsnCode: '85152900', isActive: true },
-    { categoryId: 'KW-0003', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Machines', level3ProductType: 'Pug Machine', hsnCode: '84679900', isActive: true },
-    { categoryId: 'KW-0004', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Machines', level3ProductType: 'Portable Electrode Oven 5 Kg', hsnCode: '85169000', isActive: true },
-    { categoryId: 'KW-0005', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Accessories', level3ProductType: 'Eropia Welding Holder KD-1000', hsnCode: '85159000', isActive: true },
-    { categoryId: 'KW-0006', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Accessories', level3ProductType: 'Welding Machine Earth Clamp', hsnCode: '85159000', isActive: true },
-    { categoryId: 'KW-0007', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Accessories', level3ProductType: 'Eropia Welding Cable', hsnCode: '85444990', isActive: true },
-    { categoryId: 'KW-0008', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Consumables', level3ProductType: 'Welding Electrode', hsnCode: '83111000', isActive: true },
-    { categoryId: 'KW-0009', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Consumables', level3ProductType: 'S.S Filler Wire', hsnCode: '72229090', isActive: true },
-    { categoryId: 'KW-0010', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Consumables', level3ProductType: 'Pianowire', hsnCode: '72179090', isActive: true },
-    { categoryId: 'KW-0011', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Accessories', level3ProductType: 'Welding Head Screen', hsnCode: '90049090', isActive: true },
-    { categoryId: 'KW-0012', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Accessories', level3ProductType: 'Welding Glass', hsnCode: '70071900', isActive: true },
-    { categoryId: 'KW-0013', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Machine Spare Parts', level3ProductType: 'Armature', hsnCode: '85030090', isActive: true },
-    { categoryId: 'KW-0014', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Machine Spare Parts', level3ProductType: 'Field Coil', hsnCode: '85030090', isActive: true },
-    { categoryId: 'KW-0015', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Machines', level3ProductType: 'Needle Vibrator', hsnCode: '84798990', isActive: true },
-    { categoryId: 'KW-0016', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Maintenance Products', level3ProductType: 'Checkmate Spray', hsnCode: '38089190', isActive: true },
-    { categoryId: 'MP-0001', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Cylinders', level3ProductType: 'Oxygen Gas Cylinder', hsnCode: '73110090', isActive: true },
-    { categoryId: 'MP-0002', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Cylinders', level3ProductType: 'Aluminium Gas Cylinders', hsnCode: '76129090', isActive: true },
-    { categoryId: 'MP-0003', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Oxygen Delivery Equipment', level3ProductType: 'Oxygen Concentrator', hsnCode: '90192090', isActive: true },
-    { categoryId: 'MP-0004', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Oxygen Delivery Equipment', level3ProductType: 'Oxygen Mask', hsnCode: '90192090', isActive: true },
-    { categoryId: 'MP-0005', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Pipes & Manifolds', level3ProductType: 'Oxygen Gas Filling Pipe', hsnCode: '39173990', isActive: true },
-    { categoryId: 'MP-0006', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Pipes & Manifolds', level3ProductType: 'Oxygen Gas Manifold', hsnCode: '73269090', isActive: true },
-    { categoryId: 'MP-0007', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Flow Meters & Regulators', level3ProductType: 'Medical Oxygen Flow Meter', hsnCode: '90262000', isActive: true },
-    { categoryId: 'MP-0008', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Flow Meters & Regulators', level3ProductType: 'Bottle Flow Meter', hsnCode: '90262000', isActive: true },
-    { categoryId: 'MP-0009', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Flow Meters & Regulators', level3ProductType: 'Mox Regulator', hsnCode: '84813090', isActive: true },
-    { categoryId: 'MP-0010', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Valves', level3ProductType: 'Medical Valves Pin Index', hsnCode: '84813090', isActive: true },
-    { categoryId: 'MP-0011', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Valves', level3ProductType: 'Oxygen Cylinder Valve', hsnCode: '84813090', isActive: true },
-    { categoryId: 'MP-0012', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Cylinders', level3ProductType: 'B-Type Cylinder Trolley', hsnCode: '87168090', isActive: true },
-    { categoryId: 'PT-0001', level1MainCategory: 'Power Tools', level2SubCategory: 'Grinders', level3ProductType: 'Bosch Grinder', hsnCode: '84672200', isActive: true },
-    { categoryId: 'PT-0002', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Bosch Cutting Wheel', hsnCode: '68042290', isActive: true },
-    { categoryId: 'PT-0003', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Bosch Grinding Wheel AG7', hsnCode: '68042100', isActive: true },
-    { categoryId: 'PT-0004', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Buffing Wheel', hsnCode: '68042290', isActive: true },
-    { categoryId: 'PT-0005', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Cup Wire Brush', hsnCode: '96039000', isActive: true },
-    { categoryId: 'PT-0006', level1MainCategory: 'Power Tools', level2SubCategory: 'Drilling Machines', level3ProductType: 'Impact Drill Machine 13mm', hsnCode: '84672900', isActive: true },
-    { categoryId: 'PT-0007', level1MainCategory: 'Power Tools', level2SubCategory: 'Drilling Machines', level3ProductType: 'Magnetic Drill Machine', hsnCode: '84672900', isActive: true },
-    { categoryId: 'PT-0008', level1MainCategory: 'Power Tools', level2SubCategory: 'Drill Bits & Cutters', level3ProductType: 'Broach Cutter', hsnCode: '82079090', isActive: true },
-    { categoryId: 'PT-0009', level1MainCategory: 'Power Tools', level2SubCategory: 'Drill Bits & Cutters', level3ProductType: 'Holesaw Cutter', hsnCode: '82079090', isActive: true },
-    { categoryId: 'PT-0010', level1MainCategory: 'Power Tools', level2SubCategory: 'Drill Bits & Cutters', level3ProductType: 'Hammer Drill Bits', hsnCode: '82079090', isActive: true },
-    { categoryId: 'PT-0011', level1MainCategory: 'Power Tools', level2SubCategory: 'Drilling Machines', level3ProductType: 'Drill Chuck', hsnCode: '84662090', isActive: true },
-    { categoryId: 'PT-0012', level1MainCategory: 'Power Tools', level2SubCategory: 'Drill Bits & Cutters', level3ProductType: 'Wooddrill Bit', hsnCode: '82079010', isActive: true },
-    { categoryId: 'PT-0013', level1MainCategory: 'Power Tools', level2SubCategory: 'Cutting Machines', level3ProductType: 'Cutoff Machine', hsnCode: '84679900', isActive: true },
-    { categoryId: 'PT-0014', level1MainCategory: 'Power Tools', level2SubCategory: 'Cutting Machines', level3ProductType: 'Marbel Cutter', hsnCode: '84672200', isActive: true },
-    { categoryId: 'PT-0015', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'TCT Blade', hsnCode: '82029900', isActive: true },
-    { categoryId: 'PT-0016', level1MainCategory: 'Power Tools', level2SubCategory: 'Specialty Power Tools', level3ProductType: 'Chain Saw', hsnCode: '84672900', isActive: true },
-    { categoryId: 'PT-0017', level1MainCategory: 'Power Tools', level2SubCategory: 'Spare Parts', level3ProductType: 'Armature (Power Tools)', hsnCode: '85030090', isActive: true },
-    { categoryId: 'PT-0018', level1MainCategory: 'Power Tools', level2SubCategory: 'Spare Parts', level3ProductType: 'Carbon Brush', hsnCode: '85452000', isActive: true },
-    { categoryId: 'PT-0019', level1MainCategory: 'Power Tools', level2SubCategory: 'Spare Parts', level3ProductType: 'Field Coil (Power Tools)', hsnCode: '85030090', isActive: true },
-    { categoryId: 'PT-0020', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Chisels', hsnCode: '82059090', isActive: true },
-    { categoryId: 'PT-0021', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Mounted Bits', hsnCode: '82079090', isActive: true },
-    { categoryId: 'PT-0022', level1MainCategory: 'Power Tools', level2SubCategory: 'Specialty Power Tools', level3ProductType: 'Electric Blower', hsnCode: '84145990', isActive: true },
-    { categoryId: 'PT-0023', level1MainCategory: 'Power Tools', level2SubCategory: 'Specialty Power Tools', level3ProductType: 'Demolition Hammer', hsnCode: '84679900', isActive: true },
-    { categoryId: 'PT-0024', level1MainCategory: 'Power Tools', level2SubCategory: 'Specialty Power Tools', level3ProductType: 'Vibrator for Concrete', hsnCode: '84798990', isActive: true },
-    { categoryId: 'PT-0025', level1MainCategory: 'Power Tools', level2SubCategory: 'Specialty Power Tools', level3ProductType: 'Silicon Gun', hsnCode: '84243090', isActive: true },
-    { categoryId: 'RT-0001', level1MainCategory: 'Rolls & Tissues', level2SubCategory: 'Toilet Roll', level3ProductType: 'Toilet Roll', hsnCode: '48181090', isActive: true },
-    { categoryId: 'RT-0002', level1MainCategory: 'Rolls & Tissues', level2SubCategory: 'M-Fold Tissue', level3ProductType: 'M-Fold Tissue', hsnCode: '48181090', isActive: true },
-    { categoryId: 'RT-0003', level1MainCategory: 'Rolls & Tissues', level2SubCategory: 'Napkin Paper', level3ProductType: 'Napkin / Tissue Paper', hsnCode: '48181090', isActive: true },
-    { categoryId: 'RT-0004', level1MainCategory: 'Rolls & Tissues', level2SubCategory: 'Tissue Box', level3ProductType: 'Tissue Box / C-Fold', hsnCode: '48181090', isActive: true },
-    { categoryId: 'RT-0005', level1MainCategory: 'Rolls & Tissues', level2SubCategory: 'Towels & Linen', level3ProductType: 'Hand Towel', hsnCode: '63026000', isActive: true },
-    { categoryId: 'SF-0001', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Body Protection', level3ProductType: 'Boiler Suit (Dangri)', hsnCode: '62113990', isActive: true },
-    { categoryId: 'SF-0002', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Head Protection', level3ProductType: 'Safety Helmet', hsnCode: '65119090', isActive: true },
-    { categoryId: 'SF-0003', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Body Protection', level3ProductType: 'Safety Jacket', hsnCode: '62113990', isActive: true },
-    { categoryId: 'SF-0004', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Fall Protection', level3ProductType: 'Safety Belt Full Body Double Rope', hsnCode: '84831090', isActive: true },
-    { categoryId: 'SF-0005', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Eye & Face Protection', level3ProductType: 'Safety Goggles', hsnCode: '90049090', isActive: true },
-    { categoryId: 'SF-0006', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Eye & Face Protection', level3ProductType: 'Honeywell Full Face Mask', hsnCode: '90049090', isActive: true },
-    { categoryId: 'SF-0007', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Hand Protection', level3ProductType: 'Leather Hand Gloves Red', hsnCode: '39261090', isActive: true },
-    { categoryId: 'SF-0008', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Hand Protection', level3ProductType: 'Hand Gloves Dotted', hsnCode: '39261090', isActive: true },
-    { categoryId: 'SF-0009', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Hand Protection', level3ProductType: 'Hand Gloves PVC Coated', hsnCode: '39261090', isActive: true },
-    { categoryId: 'SF-0010', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Body Protection', level3ProductType: 'Leather Hand Sleeves', hsnCode: '39261090', isActive: true },
-    { categoryId: 'SF-0011', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Body Protection', level3ProductType: 'Leather Shoulder Pad', hsnCode: '39261090', isActive: true },
-    { categoryId: 'SF-0012', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Footwear', level3ProductType: 'Safety Shoes', hsnCode: '64011090', isActive: true },
-    { categoryId: 'SF-0013', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Footwear', level3ProductType: 'Gum Boot', hsnCode: '64011010', isActive: true },
-    { categoryId: 'SF-0014', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Body Protection', level3ProductType: 'Leg Guard Leather', hsnCode: '39261090', isActive: true },
-    { categoryId: 'SF-0015', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Fire Safety', level3ProductType: 'Fire Cylinder', hsnCode: '84243000', isActive: true },
-    { categoryId: 'SF-0016', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Fire Safety', level3ProductType: 'Fire Blanket', hsnCode: '70199090', isActive: true },
-    { categoryId: 'SF-0017', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Site Safety', level3ProductType: 'Caution Tape', hsnCode: '39239090', isActive: true },
-    { categoryId: 'SF-0018', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Site Safety', level3ProductType: 'Safety Cone', hsnCode: '39239090', isActive: true },
-    { categoryId: 'SF-0019', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Site Safety', level3ProductType: 'Safety Net', hsnCode: '56079090', isActive: true },
-    { categoryId: 'SF-0020', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Site Safety', level3ProductType: 'Cylinder Safety Guard', hsnCode: '73269090', isActive: true },
-    { categoryId: 'SF-0021', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Respiratory Protection', level3ProductType: 'Safety Mask', hsnCode: '63079090', isActive: true },
-    { categoryId: 'ST-0001', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Agricultural & Masonry Tools', level3ProductType: 'Agricultural Belcha', hsnCode: '82011000', isActive: true },
-    { categoryId: 'ST-0002', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Agricultural & Masonry Tools', level3ProductType: 'Agricultural Karni', hsnCode: '82019000', isActive: true },
-    { categoryId: 'ST-0003', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Agricultural & Masonry Tools', level3ProductType: 'Agricultural Phawda', hsnCode: '82011000', isActive: true },
-    { categoryId: 'ST-0004', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Aggregates', level3ProductType: 'Blackstone 20mm', hsnCode: '25171000', isActive: true },
-    { categoryId: 'ST-0005', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Building Materials', level3ProductType: 'Bricks', hsnCode: '69010090', isActive: true },
-    { categoryId: 'ST-0006', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Building Materials', level3ProductType: 'Cement', hsnCode: '25232990', isActive: true },
-    { categoryId: 'ST-0007', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Aggregates', level3ProductType: 'Coarse Sand', hsnCode: '25051090', isActive: true },
-    { categoryId: 'ST-0008', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Timber & Boards', level3ProductType: 'Plywood', hsnCode: '44121090', isActive: true },
-    { categoryId: 'ST-0009', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Timber & Boards', level3ProductType: 'Swan Timber', hsnCode: '44039990', isActive: true },
-    { categoryId: 'ST-0010', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Steel & Metal Sections', level3ProductType: 'M.S Angle', hsnCode: '72163100', isActive: true },
-    { categoryId: 'ST-0011', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Steel & Metal Sections', level3ProductType: 'M.S Binding Wire', hsnCode: '72179090', isActive: true },
-    { categoryId: 'ST-0012', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Steel & Metal Sections', level3ProductType: 'M.S Channels', hsnCode: '72163200', isActive: true },
-    { categoryId: 'ST-0013', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Steel & Metal Sections', level3ProductType: 'M.S Flat', hsnCode: '72164000', isActive: true },
-    { categoryId: 'ST-0014', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Pipes & Fittings', level3ProductType: 'S.S Pipe 304', hsnCode: '73042990', isActive: true },
-    { categoryId: 'ST-0015', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Steel & Metal Sections', level3ProductType: 'TMT Bars', hsnCode: '72142000', isActive: true },
-    { categoryId: 'ST-0016', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Fasteners', level3ProductType: 'Iron Nails', hsnCode: '73170090', isActive: true },
-    { categoryId: 'ST-0017', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Agricultural & Masonry Tools', level3ProductType: 'Iron Tasla', hsnCode: '73239390', isActive: true },
-    { categoryId: 'ST-0018', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Pipes & Fittings', level3ProductType: 'UPVC and CPVC Pipes and Fittings', hsnCode: '39172390', isActive: true },
-    { categoryId: 'ST-0019', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Construction Equipment', level3ProductType: 'Concrete Mixer Machine', hsnCode: '84742090', isActive: true },
-    { categoryId: 'ST-0020', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Construction Equipment', level3ProductType: 'Concrete Cube Moulds', hsnCode: '73269090', isActive: true },
-    { categoryId: 'ST-0021', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Construction Equipment', level3ProductType: 'Scaffolding', hsnCode: '73089090', isActive: true },
-    { categoryId: 'ST-0022', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Construction Equipment', level3ProductType: 'Shuttering Clamp', hsnCode: '73269090', isActive: true },
-    { categoryId: 'ST-0023', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Construction Equipment', level3ProductType: 'Wheel Barrow', hsnCode: '87168090', isActive: true },
-    { categoryId: 'ST-0024', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Agricultural & Masonry Tools', level3ProductType: 'Plumb', hsnCode: '90179090', isActive: true },
-    { categoryId: 'US-0001', level1MainCategory: 'Urinal & Sanitation Chemicals', level2SubCategory: 'Urinal Cleaning Blocks', level3ProductType: 'Urinal Screen / Cube', hsnCode: '34029090', isActive: true },
-    { categoryId: 'US-0002', level1MainCategory: 'Urinal & Sanitation Chemicals', level2SubCategory: 'Naphthalene Products', level3ProductType: 'Naphthalene Balls', hsnCode: '29023000', isActive: true },
-    { categoryId: 'US-0003', level1MainCategory: 'Urinal & Sanitation Chemicals', level2SubCategory: 'Industrial Chemicals', level3ProductType: 'Caustic Soda', hsnCode: '28151200', isActive: true },
-    { categoryId: 'US-0004', level1MainCategory: 'Urinal & Sanitation Chemicals', level2SubCategory: 'Industrial Chemicals', level3ProductType: 'Bleaching Powder', hsnCode: '28281000', isActive: true },
+    { categoryId: 'CH-00000001', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Bathroom Cleaner (Diversey)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000002', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Hard Surface Cleaner & Teapol (Diversey)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000003', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Glass Cleaner (Diversey)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000004', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Furniture Maintainer (Diversey)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000005', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Liquid Air Freshener (Diversey)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000006', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Toilet Bowl Cleaner (Diversey)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000007', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Floor Cleaner (Diversey)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000008', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Steel Polish (Diversey)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000009', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Bathroom Hard Water Cleaner (Diversey)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000010', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Taski TR 101', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000011', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Taski TR 103', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000012', level1MainCategory: 'Chemicals', level2SubCategory: 'Institutional Cleaning Chemicals (Diversey)', level3ProductType: 'Sumo D-7', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000013', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Toilet & Surface Cleaners', level3ProductType: 'Toilet Cleaner (Harpic)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000014', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Toilet & Surface Cleaners', level3ProductType: 'Bathroom Cleaner (Red Harpic)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000015', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Toilet & Surface Cleaners', level3ProductType: 'Glass Cleaner (Colin)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000016', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Toilet & Surface Cleaners', level3ProductType: 'Floor/Surface Cleaner (Lizol)', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000017', level1MainCategory: 'Chemicals', level2SubCategory: 'Generic/Unbranded Cleaners', level3ProductType: 'Toilet & Surface Cleaner - Generic', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000018', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Air Fresheners', level3ProductType: 'Air Freshener Block/Cube (Odonil)', hsnCode: '33074900', isActive: true },
+    { categoryId: 'CH-00000019', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Air Fresheners', level3ProductType: 'Air Freshener Spray', hsnCode: '33074900', isActive: true },
+    { categoryId: 'CH-00000020', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Air Fresheners', level3ProductType: 'Air Freshener Hanging/Zipper (Odonil)', hsnCode: '33074900', isActive: true },
+    { categoryId: 'CH-00000021', level1MainCategory: 'Chemicals', level2SubCategory: 'Branded Air Fresheners', level3ProductType: 'Air Freshener Gel/Matic (Godrej Aer)', hsnCode: '33074900', isActive: true },
+    { categoryId: 'CH-00000022', level1MainCategory: 'Chemicals', level2SubCategory: 'Insecticides', level3ProductType: 'Insect Repellent/Killer (HIT/All Out)', hsnCode: '38089191', isActive: true },
+    { categoryId: 'CH-00000023', level1MainCategory: 'Chemicals', level2SubCategory: 'Dishwashing Products', level3ProductType: 'Dishwash Liquid', hsnCode: '34022090', isActive: true },
+    { categoryId: 'CH-00000024', level1MainCategory: 'Chemicals', level2SubCategory: 'Solvents', level3ProductType: 'Thinner', hsnCode: '38140090', isActive: true },
+    { categoryId: 'EP-00000001', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cables & Wires', level3ProductType: 'Electric Cable', hsnCode: '85444990', isActive: true },
+    { categoryId: 'EP-00000002', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cables & Wires', level3ProductType: 'PVC Insulated Wire', hsnCode: '85444990', isActive: true },
+    { categoryId: 'EP-00000003', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cable Accessories', level3ProductType: 'Aluminium Ferrule', hsnCode: '85369090', isActive: true },
+    { categoryId: 'EP-00000004', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cable Accessories', level3ProductType: 'Cable Tie', hsnCode: '39262090', isActive: true },
+    { categoryId: 'EP-00000005', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cable Accessories', level3ProductType: 'Copper Cable Lugs', hsnCode: '85369090', isActive: true },
+    { categoryId: 'EP-00000006', level1MainCategory: 'Electrical Products', level2SubCategory: 'Testing & Measuring Instruments', level3ProductType: 'Digital Multi Meter', hsnCode: '90303390', isActive: true },
+    { categoryId: 'EP-00000007', level1MainCategory: 'Electrical Products', level2SubCategory: 'Switchgear & Protection', level3ProductType: 'L&T MCB', hsnCode: '85362000', isActive: true },
+    { categoryId: 'EP-00000008', level1MainCategory: 'Electrical Products', level2SubCategory: 'Switchgear & Protection', level3ProductType: 'Industrial Socket Panel', hsnCode: '85369090', isActive: true },
+    { categoryId: 'EP-00000009', level1MainCategory: 'Electrical Products', level2SubCategory: 'Lighting', level3ProductType: 'LED Flood Light', hsnCode: '94054090', isActive: true },
+    { categoryId: 'EP-00000010', level1MainCategory: 'Electrical Products', level2SubCategory: 'Sockets & Plugs', level3ProductType: 'Top Socket', hsnCode: '85366900', isActive: true },
+    { categoryId: 'EP-00000011', level1MainCategory: 'Electrical Products', level2SubCategory: 'Sockets & Plugs', level3ProductType: 'Trishul Top Socket', hsnCode: '85366900', isActive: true },
+    { categoryId: 'EP-00000012', level1MainCategory: 'Electrical Products', level2SubCategory: 'Cable Accessories', level3ProductType: 'PVC Electric Tape', hsnCode: '39199090', isActive: true },
+    { categoryId: 'EP-00000013', level1MainCategory: 'Electrical Products', level2SubCategory: 'Batteries', level3ProductType: 'Dry Cell Battery (AA)', hsnCode: '85065000', isActive: true },
+    { categoryId: 'GS-00000001', level1MainCategory: 'Gift Sets', level2SubCategory: 'Standard Corporate Gift Sets', level3ProductType: 'Mug, Notebook & Pen Gift Set', hsnCode: '49019900', isActive: true },
+    { categoryId: 'GS-00000002', level1MainCategory: 'Gift Sets', level2SubCategory: 'Premium Gift Sets', level3ProductType: 'Ceramic Gift Set', hsnCode: '49019900', isActive: true },
+    { categoryId: 'GS-00000003', level1MainCategory: 'Gift Sets', level2SubCategory: 'Premium Gift Sets', level3ProductType: '5-Piece Gift Set', hsnCode: '49019900', isActive: true },
+    { categoryId: 'GW-00000001', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Regulators & Gauges', level3ProductType: 'Gas Regulator - Single Meter Single Stage', hsnCode: '84813090', isActive: true },
+    { categoryId: 'GW-00000002', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Regulators & Gauges', level3ProductType: 'Gas Regulator - Double Meter Single Stage', hsnCode: '84813090', isActive: true },
+    { categoryId: 'GW-00000003', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Torches & Nozzles', level3ProductType: 'Gas Cutting Torch', hsnCode: '84679900', isActive: true },
+    { categoryId: 'GW-00000004', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Torches & Nozzles', level3ProductType: 'Gas Cutting Nozzle', hsnCode: '84679900', isActive: true },
+    { categoryId: 'GW-00000005', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Hoses & Safety Accessories', level3ProductType: 'Eropia Back Fire Arrestor', hsnCode: '84819090', isActive: true },
+    { categoryId: 'GW-00000006', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Hoses & Safety Accessories', level3ProductType: 'Eropia Gas Hose Pipe', hsnCode: '39173990', isActive: true },
+    { categoryId: 'GW-00000007', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Hoses & Safety Accessories', level3ProductType: 'Hose Clamp', hsnCode: '73079990', isActive: true },
+    { categoryId: 'GW-00000008', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Welding Accessories', level3ProductType: 'Gas Welding Lighter', hsnCode: '36050000', isActive: true },
+    { categoryId: 'GW-00000009', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Welding Accessories', level3ProductType: 'Gas Cylinder Key Hero', hsnCode: '82055900', isActive: true },
+    { categoryId: 'GW-00000010', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Welding Accessories', level3ProductType: 'LPG Adapter', hsnCode: '84818090', isActive: true },
+    { categoryId: 'GW-00000011', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Regulators & Gauges', level3ProductType: 'CO2 Regulator / Flow Meter', hsnCode: '90262000', isActive: true },
+    { categoryId: 'GW-00000012', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Regulators & Gauges', level3ProductType: 'Pressure Gauge H Guru', hsnCode: '90262000', isActive: true },
+    { categoryId: 'GW-00000013', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Torches & Nozzles', level3ProductType: 'Argon Torch', hsnCode: '85151900', isActive: true },
+    { categoryId: 'GW-00000014', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Electrodes & Consumables', level3ProductType: 'Tungsten Electrode', hsnCode: '85159000', isActive: true },
+    { categoryId: 'GW-00000015', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Torches & Nozzles', level3ProductType: 'Ceramic Nozzle', hsnCode: '69091900', isActive: true },
+    { categoryId: 'GW-00000016', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'Torches & Nozzles', level3ProductType: 'Conical Nozzle', hsnCode: '69091900', isActive: true },
+    { categoryId: 'GW-00000017', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'MIG Welding Equipment', level3ProductType: 'MIG Welding Machine', hsnCode: '85152900', isActive: true },
+    { categoryId: 'GW-00000018', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'MIG Welding Equipment', level3ProductType: 'Mig Torch 36 KD', hsnCode: '85159000', isActive: true },
+    { categoryId: 'GW-00000019', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'MIG Welding Equipment', level3ProductType: 'Mig Wire', hsnCode: '72299090', isActive: true },
+    { categoryId: 'GW-00000020', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'MIG Welding Equipment', level3ProductType: 'Cable Connector', hsnCode: '85369090', isActive: true },
+    { categoryId: 'GW-00000021', level1MainCategory: 'Gas Welding Equipment', level2SubCategory: 'MIG Welding Equipment', level3ProductType: 'Liner', hsnCode: '85159000', isActive: true },
+    { categoryId: 'HE-00000001', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Brooms', level3ProductType: 'Broom', hsnCode: '96031000', isActive: true },
+    { categoryId: 'HE-00000002', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Wipers & Brushes', level3ProductType: 'Wiper / Brush', hsnCode: '96039000', isActive: true },
+    { categoryId: 'HE-00000003', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Dust Control & Spray Bottles', level3ProductType: 'Dust Control / Spray Bottle', hsnCode: '96039000', isActive: true },
+    { categoryId: 'HE-00000004', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Scrubbers & Pads', level3ProductType: 'Scrubber / Scotch Pad / Sponge', hsnCode: '68053000', isActive: true },
+    { categoryId: 'HE-00000005', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Dispensers & Fixtures', level3ProductType: 'Soap Dispenser', hsnCode: '39249090', isActive: true },
+    { categoryId: 'HE-00000006', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Bins & Containers', level3ProductType: 'Dustbin (Steel)', hsnCode: '73239390', isActive: true },
+    { categoryId: 'HE-00000007', level1MainCategory: 'Housekeeping Equipment', level2SubCategory: 'Disposables', level3ProductType: 'Disposable Pantry Cap', hsnCode: '63079090', isActive: true },
+    { categoryId: 'HN-00000001', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Adjustable Wrench', hsnCode: '82041200', isActive: true },
+    { categoryId: 'HN-00000002', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Air Impact Wrench', hsnCode: '84672900', isActive: true },
+    { categoryId: 'HN-00000003', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Chain Pipe Wrench', hsnCode: '82041200', isActive: true },
+    { categoryId: 'HN-00000004', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Double Open & Ring Spanners', hsnCode: '82041100', isActive: true },
+    { categoryId: 'HN-00000005', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Slogging Spanner', hsnCode: '82041200', isActive: true },
+    { categoryId: 'HN-00000006', level1MainCategory: 'Hand Tools', level2SubCategory: 'Wrenches & Spanners', level3ProductType: 'Torque Wrench', hsnCode: '82041200', isActive: true },
+    { categoryId: 'HN-00000007', level1MainCategory: 'Hand Tools', level2SubCategory: 'Sockets & Ratchets', level3ProductType: 'Reversible Ratchet Handle', hsnCode: '82042000', isActive: true },
+    { categoryId: 'HN-00000008', level1MainCategory: 'Hand Tools', level2SubCategory: 'Pliers & Cutters', level3ProductType: 'Combination Plier', hsnCode: '82035000', isActive: true },
+    { categoryId: 'HN-00000009', level1MainCategory: 'Hand Tools', level2SubCategory: 'Pliers & Cutters', level3ProductType: 'Nose Plier', hsnCode: '82035000', isActive: true },
+    { categoryId: 'HN-00000010', level1MainCategory: 'Hand Tools', level2SubCategory: 'Pliers & Cutters', level3ProductType: 'Wire Stripper', hsnCode: '82032000', isActive: true },
+    { categoryId: 'HN-00000011', level1MainCategory: 'Hand Tools', level2SubCategory: 'Sockets & Ratchets', level3ProductType: 'Allen Key Set', hsnCode: '82059000', isActive: true },
+    { categoryId: 'HN-00000012', level1MainCategory: 'Hand Tools', level2SubCategory: 'Sockets & Ratchets', level3ProductType: 'Drive Hex Sockets Set', hsnCode: '82042000', isActive: true },
+    { categoryId: 'HN-00000013', level1MainCategory: 'Hand Tools', level2SubCategory: 'Screwdrivers', level3ProductType: 'Screw Drivers', hsnCode: '82059090', isActive: true },
+    { categoryId: 'HN-00000014', level1MainCategory: 'Hand Tools', level2SubCategory: 'Screwdrivers', level3ProductType: 'Screwdriver Set', hsnCode: '82059090', isActive: true },
+    { categoryId: 'HN-00000015', level1MainCategory: 'Hand Tools', level2SubCategory: 'Measuring & Marking Tools', level3ProductType: 'Filler Gauge', hsnCode: '90319090', isActive: true },
+    { categoryId: 'HN-00000016', level1MainCategory: 'Hand Tools', level2SubCategory: 'Measuring & Marking Tools', level3ProductType: 'Outside Micrometer', hsnCode: '90317090', isActive: true },
+    { categoryId: 'HN-00000017', level1MainCategory: 'Hand Tools', level2SubCategory: 'Measuring & Marking Tools', level3ProductType: 'Try Square', hsnCode: '90173090', isActive: true },
+    { categoryId: 'HN-00000018', level1MainCategory: 'Hand Tools', level2SubCategory: 'Measuring & Marking Tools', level3ProductType: 'Number Punch', hsnCode: '82055100', isActive: true },
+    { categoryId: 'HN-00000019', level1MainCategory: 'Hand Tools', level2SubCategory: 'Filing & Finishing Tools', level3ProductType: 'Flat File Bastard', hsnCode: '82032000', isActive: true },
+    { categoryId: 'HN-00000020', level1MainCategory: 'Hand Tools', level2SubCategory: 'Striking Tools', level3ProductType: 'Claw Hammer', hsnCode: '82051000', isActive: true },
+    { categoryId: 'HN-00000021', level1MainCategory: 'Hand Tools', level2SubCategory: 'Lifting & Lubrication Tools', level3ProductType: 'Hydraulic Jack', hsnCode: '84254200', isActive: true },
+    { categoryId: 'HN-00000022', level1MainCategory: 'Hand Tools', level2SubCategory: 'Lifting & Lubrication Tools', level3ProductType: 'Grease Gun', hsnCode: '84241000', isActive: true },
+    { categoryId: 'HN-00000023', level1MainCategory: 'Hand Tools', level2SubCategory: 'Cutting Tools', level3ProductType: 'Hexaframe and Hexablade', hsnCode: '82029900', isActive: true },
+    { categoryId: 'HN-00000024', level1MainCategory: 'Hand Tools', level2SubCategory: 'Clamping Tools', level3ProductType: 'Pipe Vice', hsnCode: '82055900', isActive: true },
+    { categoryId: 'HN-00000025', level1MainCategory: 'Hand Tools', level2SubCategory: 'Scrapers', level3ProductType: 'Glass Scraper', hsnCode: '82054000', isActive: true },
+    { categoryId: 'HP-00000001', level1MainCategory: 'Hand Wash & Phenyls', level2SubCategory: 'Hand Wash', level3ProductType: 'Liquid Hand Wash', hsnCode: '34013000', isActive: true },
+    { categoryId: 'HP-00000002', level1MainCategory: 'Hand Wash & Phenyls', level2SubCategory: 'Phenyls & Disinfectants', level3ProductType: 'Phenyl / Disinfectant Floor Cleaner', hsnCode: '38089400', isActive: true },
+    { categoryId: 'HP-00000003', level1MainCategory: 'Hand Wash & Phenyls', level2SubCategory: 'Industrial Acids', level3ProductType: 'Hydrochloric Acid', hsnCode: '28061000', isActive: true },
+    { categoryId: 'HP-00000004', level1MainCategory: 'Hand Wash & Phenyls', level2SubCategory: 'Washing Powder', level3ProductType: 'Detergent Washing Powder', hsnCode: '34022090', isActive: true },
+    { categoryId: 'HP-00000005', level1MainCategory: 'Hand Wash & Phenyls', level2SubCategory: 'Bar Soap', level3ProductType: 'Bar Soap', hsnCode: '34011190', isActive: true },
+    { categoryId: 'HW-00000001', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Ladders', level3ProductType: 'Aluminium Ladder', hsnCode: '76109090', isActive: true },
+    { categoryId: 'HW-00000002', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Fasteners', level3ProductType: 'Anchor Fastener', hsnCode: '73181590', isActive: true },
+    { categoryId: 'HW-00000003', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Fasteners', level3ProductType: 'Unbrako Nut Bolt', hsnCode: '73181590', isActive: true },
+    { categoryId: 'HW-00000005', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Lifting & Rigging Hardware', level3ProductType: 'Shackle / Turn Buckle', hsnCode: '73259990', isActive: true },
+    { categoryId: 'HW-00000006', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Valves', level3ProductType: 'Auto Drain Valve Half Inch', hsnCode: '84818090', isActive: true },
+    { categoryId: 'HW-00000007', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Valves', level3ProductType: 'Butterfly Valve', hsnCode: '84818090', isActive: true },
+    { categoryId: 'HW-00000008', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Valves', level3ProductType: 'S.S Ball Valve', hsnCode: '84818090', isActive: true },
+    { categoryId: 'HW-00000009', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Valves', level3ProductType: 'Solenoid Valve', hsnCode: '85059090', isActive: true },
+    { categoryId: 'HW-00000010', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Auto Level with Stand', hsnCode: '90151000', isActive: true },
+    { categoryId: 'HW-00000011', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Vernier Caliper Manual', hsnCode: '90173090', isActive: true },
+    { categoryId: 'HW-00000013', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Measuring Tape', hsnCode: '90171000', isActive: true },
+    { categoryId: 'HW-00000014', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Spirit / Precision Level', hsnCode: '90173090', isActive: true },
+    { categoryId: 'HW-00000015', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Freemans Rodo Meter', hsnCode: '90173090', isActive: true },
+    { categoryId: 'HW-00000016', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Measuring Instruments', level3ProductType: 'Freemans Oil Dip Tape 15mtr SS', hsnCode: '90171000', isActive: true },
+    { categoryId: 'HW-00000017', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Lifting & Rigging Hardware', level3ProductType: 'Gas Cylinder Key Chain Block 5 Ton', hsnCode: '84256900', isActive: true },
+    { categoryId: 'HW-00000018', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Lifting & Rigging Hardware', level3ProductType: 'Webbing Sling', hsnCode: '63079090', isActive: true },
+    { categoryId: 'HW-00000019', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Gaskets & Seals', level3ProductType: 'Champion Gasket', hsnCode: '84841090', isActive: true },
+    { categoryId: 'HW-00000020', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Emery Paper', hsnCode: '68052000', isActive: true },
+    { categoryId: 'HW-00000021', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Wire Brush', hsnCode: '96039000', isActive: true },
+    { categoryId: 'HW-00000022', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Painting Supplies', level3ProductType: 'Paint Brush', hsnCode: '96031090', isActive: true },
+    { categoryId: 'HW-00000023', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Ropes & Tapes', level3ProductType: 'PP Rope', hsnCode: '56079090', isActive: true },
+    { categoryId: 'HW-00000024', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Ropes & Tapes', level3ProductType: 'Floor Marking Tape', hsnCode: '39191090', isActive: true },
+    { categoryId: 'HW-00000025', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Spray Equipment', level3ProductType: 'Spray Gun', hsnCode: '84243090', isActive: true },
+    { categoryId: 'HW-00000026', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Spray Equipment', level3ProductType: 'Nozzle P80', hsnCode: '84818090', isActive: true },
+    { categoryId: 'HW-00000027', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Cleaning Cloth & Gloves', level3ProductType: 'Cleaning Cloth / Rubber Gloves', hsnCode: '63079090', isActive: true },
+    { categoryId: 'HW-00000028', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Cutting Tools', level3ProductType: 'Chisel Set 500x500-5-400x400', hsnCode: '82059090', isActive: true },
+    { categoryId: 'HW-00000029', level1MainCategory: 'Hardware & Fasteners', level2SubCategory: 'Cutting Tools', level3ProductType: 'Freemans Snap Off Cutter', hsnCode: '82141000', isActive: true },
+    { categoryId: 'KW-00000001', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Machines', level3ProductType: 'Arc Welding Machine', hsnCode: '85152900', isActive: true },
+    { categoryId: 'KW-00000002', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Machines', level3ProductType: 'Plasma Welding Machine', hsnCode: '85152900', isActive: true },
+    { categoryId: 'KW-00000003', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Machines', level3ProductType: 'Pug Machine', hsnCode: '84679900', isActive: true },
+    { categoryId: 'KW-00000004', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Machines', level3ProductType: 'Portable Electrode Oven 5 Kg', hsnCode: '85169000', isActive: true },
+    { categoryId: 'KW-00000005', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Accessories', level3ProductType: 'Eropia Welding Holder KD-00001000', hsnCode: '85159000', isActive: true },
+    { categoryId: 'KW-00000006', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Accessories', level3ProductType: 'Welding Machine Earth Clamp', hsnCode: '85159000', isActive: true },
+    { categoryId: 'KW-00000007', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Accessories', level3ProductType: 'Eropia Welding Cable', hsnCode: '85444990', isActive: true },
+    { categoryId: 'KW-00000008', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Consumables', level3ProductType: 'Welding Electrode', hsnCode: '83111000', isActive: true },
+    { categoryId: 'KW-00000009', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Consumables', level3ProductType: 'S.S Filler Wire', hsnCode: '72229090', isActive: true },
+    { categoryId: 'KW-00000010', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Consumables', level3ProductType: 'Pianowire', hsnCode: '72179090', isActive: true },
+    { categoryId: 'KW-00000011', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Accessories', level3ProductType: 'Welding Head Screen', hsnCode: '90049090', isActive: true },
+    { categoryId: 'KW-00000012', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Accessories', level3ProductType: 'Welding Glass', hsnCode: '70071900', isActive: true },
+    { categoryId: 'KW-00000013', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Machine Spare Parts', level3ProductType: 'Armature', hsnCode: '85030090', isActive: true },
+    { categoryId: 'KW-00000014', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Machine Spare Parts', level3ProductType: 'Field Coil', hsnCode: '85030090', isActive: true },
+    { categoryId: 'KW-00000015', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Welding Machines', level3ProductType: 'Needle Vibrator', hsnCode: '84798990', isActive: true },
+    { categoryId: 'KW-00000016', level1MainCategory: 'Welding Machines & Accessories', level2SubCategory: 'Maintenance Products', level3ProductType: 'Checkmate Spray', hsnCode: '38089190', isActive: true },
+    { categoryId: 'MP-00000001', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Cylinders', level3ProductType: 'Oxygen Gas Cylinder', hsnCode: '73110090', isActive: true },
+    { categoryId: 'MP-00000002', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Cylinders', level3ProductType: 'Aluminium Gas Cylinders', hsnCode: '76129090', isActive: true },
+    { categoryId: 'MP-00000003', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Oxygen Delivery Equipment', level3ProductType: 'Oxygen Concentrator', hsnCode: '90192090', isActive: true },
+    { categoryId: 'MP-00000004', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Oxygen Delivery Equipment', level3ProductType: 'Oxygen Mask', hsnCode: '90192090', isActive: true },
+    { categoryId: 'MP-00000005', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Pipes & Manifolds', level3ProductType: 'Oxygen Gas Filling Pipe', hsnCode: '39173990', isActive: true },
+    { categoryId: 'MP-00000006', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Pipes & Manifolds', level3ProductType: 'Oxygen Gas Manifold', hsnCode: '73269090', isActive: true },
+    { categoryId: 'MP-00000007', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Flow Meters & Regulators', level3ProductType: 'Medical Oxygen Flow Meter', hsnCode: '90262000', isActive: true },
+    { categoryId: 'MP-00000008', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Flow Meters & Regulators', level3ProductType: 'Bottle Flow Meter', hsnCode: '90262000', isActive: true },
+    { categoryId: 'MP-00000009', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Flow Meters & Regulators', level3ProductType: 'Mox Regulator', hsnCode: '84813090', isActive: true },
+    { categoryId: 'MP-00000010', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Valves', level3ProductType: 'Medical Valves Pin Index', hsnCode: '84813090', isActive: true },
+    { categoryId: 'MP-00000011', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Valves', level3ProductType: 'Oxygen Cylinder Valve', hsnCode: '84813090', isActive: true },
+    { categoryId: 'MP-00000012', level1MainCategory: 'Medical Oxygen Equipment', level2SubCategory: 'Cylinders', level3ProductType: 'B-Type Cylinder Trolley', hsnCode: '87168090', isActive: true },
+    { categoryId: 'PT-00000001', level1MainCategory: 'Power Tools', level2SubCategory: 'Grinders', level3ProductType: 'Bosch Grinder', hsnCode: '84672200', isActive: true },
+    { categoryId: 'PT-00000002', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Bosch Cutting Wheel', hsnCode: '68042290', isActive: true },
+    { categoryId: 'PT-00000003', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Bosch Grinding Wheel AG7', hsnCode: '68042100', isActive: true },
+    { categoryId: 'PT-00000004', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Buffing Wheel', hsnCode: '68042290', isActive: true },
+    { categoryId: 'PT-00000005', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Cup Wire Brush', hsnCode: '96039000', isActive: true },
+    { categoryId: 'PT-00000006', level1MainCategory: 'Power Tools', level2SubCategory: 'Drilling Machines', level3ProductType: 'Impact Drill Machine 13mm', hsnCode: '84672900', isActive: true },
+    { categoryId: 'PT-00000007', level1MainCategory: 'Power Tools', level2SubCategory: 'Drilling Machines', level3ProductType: 'Magnetic Drill Machine', hsnCode: '84672900', isActive: true },
+    { categoryId: 'PT-00000008', level1MainCategory: 'Power Tools', level2SubCategory: 'Drill Bits & Cutters', level3ProductType: 'Broach Cutter', hsnCode: '82079090', isActive: true },
+    { categoryId: 'PT-00000009', level1MainCategory: 'Power Tools', level2SubCategory: 'Drill Bits & Cutters', level3ProductType: 'Holesaw Cutter', hsnCode: '82079090', isActive: true },
+    { categoryId: 'PT-00000010', level1MainCategory: 'Power Tools', level2SubCategory: 'Drill Bits & Cutters', level3ProductType: 'Hammer Drill Bits', hsnCode: '82079090', isActive: true },
+    { categoryId: 'PT-00000011', level1MainCategory: 'Power Tools', level2SubCategory: 'Drilling Machines', level3ProductType: 'Drill Chuck', hsnCode: '84662090', isActive: true },
+    { categoryId: 'PT-00000012', level1MainCategory: 'Power Tools', level2SubCategory: 'Drill Bits & Cutters', level3ProductType: 'Wooddrill Bit', hsnCode: '82079010', isActive: true },
+    { categoryId: 'PT-00000013', level1MainCategory: 'Power Tools', level2SubCategory: 'Cutting Machines', level3ProductType: 'Cutoff Machine', hsnCode: '84679900', isActive: true },
+    { categoryId: 'PT-00000014', level1MainCategory: 'Power Tools', level2SubCategory: 'Cutting Machines', level3ProductType: 'Marbel Cutter', hsnCode: '84672200', isActive: true },
+    { categoryId: 'PT-00000015', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'TCT Blade', hsnCode: '82029900', isActive: true },
+    { categoryId: 'PT-00000016', level1MainCategory: 'Power Tools', level2SubCategory: 'Specialty Power Tools', level3ProductType: 'Chain Saw', hsnCode: '84672900', isActive: true },
+    { categoryId: 'PT-00000017', level1MainCategory: 'Power Tools', level2SubCategory: 'Spare Parts', level3ProductType: 'Armature (Power Tools)', hsnCode: '85030090', isActive: true },
+    { categoryId: 'PT-00000018', level1MainCategory: 'Power Tools', level2SubCategory: 'Spare Parts', level3ProductType: 'Carbon Brush', hsnCode: '85452000', isActive: true },
+    { categoryId: 'PT-00000019', level1MainCategory: 'Power Tools', level2SubCategory: 'Spare Parts', level3ProductType: 'Field Coil (Power Tools)', hsnCode: '85030090', isActive: true },
+    { categoryId: 'PT-00000020', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Chisels', hsnCode: '82059090', isActive: true },
+    { categoryId: 'PT-00000021', level1MainCategory: 'Power Tools', level2SubCategory: 'Abrasives & Consumables', level3ProductType: 'Mounted Bits', hsnCode: '82079090', isActive: true },
+    { categoryId: 'PT-00000022', level1MainCategory: 'Power Tools', level2SubCategory: 'Specialty Power Tools', level3ProductType: 'Electric Blower', hsnCode: '84145990', isActive: true },
+    { categoryId: 'PT-00000023', level1MainCategory: 'Power Tools', level2SubCategory: 'Specialty Power Tools', level3ProductType: 'Demolition Hammer', hsnCode: '84679900', isActive: true },
+    { categoryId: 'PT-00000024', level1MainCategory: 'Power Tools', level2SubCategory: 'Specialty Power Tools', level3ProductType: 'Vibrator for Concrete', hsnCode: '84798990', isActive: true },
+    { categoryId: 'PT-00000025', level1MainCategory: 'Power Tools', level2SubCategory: 'Specialty Power Tools', level3ProductType: 'Silicon Gun', hsnCode: '84243090', isActive: true },
+    { categoryId: 'RT-00000001', level1MainCategory: 'Rolls & Tissues', level2SubCategory: 'Toilet Roll', level3ProductType: 'Toilet Roll', hsnCode: '48181090', isActive: true },
+    { categoryId: 'RT-00000002', level1MainCategory: 'Rolls & Tissues', level2SubCategory: 'M-Fold Tissue', level3ProductType: 'M-Fold Tissue', hsnCode: '48181090', isActive: true },
+    { categoryId: 'RT-00000003', level1MainCategory: 'Rolls & Tissues', level2SubCategory: 'Napkin Paper', level3ProductType: 'Napkin / Tissue Paper', hsnCode: '48181090', isActive: true },
+    { categoryId: 'RT-00000004', level1MainCategory: 'Rolls & Tissues', level2SubCategory: 'Tissue Box', level3ProductType: 'Tissue Box / C-Fold', hsnCode: '48181090', isActive: true },
+    { categoryId: 'RT-00000005', level1MainCategory: 'Rolls & Tissues', level2SubCategory: 'Towels & Linen', level3ProductType: 'Hand Towel', hsnCode: '63026000', isActive: true },
+    { categoryId: 'SF-00000001', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Body Protection', level3ProductType: 'Boiler Suit (Dangri)', hsnCode: '62113990', isActive: true },
+    { categoryId: 'SF-00000002', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Head Protection', level3ProductType: 'Safety Helmet', hsnCode: '65119090', isActive: true },
+    { categoryId: 'SF-00000003', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Body Protection', level3ProductType: 'Safety Jacket', hsnCode: '62113990', isActive: true },
+    { categoryId: 'SF-00000004', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Fall Protection', level3ProductType: 'Safety Belt Full Body Double Rope', hsnCode: '84831090', isActive: true },
+    { categoryId: 'SF-00000005', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Eye & Face Protection', level3ProductType: 'Safety Goggles', hsnCode: '90049090', isActive: true },
+    { categoryId: 'SF-00000006', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Eye & Face Protection', level3ProductType: 'Honeywell Full Face Mask', hsnCode: '90049090', isActive: true },
+    { categoryId: 'SF-00000007', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Hand Protection', level3ProductType: 'Leather Hand Gloves Red', hsnCode: '39261090', isActive: true },
+    { categoryId: 'SF-00000008', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Hand Protection', level3ProductType: 'Hand Gloves Dotted', hsnCode: '39261090', isActive: true },
+    { categoryId: 'SF-00000009', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Hand Protection', level3ProductType: 'Hand Gloves PVC Coated', hsnCode: '39261090', isActive: true },
+    { categoryId: 'SF-00000010', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Body Protection', level3ProductType: 'Leather Hand Sleeves', hsnCode: '39261090', isActive: true },
+    { categoryId: 'SF-00000011', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Body Protection', level3ProductType: 'Leather Shoulder Pad', hsnCode: '39261090', isActive: true },
+    { categoryId: 'SF-00000012', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Footwear', level3ProductType: 'Safety Shoes', hsnCode: '64011090', isActive: true },
+    { categoryId: 'SF-00000013', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Footwear', level3ProductType: 'Gum Boot', hsnCode: '64011010', isActive: true },
+    { categoryId: 'SF-00000014', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Body Protection', level3ProductType: 'Leg Guard Leather', hsnCode: '39261090', isActive: true },
+    { categoryId: 'SF-00000015', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Fire Safety', level3ProductType: 'Fire Cylinder', hsnCode: '84243000', isActive: true },
+    { categoryId: 'SF-00000016', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Fire Safety', level3ProductType: 'Fire Blanket', hsnCode: '70199090', isActive: true },
+    { categoryId: 'SF-00000017', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Site Safety', level3ProductType: 'Caution Tape', hsnCode: '39239090', isActive: true },
+    { categoryId: 'SF-00000018', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Site Safety', level3ProductType: 'Safety Cone', hsnCode: '39239090', isActive: true },
+    { categoryId: 'SF-00000019', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Site Safety', level3ProductType: 'Safety Net', hsnCode: '56079090', isActive: true },
+    { categoryId: 'SF-00000020', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Site Safety', level3ProductType: 'Cylinder Safety Guard', hsnCode: '73269090', isActive: true },
+    { categoryId: 'SF-00000021', level1MainCategory: 'Safety Equipment', level2SubCategory: 'Respiratory Protection', level3ProductType: 'Safety Mask', hsnCode: '63079090', isActive: true },
+    { categoryId: 'ST-00000001', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Agricultural & Masonry Tools', level3ProductType: 'Agricultural Belcha', hsnCode: '82011000', isActive: true },
+    { categoryId: 'ST-00000002', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Agricultural & Masonry Tools', level3ProductType: 'Agricultural Karni', hsnCode: '82019000', isActive: true },
+    { categoryId: 'ST-00000003', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Agricultural & Masonry Tools', level3ProductType: 'Agricultural Phawda', hsnCode: '82011000', isActive: true },
+    { categoryId: 'ST-00000004', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Aggregates', level3ProductType: 'Blackstone 20mm', hsnCode: '25171000', isActive: true },
+    { categoryId: 'ST-00000005', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Building Materials', level3ProductType: 'Bricks', hsnCode: '69010090', isActive: true },
+    { categoryId: 'ST-00000006', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Building Materials', level3ProductType: 'Cement', hsnCode: '25232990', isActive: true },
+    { categoryId: 'ST-00000007', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Aggregates', level3ProductType: 'Coarse Sand', hsnCode: '25051090', isActive: true },
+    { categoryId: 'ST-00000008', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Timber & Boards', level3ProductType: 'Plywood', hsnCode: '44121090', isActive: true },
+    { categoryId: 'ST-00000009', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Timber & Boards', level3ProductType: 'Swan Timber', hsnCode: '44039990', isActive: true },
+    { categoryId: 'ST-00000010', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Steel & Metal Sections', level3ProductType: 'M.S Angle', hsnCode: '72163100', isActive: true },
+    { categoryId: 'ST-00000011', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Steel & Metal Sections', level3ProductType: 'M.S Binding Wire', hsnCode: '72179090', isActive: true },
+    { categoryId: 'ST-00000012', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Steel & Metal Sections', level3ProductType: 'M.S Channels', hsnCode: '72163200', isActive: true },
+    { categoryId: 'ST-00000013', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Steel & Metal Sections', level3ProductType: 'M.S Flat', hsnCode: '72164000', isActive: true },
+    { categoryId: 'ST-00000014', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Pipes & Fittings', level3ProductType: 'S.S Pipe 304', hsnCode: '73042990', isActive: true },
+    { categoryId: 'ST-00000015', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Steel & Metal Sections', level3ProductType: 'TMT Bars', hsnCode: '72142000', isActive: true },
+    { categoryId: 'ST-00000016', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Fasteners', level3ProductType: 'Iron Nails', hsnCode: '73170090', isActive: true },
+    { categoryId: 'ST-00000017', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Agricultural & Masonry Tools', level3ProductType: 'Iron Tasla', hsnCode: '73239390', isActive: true },
+    { categoryId: 'ST-00000018', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Pipes & Fittings', level3ProductType: 'UPVC and CPVC Pipes and Fittings', hsnCode: '39172390', isActive: true },
+    { categoryId: 'ST-00000019', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Construction Equipment', level3ProductType: 'Concrete Mixer Machine', hsnCode: '84742090', isActive: true },
+    { categoryId: 'ST-00000020', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Construction Equipment', level3ProductType: 'Concrete Cube Moulds', hsnCode: '73269090', isActive: true },
+    { categoryId: 'ST-00000021', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Construction Equipment', level3ProductType: 'Scaffolding', hsnCode: '73089090', isActive: true },
+    { categoryId: 'ST-00000022', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Construction Equipment', level3ProductType: 'Shuttering Clamp', hsnCode: '73269090', isActive: true },
+    { categoryId: 'ST-00000023', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Construction Equipment', level3ProductType: 'Wheel Barrow', hsnCode: '87168090', isActive: true },
+    { categoryId: 'ST-00000024', level1MainCategory: 'Construction & Site Materials', level2SubCategory: 'Agricultural & Masonry Tools', level3ProductType: 'Plumb', hsnCode: '90179090', isActive: true },
+    { categoryId: 'US-00000001', level1MainCategory: 'Urinal & Sanitation Chemicals', level2SubCategory: 'Urinal Cleaning Blocks', level3ProductType: 'Urinal Screen / Cube', hsnCode: '34029090', isActive: true },
+    { categoryId: 'US-00000002', level1MainCategory: 'Urinal & Sanitation Chemicals', level2SubCategory: 'Naphthalene Products', level3ProductType: 'Naphthalene Balls', hsnCode: '29023000', isActive: true },
+    { categoryId: 'US-00000003', level1MainCategory: 'Urinal & Sanitation Chemicals', level2SubCategory: 'Industrial Chemicals', level3ProductType: 'Caustic Soda', hsnCode: '28151200', isActive: true },
+    { categoryId: 'US-00000004', level1MainCategory: 'Urinal & Sanitation Chemicals', level2SubCategory: 'Industrial Chemicals', level3ProductType: 'Bleaching Powder', hsnCode: '28281000', isActive: true },
   ]);
 
   console.log(`📂 Categories: ${categories.length}`);
@@ -281,358 +283,358 @@ const runSeed = async () => {
   // ══════════════════════════════════════════════════════════════════════════
 
   const products = await Product.create([
-    { sku: 'PRD0001', name: 'Binary Set - Gift Set 1', categoryId: catId('GS-0001'), brand: 'Dialogue', pricing: { basePrice: 899, mrp: 1099, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0002', name: 'Fly Set - Gift Set 2', categoryId: catId('GS-0001'), brand: 'Dialogue', pricing: { basePrice: 899, mrp: 1099, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0003', name: 'Century Set - Gift Set 3', categoryId: catId('GS-0001'), brand: 'Dialogue', pricing: { basePrice: 949, mrp: 1149, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0004', name: 'Classic Blue - Gift Set 4', categoryId: catId('GS-0001'), brand: 'Dialogue', pricing: { basePrice: 949, mrp: 1149, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0005', name: 'Set 5 - Steel Bottle Gift Set', categoryId: catId('GS-0001'), brand: 'Dialogue', pricing: { basePrice: 999, mrp: 1199, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0006', name: 'Zen Set - Gift Set 6', categoryId: catId('GS-0001'), brand: 'Dialogue', pricing: { basePrice: 999, mrp: 1199, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0007', name: 'Set Cosmos - Gift Set 7', categoryId: catId('GS-0001'), brand: 'Bot-All', pricing: { basePrice: 1099, mrp: 1349, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0008', name: 'Set Mobot - Gift Set 8', categoryId: catId('GS-0001'), brand: 'Dialogue', pricing: { basePrice: 1199, mrp: 1449, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0009', name: 'Ceramic Set - Gift Set 9', categoryId: catId('GS-0002'), brand: 'Dialogue', pricing: { basePrice: 1099, mrp: 1349, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0010', name: '5 Pcs Set - Gift Set 10', categoryId: catId('GS-0003'), brand: 'Dialogue', pricing: { basePrice: 1499, mrp: 1799, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0011', name: 'Taski R1 - Bathroom Cleaner', categoryId: catId('CH-0001'), brand: 'Taski (Diversey)', pricing: { basePrice: 1120, mrp: 1400, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0012', name: 'Taski R2 - Hard Surface Cleaner & Teapol', categoryId: catId('CH-0002'), brand: 'Taski (Diversey)', pricing: { basePrice: 1081, mrp: 1351, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0013', name: 'Taski R3 - Glass Cleaner', categoryId: catId('CH-0003'), brand: 'Taski (Diversey)', pricing: { basePrice: 1297, mrp: 1621, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0014', name: 'Taski R4 - Furniture Maintainer', categoryId: catId('CH-0004'), brand: 'Taski (Diversey)', pricing: { basePrice: 1964, mrp: 2455, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0015', name: 'Taski R5 - Liquid Air Freshener', categoryId: catId('CH-0005'), brand: 'Taski (Diversey)', pricing: { basePrice: 956, mrp: 1195, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0016', name: 'Taski R6 - Toilet Bowl Cleaner', categoryId: catId('CH-0006'), brand: 'Taski (Diversey)', pricing: { basePrice: 665, mrp: 831, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0017', name: 'Taski R7 - Floor Cleaner', categoryId: catId('CH-0007'), brand: 'Taski (Diversey)', pricing: { basePrice: 575, mrp: 719, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0018', name: 'Taski D7 - Steel Polish', categoryId: catId('CH-0008'), brand: 'Taski (Diversey)', pricing: { basePrice: 1740, mrp: 2175, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0019', name: 'Taski R9 - Bathroom Hard Water Cleaner', categoryId: catId('CH-0009'), brand: 'Taski (Diversey)', pricing: { basePrice: 956, mrp: 1195, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0020', name: 'Taski TR 101', categoryId: catId('CH-0010'), brand: 'Taski (Diversey)', pricing: { basePrice: 1285, mrp: 1606, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0021', name: 'Taski TR 103', categoryId: catId('CH-0011'), brand: 'Taski (Diversey)', pricing: { basePrice: 1408, mrp: 1760, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0022', name: 'Sumo D-7', categoryId: catId('CH-0012'), brand: 'Sumo', pricing: { basePrice: 1740, mrp: 2175, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'liter', packSize: 1, packLabel: '1 LTR', packUom: 'LTR', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0023', name: 'Toilet Roll', categoryId: catId('RT-0001'), brand: 'Generic', pricing: { basePrice: 130, mrp: 162, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 10, packLabel: '10 pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0024', name: 'Toilet Roll Daffodil', categoryId: catId('RT-0001'), brand: 'Daffodil', pricing: { basePrice: 24, mrp: 30, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'roll', packSize: 1, packLabel: '1 ROL', packUom: 'ROL', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0025', name: 'Vergin 100 Pulls', categoryId: catId('RT-0002'), brand: 'Vergin', pricing: { basePrice: 24, mrp: 30, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 20, packLabel: '20 Pkts in 1 Box', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0026', name: 'Napkin paper', categoryId: catId('RT-0003'), brand: 'Generic', pricing: { basePrice: 18, mrp: 22, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 PAC', packUom: 'PAC', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0027', name: 'Tissue Paper Daffodil', categoryId: catId('RT-0003'), brand: 'Daffodil', pricing: { basePrice: 32, mrp: 40, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 PAC', packUom: 'PAC', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0028', name: 'Wintex Tissue Box 70 Pulls', categoryId: catId('RT-0004'), brand: 'Wintex', pricing: { basePrice: 22, mrp: 28, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 50, packLabel: '50 Pkts in 1 Box', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0029', name: 'Wintex Tissue Box 100 Pulls', categoryId: catId('RT-0004'), brand: 'Wintex', pricing: { basePrice: 34, mrp: 42, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 50, packLabel: '50 Pkts in 1 Box', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0030', name: 'Pasio TissueBox 100 Pulls', categoryId: catId('RT-0004'), brand: 'Pasio', pricing: { basePrice: 38, mrp: 48, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 64, packLabel: '64 Pkts in 1 Box', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0031', name: 'C FOLD', categoryId: catId('RT-0004'), brand: 'Generic', pricing: { basePrice: 680, mrp: 850, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'paper pack of 20', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0032', name: 'M Fold Dispencer', categoryId: catId('RT-0004'), brand: 'Generic', pricing: { basePrice: 430, mrp: 538, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0033', name: 'M FOLD', categoryId: catId('RT-0004'), brand: 'Generic', pricing: { basePrice: 24, mrp: 30, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 PAC', packUom: 'PAC', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0034', name: 'Harpic 500ml', categoryId: catId('CH-0013'), brand: 'Harpic', pricing: { basePrice: 188, mrp: 110, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0035', name: 'Harpic 1000ml', categoryId: catId('CH-0013'), brand: 'Harpic', pricing: { basePrice: 177, mrp: 178, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 1000, packLabel: '1000ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0036', name: 'Red Harpic 500ml', categoryId: catId('CH-0014'), brand: 'Harpic', pricing: { basePrice: 88, mrp: 91, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0037', name: 'Red Harpic 1 Ltr', categoryId: catId('CH-0014'), brand: 'Harpic', pricing: { basePrice: 175, mrp: 199, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0038', name: 'Colin 500ml', categoryId: catId('CH-0015'), brand: 'Colin', pricing: { basePrice: 91, mrp: 140, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0039', name: 'Lizol 500ml', categoryId: catId('CH-0016'), brand: 'Lizol', pricing: { basePrice: 98, mrp: 123, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0040', name: 'Lizol 1000ml', categoryId: catId('CH-0016'), brand: 'Lizol', pricing: { basePrice: 180, mrp: 220, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 1000, packLabel: '1000ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0041', name: 'Lizol 2 Ltr', categoryId: catId('CH-0016'), brand: 'Lizol', pricing: { basePrice: 366, mrp: 440, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 2, packLabel: '2 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0042', name: 'Lizol 5 Ltr', categoryId: catId('CH-0016'), brand: 'Lizol', pricing: { basePrice: 718, mrp: 899, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0043', name: 'Odonil 50gm Cube', categoryId: catId('CH-0018'), brand: 'Odonil', pricing: { basePrice: 30, mrp: 38, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 50, packLabel: '50 gm Cube', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0044', name: 'Odonil Room Freshener Spray', categoryId: catId('CH-0019'), brand: 'Odonil', pricing: { basePrice: 70, mrp: 88, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0045', name: 'Odonil Zipper', categoryId: catId('CH-0020'), brand: 'Odonil', pricing: { basePrice: 38, mrp: 48, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0046', name: 'Godrej Air Pocket', categoryId: catId('CH-0021'), brand: 'Godrej', pricing: { basePrice: 47, mrp: 59, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0047', name: 'Godrej Room Freshener', categoryId: catId('CH-0021'), brand: 'Godrej', pricing: { basePrice: 85, mrp: 106, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0048', name: 'Godrej Air Matic Combo', categoryId: catId('CH-0021'), brand: 'Godrej', pricing: { basePrice: 382, mrp: 478, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0049', name: 'Godrej Air Matic Refill', categoryId: catId('CH-0021'), brand: 'Godrej', pricing: { basePrice: 173, mrp: 216, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0050', name: 'Godrej Good Night Combo', categoryId: catId('CH-0021'), brand: 'Godrej', pricing: { basePrice: 80, mrp: 100, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0051', name: 'Godrej Good Night Refill', categoryId: catId('CH-0021'), brand: 'Godrej', pricing: { basePrice: 126, mrp: 158, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 2Pcs', packUom: '2Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0052', name: 'Air Wick Room Spray', categoryId: catId('CH-0019'), brand: 'Air Wick', pricing: { basePrice: 140, mrp: 175, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0053', name: 'Air Wick Combo', categoryId: catId('CH-0019'), brand: 'Air Wick', pricing: { basePrice: 456, mrp: 570, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'Set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0054', name: 'Air Wick Refill', categoryId: catId('CH-0019'), brand: 'Air Wick', pricing: { basePrice: 252, mrp: 315, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0055', name: 'All Out Combo', categoryId: catId('CH-0022'), brand: 'All Out', pricing: { basePrice: 80, mrp: 100, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'Set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0056', name: 'All Out Refill', categoryId: catId('CH-0022'), brand: 'All Out', pricing: { basePrice: 64, mrp: 80, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0057', name: 'Black Hit 400ml', categoryId: catId('CH-0022'), brand: 'HIT', pricing: { basePrice: 139, mrp: 174, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'piece', packSize: 400, packLabel: '400ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0058', name: 'Red Hit 400ml', categoryId: catId('CH-0022'), brand: 'HIT', pricing: { basePrice: 139, mrp: 174, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'piece', packSize: 400, packLabel: '400ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0059', name: 'Black Hit 200ml', categoryId: catId('CH-0022'), brand: 'HIT', pricing: { basePrice: 89, mrp: 111, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'piece', packSize: 200, packLabel: '200ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0060', name: 'Red Hit 200ml', categoryId: catId('CH-0022'), brand: 'HIT', pricing: { basePrice: 89, mrp: 111, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'piece', packSize: 200, packLabel: '200ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0061', name: 'Pril 425ml', categoryId: catId('CH-0023'), brand: 'Pril', pricing: { basePrice: 93, mrp: 116, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 425, packLabel: '425ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0062', name: 'Pril 2 Ltr', categoryId: catId('CH-0023'), brand: 'Pril', pricing: { basePrice: 330, mrp: 412, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 2, packLabel: '2 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0063', name: 'Vim Liquid 500ml', categoryId: catId('CH-0023'), brand: 'Vim', pricing: { basePrice: 103, mrp: 129, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0064', name: 'Vim Liquid 750ml', categoryId: catId('CH-0023'), brand: 'Vim', pricing: { basePrice: 150, mrp: 188, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 750, packLabel: '750ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0065', name: 'Vim Liquid 5 Ltr', categoryId: catId('CH-0023'), brand: 'Vim', pricing: { basePrice: 630, mrp: 788, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0066', name: 'Dettol Pump 200ml', categoryId: catId('HP-0001'), brand: 'Dettol', pricing: { basePrice: 60, mrp: 65, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'piece', packSize: 200, packLabel: '200ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0067', name: 'Dettol 900ml', categoryId: catId('HP-0001'), brand: 'Dettol', pricing: { basePrice: 118, mrp: 179, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'piece', packSize: 900, packLabel: '900ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0068', name: 'Dettol 675ml', categoryId: catId('HP-0001'), brand: 'Dettol', pricing: { basePrice: 83, mrp: 104, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'piece', packSize: 675, packLabel: '675ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0069', name: 'Dettol 5 Ltr', categoryId: catId('HP-0001'), brand: 'Dettol', pricing: { basePrice: 570, mrp: 712, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0070', name: 'Life Bouy 5 Ltr', categoryId: catId('HP-0001'), brand: 'Lifebuoy', pricing: { basePrice: 460, mrp: 575, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0071', name: 'Fem Handwash 5 Ltr', categoryId: catId('HP-0001'), brand: 'Fem', pricing: { basePrice: 480, mrp: 600, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0072', name: 'Sachee Hand Wash 5 Ltr', categoryId: catId('HP-0001'), brand: 'Sachee', pricing: { basePrice: 260, mrp: 325, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr Pink', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0073', name: 'Generic Hand Wash 5 Ltr', categoryId: catId('HP-0001'), brand: 'Generic', pricing: { basePrice: 200, mrp: 250, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr Pink', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0074', name: 'Generic White Phenyl 5 Ltr', categoryId: catId('HP-0002'), brand: 'HIT', pricing: { basePrice: 60, mrp: 75, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0075', name: 'Sachee White Phenyl 5 Ltr', categoryId: catId('HP-0002'), brand: 'HIT', pricing: { basePrice: 90, mrp: 112, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0076', name: 'Generic Black Phenyl 5 Ltr', categoryId: catId('HP-0002'), brand: 'Generic', pricing: { basePrice: 180, mrp: 225, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0077', name: 'Cleanjo White Phenyl 5 Ltr', categoryId: catId('HP-0002'), brand: 'HIT', pricing: { basePrice: 150, mrp: 188, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0078', name: 'Trisul White Phenyl 5 Ltr', categoryId: catId('HP-0002'), brand: 'HIT', pricing: { basePrice: 145, mrp: 181, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0079', name: 'Trisul Black Phenyl 5 Ltr', categoryId: catId('HP-0002'), brand: 'Trisul', pricing: { basePrice: 290, mrp: 362, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0080', name: 'Gainda White Phenyl 5 Ltr', categoryId: catId('HP-0002'), brand: 'HIT', pricing: { basePrice: 145, mrp: 181, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0081', name: 'Gainda Black Phenyl 5 Ltr', categoryId: catId('HP-0002'), brand: 'Gainda', pricing: { basePrice: 285, mrp: 356, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0082', name: 'Teepol Generic 5 Ltr', categoryId: catId('HP-0002'), brand: 'Generic', pricing: { basePrice: 220, mrp: 275, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0083', name: 'Hypo Generic 5 Ltr', categoryId: catId('HP-0002'), brand: 'Generic', pricing: { basePrice: 180, mrp: 225, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0084', name: 'Toilet Cleaner (Harpic) Generic 5 Ltr', categoryId: catId('CH-0017'), brand: 'Harpic', pricing: { basePrice: 160, mrp: 200, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0085', name: 'Glass Cleaner (Colin) Generic 5 Ltr', categoryId: catId('CH-0017'), brand: 'Colin', pricing: { basePrice: 140, mrp: 175, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0086', name: 'Hydro Chloric Acid 5 Ltr', categoryId: catId('HP-0003'), brand: 'Generic', pricing: { basePrice: 60, mrp: 75, gstRate: 18, hsnCode: '28061000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0087', name: 'Fena Washing Powder 500gm', categoryId: catId('HP-0004'), brand: 'Fena', pricing: { basePrice: 32, mrp: 40, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'pack', packSize: 500, packLabel: '500 gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0088', name: 'Fena Washing Powder 1kg', categoryId: catId('HP-0004'), brand: 'Fena', pricing: { basePrice: 62.5, mrp: 78, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 kg', packUom: 'Kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0089', name: 'Nirma Washing Powder 500gm', categoryId: catId('HP-0004'), brand: 'Nirma', pricing: { basePrice: 31.5, mrp: 39, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'pack', packSize: 500, packLabel: '500 gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0090', name: 'Nirma Washing Powder 1kg', categoryId: catId('HP-0004'), brand: 'Nirma', pricing: { basePrice: 51, mrp: 64, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 kg', packUom: 'Kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0091', name: 'Surf Excel Easy Wash 1kg', categoryId: catId('HP-0004'), brand: 'Surf Excel', pricing: { basePrice: 106, mrp: 132, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 kg', packUom: 'Kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0092', name: 'Fena Soap 10 MRP', categoryId: catId('HP-0005'), brand: 'Fena', pricing: { basePrice: 7.8, mrp: 10, gstRate: 18, hsnCode: '34011190' }, inventory: { unit: 'piece', packSize: 1, packLabel: '10 MRP', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0093', name: 'Fena Soap 5 MRP', categoryId: catId('HP-0005'), brand: 'Fena', pricing: { basePrice: 3.9, mrp: 5, gstRate: 18, hsnCode: '34011190' }, inventory: { unit: 'piece', packSize: 1, packLabel: '5 MRP', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0094', name: 'Lifebouy Soap', categoryId: catId('HP-0005'), brand: 'Lifebuoy', pricing: { basePrice: 8.7, mrp: 10, gstRate: 18, hsnCode: '34011190' }, inventory: { unit: 'piece', packSize: 1, packLabel: '10 MRP', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0095', name: 'Dettol Soap', categoryId: catId('HP-0005'), brand: 'Dettol', pricing: { basePrice: 8.7, mrp: 10, gstRate: 18, hsnCode: '34011190' }, inventory: { unit: 'piece', packSize: 1, packLabel: '10 MRP', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0096', name: 'Generic Urinal Screen', categoryId: catId('US-0001'), brand: 'Generic', pricing: { basePrice: 25, mrp: 50, gstRate: 18, hsnCode: '34029090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0097', name: 'V Screen', categoryId: catId('US-0001'), brand: 'Generic', pricing: { basePrice: 95, mrp: 180, gstRate: 18, hsnCode: '34029090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0098', name: 'Sanifresh A1 Urinal Cubes', categoryId: catId('US-0001'), brand: 'Sanifresh', pricing: { basePrice: 85, mrp: 180, gstRate: 18, hsnCode: '34029090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 Pkt', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0099', name: 'Naphthalene Balls 100gm', categoryId: catId('US-0002'), brand: 'Generic', pricing: { basePrice: 23, mrp: 45, gstRate: 18, hsnCode: '29023000' }, inventory: { unit: 'pack', packSize: 100, packLabel: '100 gm (Trisul)', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0100', name: 'Naphthalene Balls 1kg', categoryId: catId('US-0002'), brand: 'Generic', pricing: { basePrice: 200, mrp: 200, gstRate: 18, hsnCode: '29023000' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 kg', packUom: 'Kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0101', name: 'Kiwi Drainex', categoryId: catId('US-0001'), brand: 'Kiwi', pricing: { basePrice: 23, mrp: 30, gstRate: 18, hsnCode: '34029090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 Pkt', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0102', name: 'Caustic Soda', categoryId: catId('US-0003'), brand: 'Generic', pricing: { basePrice: 80, mrp: 90, gstRate: 18, hsnCode: '28151200' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0103', name: 'Bleaching Powder', categoryId: catId('US-0004'), brand: 'Generic', pricing: { basePrice: 35, mrp: 100, gstRate: 18, hsnCode: '28281000' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0104', name: 'Soft Broom Steel Pipe 300gm', categoryId: catId('HE-0001'), brand: 'Generic', pricing: { basePrice: 55, mrp: 80, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 300, packLabel: '300 gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0105', name: 'Soft Broom Plastic 350gm', categoryId: catId('HE-0001'), brand: 'Generic', pricing: { basePrice: 48, mrp: 90, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 350, packLabel: '350 gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0106', name: 'Hard Broom 300gm', categoryId: catId('HE-0001'), brand: 'Generic', pricing: { basePrice: 30, mrp: 45, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 300, packLabel: '300gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0107', name: 'Hard Broom 350gm', categoryId: catId('HE-0001'), brand: 'Generic', pricing: { basePrice: 32, mrp: 55, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 350, packLabel: '350 gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0108', name: 'Hard Broom 400gm Long', categoryId: catId('HE-0001'), brand: 'Generic', pricing: { basePrice: 40, mrp: 60, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 400, packLabel: '400gm Long', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0109', name: 'Lathi', categoryId: catId('HE-0001'), brand: 'Generic', pricing: { basePrice: 60, mrp: 130, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0110', name: 'Wiper 21inch', categoryId: catId('HE-0002'), brand: 'Generic', pricing: { basePrice: 85, mrp: 140, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '21inch', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0111', name: 'Wiper 18inch', categoryId: catId('HE-0002'), brand: 'Generic', pricing: { basePrice: 80, mrp: 130, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '18inch', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0112', name: 'Wiper National 24inch', categoryId: catId('HE-0002'), brand: 'National', pricing: { basePrice: 360, mrp: 480, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '24inch', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0113', name: 'Kitchen Wiper', categoryId: catId('HE-0002'), brand: 'Generic', pricing: { basePrice: 1717, mrp: 35, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0114', name: 'Toilet Brush Normal', categoryId: catId('HE-0002'), brand: 'Generic', pricing: { basePrice: 24, mrp: 45, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Normal', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0115', name: 'Toilet Brush Medium', categoryId: catId('HE-0002'), brand: 'Generic', pricing: { basePrice: 55, mrp: 60, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Medium', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0116', name: 'Toilet Brush Maha Laxmi Heavy', categoryId: catId('HE-0002'), brand: 'Maha Laxmi', pricing: { basePrice: 75, mrp: 110, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Heavy', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0117', name: 'Jala Brush', categoryId: catId('HE-0002'), brand: 'Generic', pricing: { basePrice: 80, mrp: 110, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0118', name: 'Feather Brush Small', categoryId: catId('HE-0002'), brand: 'Generic', pricing: { basePrice: 35, mrp: 60, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Small', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0119', name: 'Feather Brush Big', categoryId: catId('HE-0002'), brand: 'Generic', pricing: { basePrice: 16, mrp: 70, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Big', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0120', name: 'Carpet Brush Plastic', categoryId: catId('HE-0002'), brand: 'Generic', pricing: { basePrice: 55, mrp: 80, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Plastic', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0121', name: 'Carpet Brush Wooden', categoryId: catId('HE-0002'), brand: 'Generic', pricing: { basePrice: 40, mrp: 90, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Wooden', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0122', name: 'Dust Control Normal', categoryId: catId('HE-0003'), brand: 'Generic', pricing: { basePrice: 120, mrp: 200, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Normal', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0123', name: 'Dust Control Medium', categoryId: catId('HE-0003'), brand: 'Generic', pricing: { basePrice: 140, mrp: 250, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Medium', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0124', name: 'Dust Control Heavy', categoryId: catId('HE-0003'), brand: 'Generic', pricing: { basePrice: 240, mrp: 300, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Heavy', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0125', name: 'Spray Bottle 500ml', categoryId: catId('HE-0003'), brand: 'Generic', pricing: { basePrice: 35, mrp: 50, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0126', name: 'Spray Bottle 750ml', categoryId: catId('HE-0003'), brand: 'Generic', pricing: { basePrice: 35, mrp: 60, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 750, packLabel: '750ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0127', name: 'Scotch Brite', categoryId: catId('HE-0004'), brand: '3M Scotch-Brite', pricing: { basePrice: 70, mrp: 26, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0128', name: 'Steel Juna', categoryId: catId('HE-0004'), brand: 'Generic', pricing: { basePrice: 8, mrp: 10, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0129', name: 'Plastic Juna', categoryId: catId('HE-0004'), brand: 'Generic', pricing: { basePrice: 7, mrp: 10, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0130', name: 'Buffing Pad Nortan 17inch', categoryId: catId('HE-0004'), brand: 'Norton', pricing: { basePrice: 340, mrp: 380, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '17inch', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0131', name: 'Buffing Pad 3M 17inch', categoryId: catId('HE-0004'), brand: 'Generic', pricing: { basePrice: 360, mrp: 480, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '3M 17inch', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0132', name: 'Safety Mask', categoryId: catId('SF-0021'), brand: 'Generic', pricing: { basePrice: 110, mrp: 138, gstRate: 18, hsnCode: '63079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0133', name: 'Scraper Glass', categoryId: catId('HN-0025'), brand: 'Generic', pricing: { basePrice: 70, mrp: 88, gstRate: 18, hsnCode: '82054000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0134', name: 'Soap Dispenser', categoryId: catId('HE-0005'), brand: 'Generic', pricing: { basePrice: 210, mrp: 262, gstRate: 18, hsnCode: '39249090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0135', name: 'Sponge', categoryId: catId('HE-0004'), brand: 'Generic', pricing: { basePrice: 10, mrp: 12, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0136', name: 'Thinner', categoryId: catId('CH-0024'), brand: 'Generic', pricing: { basePrice: 140, mrp: 175, gstRate: 18, hsnCode: '38140090' }, inventory: { unit: 'liter', packSize: 1, packLabel: '1 LTR', packUom: 'LTR', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0137', name: 'Toilet Cleaner HCL 600ml', categoryId: catId('CH-0017'), brand: 'Generic', pricing: { basePrice: 20, mrp: 25, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 600, packLabel: '600ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0138', name: 'Window Foam', categoryId: catId('CH-0017'), brand: 'Generic', pricing: { basePrice: 130, mrp: 162, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0139', name: 'Toilet Cleaner 5 Ltr', categoryId: catId('CH-0017'), brand: 'Generic', pricing: { basePrice: 170, mrp: 212, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr Can', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0140', name: 'Battery AA', categoryId: catId('EP-0013'), brand: 'Generic', pricing: { basePrice: 17, mrp: 21, gstRate: 18, hsnCode: '85065000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0141', name: 'Hand Towel', categoryId: catId('RT-0005'), brand: 'Generic', pricing: { basePrice: 50, mrp: 62, gstRate: 18, hsnCode: '63026000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '14*24', packUom: 'PCS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0142', name: 'Disposable Pantry Cap', categoryId: catId('HE-0007'), brand: 'Generic', pricing: { basePrice: 70, mrp: 88, gstRate: 18, hsnCode: '63079090' }, inventory: { unit: 'pack', packSize: 100, packLabel: '100Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0143', name: 'Dust Bin S.S', categoryId: catId('HE-0006'), brand: 'Generic', pricing: { basePrice: 220, mrp: 275, gstRate: 18, hsnCode: '73239390' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0144', name: 'Lyzol 500ml', categoryId: catId('CH-0017'), brand: 'Lizol', pricing: { basePrice: 94, mrp: 118, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500 ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0145', name: 'Hard Surface Cleaner 1 Can', categoryId: catId('CH-0017'), brand: 'Generic', pricing: { basePrice: 445, mrp: 556, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 1, packLabel: '1 CAN', packUom: 'CAN', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0146', name: 'Air Freshener Refill Airwick', categoryId: catId('CH-0019'), brand: 'Air Wick', pricing: { basePrice: 248, mrp: 310, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0147', name: 'Room Freshener Generic', categoryId: catId('CH-0019'), brand: 'Generic', pricing: { basePrice: 75, mrp: 94, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0148', name: 'Scotch Bright', categoryId: catId('HE-0004'), brand: '3M Scotch-Brite', pricing: { basePrice: 70, mrp: 88, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0149', name: 'Eropia Gas Regulator Single Meter Single Stage Lite', categoryId: catId('GW-0001'), brand: 'Eropia', pricing: { basePrice: 850, mrp: 1050, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0150', name: 'Eropia Gas Regulator Double Meter Single Stage Lite', categoryId: catId('GW-0002'), brand: 'Eropia', pricing: { basePrice: 1050, mrp: 1299, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0151', name: 'Eropia Gas Regulator Single Meter Single Stage Medium', categoryId: catId('GW-0001'), brand: 'Eropia', pricing: { basePrice: 1150, mrp: 1399, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0152', name: 'Eropia Gas Regulator Double Meter Single Stage Medium', categoryId: catId('GW-0002'), brand: 'Eropia', pricing: { basePrice: 1350, mrp: 1649, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0153', name: 'Eropia Gas Regulator Single Meter Single Stage Heavy', categoryId: catId('GW-0001'), brand: 'Eropia', pricing: { basePrice: 1450, mrp: 1799, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0154', name: 'Eropia Gas Regulator Double Meter Single Stage Heavy', categoryId: catId('GW-0002'), brand: 'Eropia', pricing: { basePrice: 1750, mrp: 2149, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0155', name: 'Eropia Back Fire Arrestor', categoryId: catId('GW-0005'), brand: 'Eropia', pricing: { basePrice: 350, mrp: 450, gstRate: 18, hsnCode: '84819090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0156', name: 'Eropia Gas Cutting Nozzle', categoryId: catId('GW-0004'), brand: 'Eropia', pricing: { basePrice: 280, mrp: 360, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0157', name: 'Eropia Gas Cutting Torch Heavy Duty', categoryId: catId('GW-0003'), brand: 'Eropia', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0158', name: 'Eropia Welding Holder KD-1000', categoryId: catId('KW-0005'), brand: 'Eropia', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '85159000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0159', name: 'Eropia Gas Hose Pipe', categoryId: catId('GW-0006'), brand: 'Eropia', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '39173990' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0160', name: 'Eropia Welding Cable', categoryId: catId('KW-0007'), brand: 'Eropia', pricing: { basePrice: 95, mrp: 120, gstRate: 18, hsnCode: '85444990' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0161', name: 'Messer Gas Cutting Torch', categoryId: catId('GW-0003'), brand: 'Messer', pricing: { basePrice: 3500, mrp: 4299, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0162', name: 'Anme and Pnme Gas Cutting Nozzle', categoryId: catId('GW-0004'), brand: 'Generic', pricing: { basePrice: 250, mrp: 320, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0163', name: 'Argon Torch', categoryId: catId('GW-0013'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '85151900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0164', name: 'Armature', categoryId: catId('KW-0013'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '85030090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0165', name: 'Cable Connector', categoryId: catId('GW-0020'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '85369090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0166', name: 'Ceramic Nozzle', categoryId: catId('GW-0015'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '69091900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0167', name: 'Checkmate Spray', categoryId: catId('KW-0016'), brand: 'Checkmate', pricing: { basePrice: 320, mrp: 399, gstRate: 18, hsnCode: '38089190' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0168', name: 'CO2 Regulator With Flow Meter', categoryId: catId('GW-0011'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0169', name: 'CO2 Regulator With Preheater', categoryId: catId('GW-0011'), brand: 'Generic', pricing: { basePrice: 2200, mrp: 2699, gstRate: 18, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0170', name: 'Conical Nozzle', categoryId: catId('GW-0016'), brand: 'Generic', pricing: { basePrice: 150, mrp: 189, gstRate: 18, hsnCode: '69091900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0171', name: 'Ador Mig Welding Machine', categoryId: catId('GW-0017'), brand: 'Ador', pricing: { basePrice: 28000, mrp: 34999, gstRate: 18, hsnCode: '85152900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0172', name: 'Field Coil', categoryId: catId('KW-0014'), brand: 'Generic', pricing: { basePrice: 950, mrp: 1199, gstRate: 18, hsnCode: '85030090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0173', name: 'Gas Welding Lighter', categoryId: catId('GW-0008'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '36050000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0174', name: 'Gas Cylinder Key Hero', categoryId: catId('GW-0009'), brand: 'Hero', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '82055900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0175', name: 'Hose Clamp', categoryId: catId('GW-0007'), brand: 'Generic', pricing: { basePrice: 35, mrp: 49, gstRate: 18, hsnCode: '73079990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0176', name: 'Liner', categoryId: catId('GW-0021'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '85159000' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0177', name: 'LPG Adapter', categoryId: catId('GW-0010'), brand: 'Generic', pricing: { basePrice: 220, mrp: 279, gstRate: 18, hsnCode: '84818090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0178', name: 'Mig Welding Machine Generic', categoryId: catId('GW-0017'), brand: 'Generic', pricing: { basePrice: 22000, mrp: 27499, gstRate: 18, hsnCode: '85152900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0179', name: 'Mig Wire', categoryId: catId('GW-0019'), brand: 'Generic', pricing: { basePrice: 350, mrp: 429, gstRate: 18, hsnCode: '72299090' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0180', name: 'Mig Torch 36 KD', categoryId: catId('GW-0018'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '85159000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0181', name: 'Needle Vibrator', categoryId: catId('KW-0015'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 18, hsnCode: '84798990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0182', name: 'Pianowire', categoryId: catId('KW-0010'), brand: 'Generic', pricing: { basePrice: 280, mrp: 349, gstRate: 18, hsnCode: '72179090' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0183', name: 'Plasma Welding Machine', categoryId: catId('KW-0002'), brand: 'Generic', pricing: { basePrice: 35000, mrp: 43499, gstRate: 18, hsnCode: '85152900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0184', name: 'Portable Electrode Oven 5 Kg', categoryId: catId('KW-0004'), brand: 'Generic', pricing: { basePrice: 4500, mrp: 5499, gstRate: 18, hsnCode: '85169000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0185', name: 'Pressure Gauge H Guru', categoryId: catId('GW-0012'), brand: 'H Guru', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0186', name: 'Pug Machine', categoryId: catId('KW-0003'), brand: 'Generic', pricing: { basePrice: 18000, mrp: 22499, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0187', name: 'S.S Filler Wire', categoryId: catId('KW-0009'), brand: 'Generic', pricing: { basePrice: 480, mrp: 599, gstRate: 18, hsnCode: '72229090' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0188', name: 'Tungsten Electrode', categoryId: catId('GW-0014'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '85159000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0189', name: 'Welding Black Glass', categoryId: catId('KW-0012'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '70071900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0190', name: 'Welding Clear Glass', categoryId: catId('KW-0012'), brand: 'Generic', pricing: { basePrice: 25, mrp: 35, gstRate: 18, hsnCode: '70071900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0191', name: 'Welding Electrode', categoryId: catId('KW-0008'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '83111000' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0192', name: 'Welding Head Screen', categoryId: catId('KW-0011'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '90049090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0193', name: 'Welding Machine 400amp', categoryId: catId('KW-0001'), brand: 'Generic', pricing: { basePrice: 18000, mrp: 22499, gstRate: 18, hsnCode: '85152900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0194', name: 'Welding Machine Arc 255 Single Double Phase', categoryId: catId('KW-0001'), brand: 'Generic', pricing: { basePrice: 8500, mrp: 10499, gstRate: 18, hsnCode: '85152900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0195', name: 'Welding Machine Earth Clamp', categoryId: catId('KW-0006'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '85159000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0196', name: 'Yamato Flow Meter', categoryId: catId('GW-0011'), brand: 'Yamato', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0197', name: 'Boiler Suit (Dangri)', categoryId: catId('SF-0001'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 5, hsnCode: '62113990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0198', name: 'Caution Tape', categoryId: catId('SF-0017'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '39239090' }, inventory: { unit: 'roll', packSize: 1, packLabel: '1 Roll', packUom: 'roll', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0199', name: 'Cylinder Safety Guard', categoryId: catId('SF-0020'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '73269090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0200', name: 'Fire Cylinder', categoryId: catId('SF-0015'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2249, gstRate: 18, hsnCode: '84243000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0201', name: 'Fire Blanket', categoryId: catId('SF-0016'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 18, hsnCode: '70199090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0202', name: 'Gum Boot', categoryId: catId('SF-0013'), brand: 'Generic', pricing: { basePrice: 450, mrp: 559, gstRate: 18, hsnCode: '64011010' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0203', name: 'Hand Gloves Dotted', categoryId: catId('SF-0008'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0204', name: 'Hand Gloves PVC Coated', categoryId: catId('SF-0009'), brand: 'Generic', pricing: { basePrice: 65, mrp: 79, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0205', name: 'Hilson Beston Safety Shoes', categoryId: catId('SF-0012'), brand: 'Hillson', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '64011090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0206', name: 'Honeywell Full Face Mask', categoryId: catId('SF-0006'), brand: 'Honeywell', pricing: { basePrice: 3500, mrp: 4299, gstRate: 18, hsnCode: '90049090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0207', name: 'Leather Hand Sleeves', categoryId: catId('SF-0010'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0208', name: 'Leather Shoulder Pad', categoryId: catId('SF-0011'), brand: 'Generic', pricing: { basePrice: 220, mrp: 279, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0209', name: 'Leather Hand Gloves Red', categoryId: catId('SF-0007'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0210', name: 'Leg Guard Leather', categoryId: catId('SF-0014'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0211', name: 'Safety Belt Full Body Double Rope', categoryId: catId('SF-0004'), brand: 'Karam', pricing: { basePrice: 2200, mrp: 2699, gstRate: 18, hsnCode: '84831090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0212', name: 'Safety Goggles', categoryId: catId('SF-0005'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '90049090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0213', name: 'Safety Helmet', categoryId: catId('SF-0002'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '65119090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0214', name: 'Safety Jacket', categoryId: catId('SF-0003'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '62113990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0215', name: 'Safety Shoes Bata', categoryId: catId('SF-0012'), brand: 'Bata', pricing: { basePrice: 1800, mrp: 2249, gstRate: 18, hsnCode: '64011090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0216', name: 'Safety Shoes For Labour', categoryId: catId('SF-0012'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '64011090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0217', name: 'Safety Shoes Tiger Lorex', categoryId: catId('SF-0012'), brand: 'Tiger', pricing: { basePrice: 1400, mrp: 1749, gstRate: 18, hsnCode: '64011090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0218', name: 'Safety Cone', categoryId: catId('SF-0018'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '39239090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0219', name: 'Safety Net', categoryId: catId('SF-0019'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '56079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0220', name: 'Zoom Safety Goggles', categoryId: catId('SF-0005'), brand: 'Zoom', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '90049090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0221', name: 'Adjustable Wrench', categoryId: catId('HN-0001'), brand: 'Generic', pricing: { basePrice: 280, mrp: 349, gstRate: 18, hsnCode: '82041200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0222', name: 'Air Impact Wrench', categoryId: catId('HN-0002'), brand: 'Generic', pricing: { basePrice: 3500, mrp: 4299, gstRate: 18, hsnCode: '84672900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0223', name: 'Allen Key Set', categoryId: catId('HN-0011'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '82059000' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0224', name: 'Chain Pipe Wrench', categoryId: catId('HN-0003'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 18, hsnCode: '82041200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0225', name: 'Combination Plier', categoryId: catId('HN-0008'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '82035000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0226', name: 'Double Open & Ring Spanners', categoryId: catId('HN-0004'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '82041100' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0227', name: 'Drive Hex Sockets Set', categoryId: catId('HN-0012'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '82042000' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0228', name: 'Fibre Claw Hammer', categoryId: catId('HN-0020'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '82051000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0229', name: 'Filler Gauge', categoryId: catId('HN-0015'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '90319090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0230', name: 'Flat File Bastard', categoryId: catId('HN-0019'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '82032000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0231', name: 'Grease Gun', categoryId: catId('HN-0022'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '84241000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0232', name: 'Hexaframe and Hexablade', categoryId: catId('HN-0023'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '82029900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0233', name: 'Hydraulic Jack', categoryId: catId('HN-0021'), brand: 'Generic', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '84254200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0234', name: 'Nose Plier', categoryId: catId('HN-0009'), brand: 'Generic', pricing: { basePrice: 150, mrp: 189, gstRate: 18, hsnCode: '82035000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0235', name: 'Number Punch', categoryId: catId('HN-0018'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '82055100' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0236', name: 'Outside Micrometer', categoryId: catId('HN-0016'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '90317090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0237', name: 'Pipe Vice', categoryId: catId('HN-0024'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '82055900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0238', name: 'Reversible Ratchet Handle', categoryId: catId('HN-0007'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '82042000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0239', name: 'Screw Drivers', categoryId: catId('HN-0013'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '82059090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0240', name: 'Screwdriver Set', categoryId: catId('HN-0014'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '82059090' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0241', name: 'Slogging Spanner', categoryId: catId('HN-0005'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '82041200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0242', name: 'Torque Wrench', categoryId: catId('HN-0006'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '82041200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0243', name: 'Try Square', categoryId: catId('HN-0017'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '90173090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0244', name: 'Wire Stripper', categoryId: catId('HN-0010'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '82032000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0245', name: 'Armature (Power Tools)', categoryId: catId('PT-0017'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '85030090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0246', name: 'Bosch Cutting Wheel', categoryId: catId('PT-0002'), brand: 'Bosch', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '68042290' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0247', name: 'Bosch Grinder', categoryId: catId('PT-0001'), brand: 'Bosch', pricing: { basePrice: 3800, mrp: 4699, gstRate: 18, hsnCode: '84672200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0248', name: 'Bosch Grinding Wheel AG7', categoryId: catId('PT-0003'), brand: 'Bosch', pricing: { basePrice: 85, mrp: 109, gstRate: 18, hsnCode: '68042100' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0249', name: 'Broach Cutter', categoryId: catId('PT-0008'), brand: 'Generic', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '82079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0250', name: 'Buffing Wheel', categoryId: catId('PT-0004'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '68042290' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0251', name: 'Carbon Brush', categoryId: catId('PT-0018'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '85452000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0252', name: 'Chain Saw', categoryId: catId('PT-0016'), brand: 'Generic', pricing: { basePrice: 8500, mrp: 10499, gstRate: 18, hsnCode: '84672900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0253', name: 'Chisels', categoryId: catId('PT-0020'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '82059090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0254', name: 'Cup Wire Brush', categoryId: catId('PT-0005'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0255', name: 'Cutoff Machine', categoryId: catId('PT-0013'), brand: 'Generic', pricing: { basePrice: 6500, mrp: 7999, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0256', name: 'Demolition Hammer', categoryId: catId('PT-0023'), brand: 'Generic', pricing: { basePrice: 6500, mrp: 7999, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0257', name: 'Drill Chuck', categoryId: catId('PT-0011'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '84662090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0258', name: 'Electric Blower', categoryId: catId('PT-0022'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '84145990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0259', name: 'Field Coil (Power Tools)', categoryId: catId('PT-0019'), brand: 'Generic', pricing: { basePrice: 950, mrp: 1199, gstRate: 18, hsnCode: '85030090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0260', name: 'Hammer Drill Bits', categoryId: catId('PT-0010'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '82079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0261', name: 'Holesaw Cutter', categoryId: catId('PT-0009'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '82079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0262', name: 'Impact Drill Machine 13mm', categoryId: catId('PT-0006'), brand: 'Generic', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '84672900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0263', name: 'Magnetic Drill Machine', categoryId: catId('PT-0007'), brand: 'Generic', pricing: { basePrice: 22000, mrp: 27499, gstRate: 18, hsnCode: '84672900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0264', name: 'Marbel Cutter', categoryId: catId('PT-0014'), brand: 'Generic', pricing: { basePrice: 3500, mrp: 4299, gstRate: 18, hsnCode: '84672200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0265', name: 'Silicon Gun', categoryId: catId('PT-0025'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '84243090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0266', name: 'TCT Blade', categoryId: catId('PT-0015'), brand: 'Bosch', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '82029900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0267', name: 'Vibrator for Concrete', categoryId: catId('PT-0024'), brand: 'Generic', pricing: { basePrice: 4500, mrp: 5499, gstRate: 18, hsnCode: '84798990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0268', name: 'Wooddrill Bit', categoryId: catId('PT-0012'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '82079010' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0269', name: 'Aluminium Ladder', categoryId: catId('HW-0001'), brand: 'Generic', pricing: { basePrice: 3500, mrp: 4299, gstRate: 18, hsnCode: '76109090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0270', name: 'Anchor Fastener', categoryId: catId('HW-0002'), brand: 'Generic', pricing: { basePrice: 15, mrp: 19, gstRate: 18, hsnCode: '73181590' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0271', name: 'Auto Drain Valve Half Inch', categoryId: catId('HW-0006'), brand: 'Techno', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '84818090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0272', name: 'Auto Level with Stand', categoryId: catId('HW-0010'), brand: 'Generic', pricing: { basePrice: 8500, mrp: 10499, gstRate: 18, hsnCode: '90151000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0273', name: 'Butterfly Valve', categoryId: catId('HW-0007'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '84818090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0274', name: 'Gas Cylinder Key Chain Block 5 Ton', categoryId: catId('HW-0017'), brand: 'Generic', pricing: { basePrice: 12000, mrp: 14999, gstRate: 18, hsnCode: '84256900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0275', name: 'Champion Gasket', categoryId: catId('HW-0019'), brand: 'Champion', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '84841090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0276', name: 'Chisel Set 500x500-5-400x400', categoryId: catId('HW-0028'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 18, hsnCode: '82059090' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0277', name: 'D Shackle', categoryId: catId('HW-0005'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '73259990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0278', name: 'Hassan Cloth', categoryId: catId('HW-0027'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '63079090' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0279', name: 'Emery Paper', categoryId: catId('HW-0020'), brand: 'Generic', pricing: { basePrice: 12, mrp: 16, gstRate: 18, hsnCode: '68052000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Sheet', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0280', name: 'Floor Marking Tape', categoryId: catId('HW-0024'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '39191090' }, inventory: { unit: 'roll', packSize: 1, packLabel: '1 Roll', packUom: 'roll', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0281', name: 'PP Rope', categoryId: catId('HW-0023'), brand: 'Generic', pricing: { basePrice: 18, mrp: 23, gstRate: 18, hsnCode: '56079090' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0282', name: 'Paint Brush', categoryId: catId('HW-0022'), brand: 'Generic', pricing: { basePrice: 35, mrp: 45, gstRate: 18, hsnCode: '96031090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0283', name: 'RSK Precision Master Level', categoryId: catId('HW-0014'), brand: 'RSK', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '90173090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0284', name: 'S.S Ball Valve', categoryId: catId('HW-0008'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '84818090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0285', name: 'Solenoid Valve', categoryId: catId('HW-0009'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '85059090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0286', name: 'Spray Gun', categoryId: catId('HW-0025'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '84243090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0287', name: 'Rubber Hand Gloves', categoryId: catId('HW-0027'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '63079090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0288', name: 'Turn Buckle', categoryId: catId('HW-0005'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '73259990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0289', name: 'Unbrako Nut Bolt', categoryId: catId('HW-0003'), brand: 'Unbrako', pricing: { basePrice: 15, mrp: 19, gstRate: 18, hsnCode: '73181590' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0290', name: 'Vernier Caliper Manual', categoryId: catId('HW-0011'), brand: 'Generic', pricing: { basePrice: 450, mrp: 559, gstRate: 18, hsnCode: '90173090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0291', name: 'Webbing Sling', categoryId: catId('HW-0018'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '63079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0292', name: 'Wire Brush', categoryId: catId('HW-0021'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0293', name: 'Freemans Indi Measuring Tape 3mtr', categoryId: catId('HW-0013'), brand: 'Freemans', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0294', name: 'Freemans Measuring Tape 3mtr Basik', categoryId: catId('HW-0013'), brand: 'Freemans', pricing: { basePrice: 150, mrp: 189, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0295', name: 'Freemans Measuring Tape 15mtr', categoryId: catId('HW-0013'), brand: 'Freemans', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0296', name: 'Freemans Measuring Tape 30mtr', categoryId: catId('HW-0013'), brand: 'Freemans', pricing: { basePrice: 550, mrp: 679, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0297', name: 'Freemans Measuring Tape Ikon 7.5mtr', categoryId: catId('HW-0013'), brand: 'Freemans', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0298', name: 'Freemans Oil Dip Tape 15mtr SS', categoryId: catId('HW-0016'), brand: 'Freemans', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0299', name: 'Freemans Rodo Meter', categoryId: catId('HW-0015'), brand: 'Freemans', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '90173090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0300', name: 'Freemans Snap Off Cutter', categoryId: catId('HW-0029'), brand: 'Freemans', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '82141000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0301', name: 'Freemans Spirit Level 300mm', categoryId: catId('HW-0014'), brand: 'Freemans', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '90173090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0302', name: 'Freemans Truflex Tailop Tape 3mtr', categoryId: catId('HW-0013'), brand: 'Freemans', pricing: { basePrice: 220, mrp: 279, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0303', name: 'Mounted Bits', categoryId: catId('PT-0021'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '82079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0304', name: 'Nozzle P80', categoryId: catId('HW-0026'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '84818090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0305', name: 'Aluminium Ferrule', categoryId: catId('EP-0003'), brand: 'Generic', pricing: { basePrice: 8, mrp: 10, gstRate: 18, hsnCode: '85369090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0306', name: 'Cable Tie', categoryId: catId('EP-0004'), brand: 'Generic', pricing: { basePrice: 3, mrp: 4, gstRate: 18, hsnCode: '39262090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0307', name: 'Copper Cable Lugs', categoryId: catId('EP-0005'), brand: 'Generic', pricing: { basePrice: 25, mrp: 32, gstRate: 18, hsnCode: '85369090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0308', name: 'Digital Multi Meter', categoryId: catId('EP-0006'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '90303390' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0309', name: 'Electric Cable', categoryId: catId('EP-0001'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '85444990' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0310', name: 'Industrial Socket Panel', categoryId: catId('EP-0008'), brand: 'Generic', pricing: { basePrice: 8500, mrp: 10499, gstRate: 18, hsnCode: '85369090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0311', name: 'L&T MCB', categoryId: catId('EP-0007'), brand: 'L&T', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '85362000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0312', name: 'LED Flood Light', categoryId: catId('EP-0009'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '94054090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0313', name: 'PVC Electric Tape', categoryId: catId('EP-0012'), brand: 'Generic', pricing: { basePrice: 35, mrp: 45, gstRate: 18, hsnCode: '39199090' }, inventory: { unit: 'roll', packSize: 1, packLabel: '1 Roll', packUom: 'roll', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0314', name: 'PVC Insulated Wire', categoryId: catId('EP-0002'), brand: 'Generic', pricing: { basePrice: 25, mrp: 32, gstRate: 18, hsnCode: '85444990' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0315', name: 'Top Socket', categoryId: catId('EP-0010'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '85366900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0316', name: 'Trishul Top Socket', categoryId: catId('EP-0011'), brand: 'Trishul', pricing: { basePrice: 150, mrp: 189, gstRate: 18, hsnCode: '85366900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0317', name: 'Aluminium Gas Cylinders', categoryId: catId('MP-0002'), brand: 'Generic', pricing: { basePrice: 8500, mrp: 10499, gstRate: 12, hsnCode: '76129090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0318', name: 'Bottle Flow Meter', categoryId: catId('MP-0008'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 12, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0319', name: 'B-Type Cylinder Trolley', categoryId: catId('MP-0012'), brand: 'Generic', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '87168090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0320', name: 'Medical Oxygen Flow Meter', categoryId: catId('MP-0007'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 12, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0321', name: 'Medical Valves Pin Index', categoryId: catId('MP-0010'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 12, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0322', name: 'Mox Regulator', categoryId: catId('MP-0009'), brand: 'Generic', pricing: { basePrice: 1500, mrp: 1849, gstRate: 12, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0323', name: 'Oxygen Concentrator', categoryId: catId('MP-0003'), brand: 'Generic', pricing: { basePrice: 35000, mrp: 43499, gstRate: 12, hsnCode: '90192090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0324', name: 'Oxygen Cylinder Valve', categoryId: catId('MP-0011'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 12, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0325', name: 'Oxygen Gas Cylinder', categoryId: catId('MP-0001'), brand: 'Generic', pricing: { basePrice: 4500, mrp: 5499, gstRate: 12, hsnCode: '73110090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0326', name: 'Oxygen Gas Filling Pipe', categoryId: catId('MP-0005'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 12, hsnCode: '39173990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0327', name: 'Oxygen Gas Manifold', categoryId: catId('MP-0006'), brand: 'Generic', pricing: { basePrice: 12000, mrp: 14999, gstRate: 12, hsnCode: '73269090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0328', name: 'Oxygen Mask', categoryId: catId('MP-0004'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 12, hsnCode: '90192090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0329', name: 'Agricultural Belcha', categoryId: catId('ST-0001'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '82011000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0330', name: 'Agricultural Karni', categoryId: catId('ST-0002'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '82019000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0331', name: 'Agricultural Phawda', categoryId: catId('ST-0003'), brand: 'Generic', pricing: { basePrice: 280, mrp: 349, gstRate: 18, hsnCode: '82011000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0332', name: 'Blackstone 20mm', categoryId: catId('ST-0004'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 5, hsnCode: '25171000' }, inventory: { unit: 'ton', packSize: 1, packLabel: '1 Ton', packUom: 'ton', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0333', name: 'Bricks', categoryId: catId('ST-0005'), brand: 'Generic', pricing: { basePrice: 8, mrp: 10, gstRate: 5, hsnCode: '69010090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0334', name: 'Cement', categoryId: catId('ST-0006'), brand: 'Ultratech', pricing: { basePrice: 380, mrp: 469, gstRate: 28, hsnCode: '25232990' }, inventory: { unit: 'bag', packSize: 1, packLabel: '50 Kg Bag', packUom: 'bag', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0335', name: 'Coarse Sand', categoryId: catId('ST-0007'), brand: 'Generic', pricing: { basePrice: 800, mrp: 999, gstRate: 5, hsnCode: '25051090' }, inventory: { unit: 'ton', packSize: 1, packLabel: '1 Ton', packUom: 'ton', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0336', name: 'Concrete Cube Moulds', categoryId: catId('ST-0020'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 18, hsnCode: '73269090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0337', name: 'Concrete Mixer Machine', categoryId: catId('ST-0019'), brand: 'Generic', pricing: { basePrice: 22000, mrp: 27499, gstRate: 18, hsnCode: '84742090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0338', name: 'Iron Nails', categoryId: catId('ST-0016'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '73170090' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0339', name: 'Iron Tasla', categoryId: catId('ST-0017'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '73239390' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0340', name: 'M.S Angle', categoryId: catId('ST-0010'), brand: 'Sail', pricing: { basePrice: 65, mrp: 80, gstRate: 18, hsnCode: '72163100' }, inventory: { unit: 'kg', packSize: 1, packLabel: 'Per Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0341', name: 'M.S Binding Wire', categoryId: catId('ST-0011'), brand: 'Generic', pricing: { basePrice: 55, mrp: 68, gstRate: 18, hsnCode: '72179090' }, inventory: { unit: 'kg', packSize: 1, packLabel: 'Per Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0342', name: 'M.S Channels', categoryId: catId('ST-0012'), brand: 'Sail', pricing: { basePrice: 68, mrp: 84, gstRate: 18, hsnCode: '72163200' }, inventory: { unit: 'kg', packSize: 1, packLabel: 'Per Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0343', name: 'M.S Flat', categoryId: catId('ST-0013'), brand: 'Sail', pricing: { basePrice: 62, mrp: 77, gstRate: 18, hsnCode: '72164000' }, inventory: { unit: 'kg', packSize: 1, packLabel: 'Per Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0344', name: 'Plumb', categoryId: catId('ST-0024'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '90179090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0345', name: 'Plywood', categoryId: catId('ST-0008'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2249, gstRate: 18, hsnCode: '44121090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0346', name: 'S.S Pipe 304', categoryId: catId('ST-0014'), brand: 'Generic', pricing: { basePrice: 450, mrp: 559, gstRate: 18, hsnCode: '73042990' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0347', name: 'Scaffolding', categoryId: catId('ST-0021'), brand: 'Generic', pricing: { basePrice: 2200, mrp: 2699, gstRate: 18, hsnCode: '73089090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0348', name: 'Shuttering Clamp', categoryId: catId('ST-0022'), brand: 'Generic', pricing: { basePrice: 35, mrp: 45, gstRate: 18, hsnCode: '73269090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0349', name: 'Swan Timber', categoryId: catId('ST-0009'), brand: 'Generic', pricing: { basePrice: 28000, mrp: 34999, gstRate: 12, hsnCode: '44039990' }, inventory: { unit: 'cubic_meter', packSize: 1, packLabel: 'Per Cubic Meter', packUom: 'cubic_meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0350', name: 'TMT Bars', categoryId: catId('ST-0015'), brand: 'Sail', pricing: { basePrice: 62, mrp: 77, gstRate: 18, hsnCode: '72142000' }, inventory: { unit: 'kg', packSize: 1, packLabel: 'Per Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0351', name: 'UPVC and CPVC Pipes and Fittings', categoryId: catId('ST-0018'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '39172390' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
-    { sku: 'PRD0352', name: 'Wheel Barrow', categoryId: catId('ST-0023'), brand: 'Generic', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '87168090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000001', name: 'Binary Set - Gift Set 1', categoryId: catId('GS-00000001'), brand: 'Dialogue', pricing: { basePrice: 899, mrp: 1099, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000002', name: 'Fly Set - Gift Set 2', categoryId: catId('GS-00000001'), brand: 'Dialogue', pricing: { basePrice: 899, mrp: 1099, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000003', name: 'Century Set - Gift Set 3', categoryId: catId('GS-00000001'), brand: 'Dialogue', pricing: { basePrice: 949, mrp: 1149, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000004', name: 'Classic Blue - Gift Set 4', categoryId: catId('GS-00000001'), brand: 'Dialogue', pricing: { basePrice: 949, mrp: 1149, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000005', name: 'Set 5 - Steel Bottle Gift Set', categoryId: catId('GS-00000001'), brand: 'Dialogue', pricing: { basePrice: 999, mrp: 1199, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000006', name: 'Zen Set - Gift Set 6', categoryId: catId('GS-00000001'), brand: 'Dialogue', pricing: { basePrice: 999, mrp: 1199, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000007', name: 'Set Cosmos - Gift Set 7', categoryId: catId('GS-00000001'), brand: 'Bot-All', pricing: { basePrice: 1099, mrp: 1349, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000008', name: 'Set Mobot - Gift Set 8', categoryId: catId('GS-00000001'), brand: 'Dialogue', pricing: { basePrice: 1199, mrp: 1449, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000009', name: 'Ceramic Set - Gift Set 9', categoryId: catId('GS-00000002'), brand: 'Dialogue', pricing: { basePrice: 1099, mrp: 1349, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000010', name: '5 Pcs Set - Gift Set 10', categoryId: catId('GS-00000003'), brand: 'Dialogue', pricing: { basePrice: 1499, mrp: 1799, gstRate: 12, hsnCode: '49019900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 10, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000011', name: 'Taski R1 - Bathroom Cleaner', categoryId: catId('CH-00000001'), brand: 'Taski (Diversey)', pricing: { basePrice: 1120, mrp: 1400, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000012', name: 'Taski R2 - Hard Surface Cleaner & Teapol', categoryId: catId('CH-00000002'), brand: 'Taski (Diversey)', pricing: { basePrice: 1081, mrp: 1351, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000013', name: 'Taski R3 - Glass Cleaner', categoryId: catId('CH-00000003'), brand: 'Taski (Diversey)', pricing: { basePrice: 1297, mrp: 1621, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000014', name: 'Taski R4 - Furniture Maintainer', categoryId: catId('CH-00000004'), brand: 'Taski (Diversey)', pricing: { basePrice: 1964, mrp: 2455, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000015', name: 'Taski R5 - Liquid Air Freshener', categoryId: catId('CH-00000005'), brand: 'Taski (Diversey)', pricing: { basePrice: 956, mrp: 1195, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000016', name: 'Taski R6 - Toilet Bowl Cleaner', categoryId: catId('CH-00000006'), brand: 'Taski (Diversey)', pricing: { basePrice: 665, mrp: 831, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000017', name: 'Taski R7 - Floor Cleaner', categoryId: catId('CH-00000007'), brand: 'Taski (Diversey)', pricing: { basePrice: 575, mrp: 719, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000018', name: 'Taski D7 - Steel Polish', categoryId: catId('CH-00000008'), brand: 'Taski (Diversey)', pricing: { basePrice: 1740, mrp: 2175, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000019', name: 'Taski R9 - Bathroom Hard Water Cleaner', categoryId: catId('CH-00000009'), brand: 'Taski (Diversey)', pricing: { basePrice: 956, mrp: 1195, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000020', name: 'Taski TR 101', categoryId: catId('CH-00000010'), brand: 'Taski (Diversey)', pricing: { basePrice: 1285, mrp: 1606, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000021', name: 'Taski TR 103', categoryId: catId('CH-00000011'), brand: 'Taski (Diversey)', pricing: { basePrice: 1408, mrp: 1760, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000022', name: 'Sumo D-7', categoryId: catId('CH-00000012'), brand: 'Sumo', pricing: { basePrice: 1740, mrp: 2175, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'liter', packSize: 1, packLabel: '1 LTR', packUom: 'LTR', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000023', name: 'Toilet Roll', categoryId: catId('RT-00000001'), brand: 'Generic', pricing: { basePrice: 130, mrp: 162, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 10, packLabel: '10 pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000024', name: 'Toilet Roll Daffodil', categoryId: catId('RT-00000001'), brand: 'Daffodil', pricing: { basePrice: 24, mrp: 30, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'roll', packSize: 1, packLabel: '1 ROL', packUom: 'ROL', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000025', name: 'Vergin 100 Pulls', categoryId: catId('RT-00000002'), brand: 'Vergin', pricing: { basePrice: 24, mrp: 30, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 20, packLabel: '20 Pkts in 1 Box', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000026', name: 'Napkin paper', categoryId: catId('RT-00000003'), brand: 'Generic', pricing: { basePrice: 18, mrp: 22, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 PAC', packUom: 'PAC', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000027', name: 'Tissue Paper Daffodil', categoryId: catId('RT-00000003'), brand: 'Daffodil', pricing: { basePrice: 32, mrp: 40, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 PAC', packUom: 'PAC', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000028', name: 'Wintex Tissue Box 70 Pulls', categoryId: catId('RT-00000004'), brand: 'Wintex', pricing: { basePrice: 22, mrp: 28, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 50, packLabel: '50 Pkts in 1 Box', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000029', name: 'Wintex Tissue Box 100 Pulls', categoryId: catId('RT-00000004'), brand: 'Wintex', pricing: { basePrice: 34, mrp: 42, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 50, packLabel: '50 Pkts in 1 Box', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000030', name: 'Pasio TissueBox 100 Pulls', categoryId: catId('RT-00000004'), brand: 'Pasio', pricing: { basePrice: 38, mrp: 48, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 64, packLabel: '64 Pkts in 1 Box', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000031', name: 'C FOLD', categoryId: catId('RT-00000004'), brand: 'Generic', pricing: { basePrice: 680, mrp: 850, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'paper pack of 20', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000032', name: 'M Fold Dispencer', categoryId: catId('RT-00000004'), brand: 'Generic', pricing: { basePrice: 430, mrp: 538, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000033', name: 'M FOLD', categoryId: catId('RT-00000004'), brand: 'Generic', pricing: { basePrice: 24, mrp: 30, gstRate: 12, hsnCode: '48181090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 PAC', packUom: 'PAC', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000034', name: 'Harpic 500ml', categoryId: catId('CH-00000013'), brand: 'Harpic', pricing: { basePrice: 188, mrp: 110, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000035', name: 'Harpic 1000ml', categoryId: catId('CH-00000013'), brand: 'Harpic', pricing: { basePrice: 177, mrp: 178, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 1000, packLabel: '1000ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000036', name: 'Red Harpic 500ml', categoryId: catId('CH-00000014'), brand: 'Harpic', pricing: { basePrice: 88, mrp: 91, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000037', name: 'Red Harpic 1 Ltr', categoryId: catId('CH-00000014'), brand: 'Harpic', pricing: { basePrice: 175, mrp: 199, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000038', name: 'Colin 500ml', categoryId: catId('CH-00000015'), brand: 'Colin', pricing: { basePrice: 91, mrp: 140, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000039', name: 'Lizol 500ml', categoryId: catId('CH-00000016'), brand: 'Lizol', pricing: { basePrice: 98, mrp: 123, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000040', name: 'Lizol 1000ml', categoryId: catId('CH-00000016'), brand: 'Lizol', pricing: { basePrice: 180, mrp: 220, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 1000, packLabel: '1000ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000041', name: 'Lizol 2 Ltr', categoryId: catId('CH-00000016'), brand: 'Lizol', pricing: { basePrice: 366, mrp: 440, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 2, packLabel: '2 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000042', name: 'Lizol 5 Ltr', categoryId: catId('CH-00000016'), brand: 'Lizol', pricing: { basePrice: 718, mrp: 899, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000043', name: 'Odonil 50gm Cube', categoryId: catId('CH-00000018'), brand: 'Odonil', pricing: { basePrice: 30, mrp: 38, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 50, packLabel: '50 gm Cube', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000044', name: 'Odonil Room Freshener Spray', categoryId: catId('CH-00000019'), brand: 'Odonil', pricing: { basePrice: 70, mrp: 88, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000045', name: 'Odonil Zipper', categoryId: catId('CH-00000020'), brand: 'Odonil', pricing: { basePrice: 38, mrp: 48, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000046', name: 'Godrej Air Pocket', categoryId: catId('CH-00000021'), brand: 'Godrej', pricing: { basePrice: 47, mrp: 59, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000047', name: 'Godrej Room Freshener', categoryId: catId('CH-00000021'), brand: 'Godrej', pricing: { basePrice: 85, mrp: 106, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000048', name: 'Godrej Air Matic Combo', categoryId: catId('CH-00000021'), brand: 'Godrej', pricing: { basePrice: 382, mrp: 478, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000049', name: 'Godrej Air Matic Refill', categoryId: catId('CH-00000021'), brand: 'Godrej', pricing: { basePrice: 173, mrp: 216, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000050', name: 'Godrej Good Night Combo', categoryId: catId('CH-00000021'), brand: 'Godrej', pricing: { basePrice: 80, mrp: 100, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000051', name: 'Godrej Good Night Refill', categoryId: catId('CH-00000021'), brand: 'Godrej', pricing: { basePrice: 126, mrp: 158, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 2Pcs', packUom: '2Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000052', name: 'Air Wick Room Spray', categoryId: catId('CH-00000019'), brand: 'Air Wick', pricing: { basePrice: 140, mrp: 175, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000053', name: 'Air Wick Combo', categoryId: catId('CH-00000019'), brand: 'Air Wick', pricing: { basePrice: 456, mrp: 570, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'Set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000054', name: 'Air Wick Refill', categoryId: catId('CH-00000019'), brand: 'Air Wick', pricing: { basePrice: 252, mrp: 315, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000055', name: 'All Out Combo', categoryId: catId('CH-00000022'), brand: 'All Out', pricing: { basePrice: 80, mrp: 100, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'Set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000056', name: 'All Out Refill', categoryId: catId('CH-00000022'), brand: 'All Out', pricing: { basePrice: 64, mrp: 80, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000057', name: 'Black Hit 400ml', categoryId: catId('CH-00000022'), brand: 'HIT', pricing: { basePrice: 139, mrp: 174, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'piece', packSize: 400, packLabel: '400ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000058', name: 'Red Hit 400ml', categoryId: catId('CH-00000022'), brand: 'HIT', pricing: { basePrice: 139, mrp: 174, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'piece', packSize: 400, packLabel: '400ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000059', name: 'Black Hit 200ml', categoryId: catId('CH-00000022'), brand: 'HIT', pricing: { basePrice: 89, mrp: 111, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'piece', packSize: 200, packLabel: '200ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000060', name: 'Red Hit 200ml', categoryId: catId('CH-00000022'), brand: 'HIT', pricing: { basePrice: 89, mrp: 111, gstRate: 18, hsnCode: '38089191' }, inventory: { unit: 'piece', packSize: 200, packLabel: '200ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000061', name: 'Pril 425ml', categoryId: catId('CH-00000023'), brand: 'Pril', pricing: { basePrice: 93, mrp: 116, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 425, packLabel: '425ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000062', name: 'Pril 2 Ltr', categoryId: catId('CH-00000023'), brand: 'Pril', pricing: { basePrice: 330, mrp: 412, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 2, packLabel: '2 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000063', name: 'Vim Liquid 500ml', categoryId: catId('CH-00000023'), brand: 'Vim', pricing: { basePrice: 103, mrp: 129, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000064', name: 'Vim Liquid 750ml', categoryId: catId('CH-00000023'), brand: 'Vim', pricing: { basePrice: 150, mrp: 188, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 750, packLabel: '750ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000065', name: 'Vim Liquid 5 Ltr', categoryId: catId('CH-00000023'), brand: 'Vim', pricing: { basePrice: 630, mrp: 788, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000066', name: 'Dettol Pump 200ml', categoryId: catId('HP-00000001'), brand: 'Dettol', pricing: { basePrice: 60, mrp: 65, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'piece', packSize: 200, packLabel: '200ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000067', name: 'Dettol 900ml', categoryId: catId('HP-00000001'), brand: 'Dettol', pricing: { basePrice: 118, mrp: 179, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'piece', packSize: 900, packLabel: '900ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000068', name: 'Dettol 675ml', categoryId: catId('HP-00000001'), brand: 'Dettol', pricing: { basePrice: 83, mrp: 104, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'piece', packSize: 675, packLabel: '675ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000069', name: 'Dettol 5 Ltr', categoryId: catId('HP-00000001'), brand: 'Dettol', pricing: { basePrice: 570, mrp: 712, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000070', name: 'Life Bouy 5 Ltr', categoryId: catId('HP-00000001'), brand: 'Lifebuoy', pricing: { basePrice: 460, mrp: 575, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000071', name: 'Fem Handwash 5 Ltr', categoryId: catId('HP-00000001'), brand: 'Fem', pricing: { basePrice: 480, mrp: 600, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000072', name: 'Sachee Hand Wash 5 Ltr', categoryId: catId('HP-00000001'), brand: 'Sachee', pricing: { basePrice: 260, mrp: 325, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr Pink', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000073', name: 'Generic Hand Wash 5 Ltr', categoryId: catId('HP-00000001'), brand: 'Generic', pricing: { basePrice: 200, mrp: 250, gstRate: 18, hsnCode: '34013000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr Pink', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000074', name: 'Generic White Phenyl 5 Ltr', categoryId: catId('HP-00000002'), brand: 'HIT', pricing: { basePrice: 60, mrp: 75, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000075', name: 'Sachee White Phenyl 5 Ltr', categoryId: catId('HP-00000002'), brand: 'HIT', pricing: { basePrice: 90, mrp: 112, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000076', name: 'Generic Black Phenyl 5 Ltr', categoryId: catId('HP-00000002'), brand: 'Generic', pricing: { basePrice: 180, mrp: 225, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000077', name: 'Cleanjo White Phenyl 5 Ltr', categoryId: catId('HP-00000002'), brand: 'HIT', pricing: { basePrice: 150, mrp: 188, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000078', name: 'Trisul White Phenyl 5 Ltr', categoryId: catId('HP-00000002'), brand: 'HIT', pricing: { basePrice: 145, mrp: 181, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000079', name: 'Trisul Black Phenyl 5 Ltr', categoryId: catId('HP-00000002'), brand: 'Trisul', pricing: { basePrice: 290, mrp: 362, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000080', name: 'Gainda White Phenyl 5 Ltr', categoryId: catId('HP-00000002'), brand: 'HIT', pricing: { basePrice: 145, mrp: 181, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000081', name: 'Gainda Black Phenyl 5 Ltr', categoryId: catId('HP-00000002'), brand: 'Gainda', pricing: { basePrice: 285, mrp: 356, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000082', name: 'Teepol Generic 5 Ltr', categoryId: catId('HP-00000002'), brand: 'Generic', pricing: { basePrice: 220, mrp: 275, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000083', name: 'Hypo Generic 5 Ltr', categoryId: catId('HP-00000002'), brand: 'Generic', pricing: { basePrice: 180, mrp: 225, gstRate: 18, hsnCode: '38089400' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000084', name: 'Toilet Cleaner (Harpic) Generic 5 Ltr', categoryId: catId('CH-00000017'), brand: 'Harpic', pricing: { basePrice: 160, mrp: 200, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000085', name: 'Glass Cleaner (Colin) Generic 5 Ltr', categoryId: catId('CH-00000017'), brand: 'Colin', pricing: { basePrice: 140, mrp: 175, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000086', name: 'Hydro Chloric Acid 5 Ltr', categoryId: catId('HP-00000003'), brand: 'Generic', pricing: { basePrice: 60, mrp: 75, gstRate: 18, hsnCode: '28061000' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000087', name: 'Fena Washing Powder 500gm', categoryId: catId('HP-00000004'), brand: 'Fena', pricing: { basePrice: 32, mrp: 40, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'pack', packSize: 500, packLabel: '500 gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000088', name: 'Fena Washing Powder 1kg', categoryId: catId('HP-00000004'), brand: 'Fena', pricing: { basePrice: 62.5, mrp: 78, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 kg', packUom: 'Kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000089', name: 'Nirma Washing Powder 500gm', categoryId: catId('HP-00000004'), brand: 'Nirma', pricing: { basePrice: 31.5, mrp: 39, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'pack', packSize: 500, packLabel: '500 gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000090', name: 'Nirma Washing Powder 1kg', categoryId: catId('HP-00000004'), brand: 'Nirma', pricing: { basePrice: 51, mrp: 64, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 kg', packUom: 'Kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000091', name: 'Surf Excel Easy Wash 1kg', categoryId: catId('HP-00000004'), brand: 'Surf Excel', pricing: { basePrice: 106, mrp: 132, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 kg', packUom: 'Kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000092', name: 'Fena Soap 10 MRP', categoryId: catId('HP-00000005'), brand: 'Fena', pricing: { basePrice: 7.8, mrp: 10, gstRate: 18, hsnCode: '34011190' }, inventory: { unit: 'piece', packSize: 1, packLabel: '10 MRP', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000093', name: 'Fena Soap 5 MRP', categoryId: catId('HP-00000005'), brand: 'Fena', pricing: { basePrice: 3.9, mrp: 5, gstRate: 18, hsnCode: '34011190' }, inventory: { unit: 'piece', packSize: 1, packLabel: '5 MRP', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000094', name: 'Lifebouy Soap', categoryId: catId('HP-00000005'), brand: 'Lifebuoy', pricing: { basePrice: 8.7, mrp: 10, gstRate: 18, hsnCode: '34011190' }, inventory: { unit: 'piece', packSize: 1, packLabel: '10 MRP', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000095', name: 'Dettol Soap', categoryId: catId('HP-00000005'), brand: 'Dettol', pricing: { basePrice: 8.7, mrp: 10, gstRate: 18, hsnCode: '34011190' }, inventory: { unit: 'piece', packSize: 1, packLabel: '10 MRP', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000096', name: 'Generic Urinal Screen', categoryId: catId('US-00000001'), brand: 'Generic', pricing: { basePrice: 25, mrp: 50, gstRate: 18, hsnCode: '34029090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000097', name: 'V Screen', categoryId: catId('US-00000001'), brand: 'Generic', pricing: { basePrice: 95, mrp: 180, gstRate: 18, hsnCode: '34029090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000098', name: 'Sanifresh A1 Urinal Cubes', categoryId: catId('US-00000001'), brand: 'Sanifresh', pricing: { basePrice: 85, mrp: 180, gstRate: 18, hsnCode: '34029090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 Pkt', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000099', name: 'Naphthalene Balls 100gm', categoryId: catId('US-00000002'), brand: 'Generic', pricing: { basePrice: 23, mrp: 45, gstRate: 18, hsnCode: '29023000' }, inventory: { unit: 'pack', packSize: 100, packLabel: '100 gm (Trisul)', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000100', name: 'Naphthalene Balls 1kg', categoryId: catId('US-00000002'), brand: 'Generic', pricing: { basePrice: 200, mrp: 200, gstRate: 18, hsnCode: '29023000' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 kg', packUom: 'Kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000101', name: 'Kiwi Drainex', categoryId: catId('US-00000001'), brand: 'Kiwi', pricing: { basePrice: 23, mrp: 30, gstRate: 18, hsnCode: '34029090' }, inventory: { unit: 'pack', packSize: 1, packLabel: '1 Pkt', packUom: 'Pkt', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000102', name: 'Caustic Soda', categoryId: catId('US-00000003'), brand: 'Generic', pricing: { basePrice: 80, mrp: 90, gstRate: 18, hsnCode: '28151200' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000103', name: 'Bleaching Powder', categoryId: catId('US-00000004'), brand: 'Generic', pricing: { basePrice: 35, mrp: 100, gstRate: 18, hsnCode: '28281000' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000104', name: 'Soft Broom Steel Pipe 300gm', categoryId: catId('HE-00000001'), brand: 'Generic', pricing: { basePrice: 55, mrp: 80, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 300, packLabel: '300 gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000105', name: 'Soft Broom Plastic 350gm', categoryId: catId('HE-00000001'), brand: 'Generic', pricing: { basePrice: 48, mrp: 90, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 350, packLabel: '350 gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000106', name: 'Hard Broom 300gm', categoryId: catId('HE-00000001'), brand: 'Generic', pricing: { basePrice: 30, mrp: 45, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 300, packLabel: '300gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000107', name: 'Hard Broom 350gm', categoryId: catId('HE-00000001'), brand: 'Generic', pricing: { basePrice: 32, mrp: 55, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 350, packLabel: '350 gm', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000108', name: 'Hard Broom 400gm Long', categoryId: catId('HE-00000001'), brand: 'Generic', pricing: { basePrice: 40, mrp: 60, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 400, packLabel: '400gm Long', packUom: 'Gm', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000109', name: 'Lathi', categoryId: catId('HE-00000001'), brand: 'Generic', pricing: { basePrice: 60, mrp: 130, gstRate: 5, hsnCode: '96031000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000110', name: 'Wiper 21inch', categoryId: catId('HE-00000002'), brand: 'Generic', pricing: { basePrice: 85, mrp: 140, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '21inch', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000111', name: 'Wiper 18inch', categoryId: catId('HE-00000002'), brand: 'Generic', pricing: { basePrice: 80, mrp: 130, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '18inch', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000112', name: 'Wiper National 24inch', categoryId: catId('HE-00000002'), brand: 'National', pricing: { basePrice: 360, mrp: 480, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '24inch', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000113', name: 'Kitchen Wiper', categoryId: catId('HE-00000002'), brand: 'Generic', pricing: { basePrice: 1717, mrp: 35, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000114', name: 'Toilet Brush Normal', categoryId: catId('HE-00000002'), brand: 'Generic', pricing: { basePrice: 24, mrp: 45, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Normal', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000115', name: 'Toilet Brush Medium', categoryId: catId('HE-00000002'), brand: 'Generic', pricing: { basePrice: 55, mrp: 60, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Medium', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000116', name: 'Toilet Brush Maha Laxmi Heavy', categoryId: catId('HE-00000002'), brand: 'Maha Laxmi', pricing: { basePrice: 75, mrp: 110, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Heavy', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000117', name: 'Jala Brush', categoryId: catId('HE-00000002'), brand: 'Generic', pricing: { basePrice: 80, mrp: 110, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000118', name: 'Feather Brush Small', categoryId: catId('HE-00000002'), brand: 'Generic', pricing: { basePrice: 35, mrp: 60, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Small', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000119', name: 'Feather Brush Big', categoryId: catId('HE-00000002'), brand: 'Generic', pricing: { basePrice: 16, mrp: 70, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Big', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000120', name: 'Carpet Brush Plastic', categoryId: catId('HE-00000002'), brand: 'Generic', pricing: { basePrice: 55, mrp: 80, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Plastic', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000121', name: 'Carpet Brush Wooden', categoryId: catId('HE-00000002'), brand: 'Generic', pricing: { basePrice: 40, mrp: 90, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Wooden', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000122', name: 'Dust Control Normal', categoryId: catId('HE-00000003'), brand: 'Generic', pricing: { basePrice: 120, mrp: 200, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Normal', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000123', name: 'Dust Control Medium', categoryId: catId('HE-00000003'), brand: 'Generic', pricing: { basePrice: 140, mrp: 250, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Medium', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000124', name: 'Dust Control Heavy', categoryId: catId('HE-00000003'), brand: 'Generic', pricing: { basePrice: 240, mrp: 300, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: 'Heavy', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000125', name: 'Spray Bottle 500ml', categoryId: catId('HE-00000003'), brand: 'Generic', pricing: { basePrice: 35, mrp: 50, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000126', name: 'Spray Bottle 750ml', categoryId: catId('HE-00000003'), brand: 'Generic', pricing: { basePrice: 35, mrp: 60, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 750, packLabel: '750ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000127', name: 'Scotch Brite', categoryId: catId('HE-00000004'), brand: '3M Scotch-Brite', pricing: { basePrice: 70, mrp: 26, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000128', name: 'Steel Juna', categoryId: catId('HE-00000004'), brand: 'Generic', pricing: { basePrice: 8, mrp: 10, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000129', name: 'Plastic Juna', categoryId: catId('HE-00000004'), brand: 'Generic', pricing: { basePrice: 7, mrp: 10, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000130', name: 'Buffing Pad Nortan 17inch', categoryId: catId('HE-00000004'), brand: 'Norton', pricing: { basePrice: 340, mrp: 380, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '17inch', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000131', name: 'Buffing Pad 3M 17inch', categoryId: catId('HE-00000004'), brand: 'Generic', pricing: { basePrice: 360, mrp: 480, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '3M 17inch', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000132', name: 'Safety Mask', categoryId: catId('SF-00000021'), brand: 'Generic', pricing: { basePrice: 110, mrp: 138, gstRate: 18, hsnCode: '63079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000133', name: 'Scraper Glass', categoryId: catId('HN-00000025'), brand: 'Generic', pricing: { basePrice: 70, mrp: 88, gstRate: 18, hsnCode: '82054000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000134', name: 'Soap Dispenser', categoryId: catId('HE-00000005'), brand: 'Generic', pricing: { basePrice: 210, mrp: 262, gstRate: 18, hsnCode: '39249090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000135', name: 'Sponge', categoryId: catId('HE-00000004'), brand: 'Generic', pricing: { basePrice: 10, mrp: 12, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000136', name: 'Thinner', categoryId: catId('CH-00000024'), brand: 'Generic', pricing: { basePrice: 140, mrp: 175, gstRate: 18, hsnCode: '38140090' }, inventory: { unit: 'liter', packSize: 1, packLabel: '1 LTR', packUom: 'LTR', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000137', name: 'Toilet Cleaner HCL 600ml', categoryId: catId('CH-00000017'), brand: 'Generic', pricing: { basePrice: 20, mrp: 25, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 600, packLabel: '600ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000138', name: 'Window Foam', categoryId: catId('CH-00000017'), brand: 'Generic', pricing: { basePrice: 130, mrp: 162, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000139', name: 'Toilet Cleaner 5 Ltr', categoryId: catId('CH-00000017'), brand: 'Generic', pricing: { basePrice: 170, mrp: 212, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 5, packLabel: '5 Ltr Can', packUom: 'Ltr', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000140', name: 'Battery AA', categoryId: catId('EP-00000013'), brand: 'Generic', pricing: { basePrice: 17, mrp: 21, gstRate: 18, hsnCode: '85065000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000141', name: 'Hand Towel', categoryId: catId('RT-00000005'), brand: 'Generic', pricing: { basePrice: 50, mrp: 62, gstRate: 18, hsnCode: '63026000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '14*24', packUom: 'PCS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000142', name: 'Disposable Pantry Cap', categoryId: catId('HE-00000007'), brand: 'Generic', pricing: { basePrice: 70, mrp: 88, gstRate: 18, hsnCode: '63079090' }, inventory: { unit: 'pack', packSize: 100, packLabel: '100Pcs', packUom: 'Pcs', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000143', name: 'Dust Bin S.S', categoryId: catId('HE-00000006'), brand: 'Generic', pricing: { basePrice: 220, mrp: 275, gstRate: 18, hsnCode: '73239390' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000144', name: 'Lyzol 500ml', categoryId: catId('CH-00000017'), brand: 'Lizol', pricing: { basePrice: 94, mrp: 118, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'piece', packSize: 500, packLabel: '500 ml', packUom: 'ml', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000145', name: 'Hard Surface Cleaner 1 Can', categoryId: catId('CH-00000017'), brand: 'Generic', pricing: { basePrice: 445, mrp: 556, gstRate: 18, hsnCode: '34022090' }, inventory: { unit: 'can', packSize: 1, packLabel: '1 CAN', packUom: 'CAN', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000146', name: 'Air Freshener Refill Airwick', categoryId: catId('CH-00000019'), brand: 'Air Wick', pricing: { basePrice: 248, mrp: 310, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000147', name: 'Room Freshener Generic', categoryId: catId('CH-00000019'), brand: 'Generic', pricing: { basePrice: 75, mrp: 94, gstRate: 18, hsnCode: '33074900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000148', name: 'Scotch Bright', categoryId: catId('HE-00000004'), brand: '3M Scotch-Brite', pricing: { basePrice: 70, mrp: 88, gstRate: 18, hsnCode: '68053000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 NOS', packUom: 'NOS', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000149', name: 'Eropia Gas Regulator Single Meter Single Stage Lite', categoryId: catId('GW-00000001'), brand: 'Eropia', pricing: { basePrice: 850, mrp: 1050, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000150', name: 'Eropia Gas Regulator Double Meter Single Stage Lite', categoryId: catId('GW-00000002'), brand: 'Eropia', pricing: { basePrice: 1050, mrp: 1299, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000151', name: 'Eropia Gas Regulator Single Meter Single Stage Medium', categoryId: catId('GW-00000001'), brand: 'Eropia', pricing: { basePrice: 1150, mrp: 1399, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000152', name: 'Eropia Gas Regulator Double Meter Single Stage Medium', categoryId: catId('GW-00000002'), brand: 'Eropia', pricing: { basePrice: 1350, mrp: 1649, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000153', name: 'Eropia Gas Regulator Single Meter Single Stage Heavy', categoryId: catId('GW-00000001'), brand: 'Eropia', pricing: { basePrice: 1450, mrp: 1799, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000154', name: 'Eropia Gas Regulator Double Meter Single Stage Heavy', categoryId: catId('GW-00000002'), brand: 'Eropia', pricing: { basePrice: 1750, mrp: 2149, gstRate: 18, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000155', name: 'Eropia Back Fire Arrestor', categoryId: catId('GW-00000005'), brand: 'Eropia', pricing: { basePrice: 350, mrp: 450, gstRate: 18, hsnCode: '84819090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000156', name: 'Eropia Gas Cutting Nozzle', categoryId: catId('GW-00000004'), brand: 'Eropia', pricing: { basePrice: 280, mrp: 360, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000157', name: 'Eropia Gas Cutting Torch Heavy Duty', categoryId: catId('GW-00000003'), brand: 'Eropia', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000158', name: 'Eropia Welding Holder KD-00001000', categoryId: catId('KW-00000005'), brand: 'Eropia', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '85159000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000159', name: 'Eropia Gas Hose Pipe', categoryId: catId('GW-00000006'), brand: 'Eropia', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '39173990' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000160', name: 'Eropia Welding Cable', categoryId: catId('KW-00000007'), brand: 'Eropia', pricing: { basePrice: 95, mrp: 120, gstRate: 18, hsnCode: '85444990' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000161', name: 'Messer Gas Cutting Torch', categoryId: catId('GW-00000003'), brand: 'Messer', pricing: { basePrice: 3500, mrp: 4299, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000162', name: 'Anme and Pnme Gas Cutting Nozzle', categoryId: catId('GW-00000004'), brand: 'Generic', pricing: { basePrice: 250, mrp: 320, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000163', name: 'Argon Torch', categoryId: catId('GW-00000013'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '85151900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000164', name: 'Armature', categoryId: catId('KW-00000013'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '85030090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000165', name: 'Cable Connector', categoryId: catId('GW-00000020'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '85369090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000166', name: 'Ceramic Nozzle', categoryId: catId('GW-00000015'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '69091900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000167', name: 'Checkmate Spray', categoryId: catId('KW-00000016'), brand: 'Checkmate', pricing: { basePrice: 320, mrp: 399, gstRate: 18, hsnCode: '38089190' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000168', name: 'CO2 Regulator With Flow Meter', categoryId: catId('GW-00000011'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000169', name: 'CO2 Regulator With Preheater', categoryId: catId('GW-00000011'), brand: 'Generic', pricing: { basePrice: 2200, mrp: 2699, gstRate: 18, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000170', name: 'Conical Nozzle', categoryId: catId('GW-00000016'), brand: 'Generic', pricing: { basePrice: 150, mrp: 189, gstRate: 18, hsnCode: '69091900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000171', name: 'Ador Mig Welding Machine', categoryId: catId('GW-00000017'), brand: 'Ador', pricing: { basePrice: 28000, mrp: 34999, gstRate: 18, hsnCode: '85152900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000172', name: 'Field Coil', categoryId: catId('KW-00000014'), brand: 'Generic', pricing: { basePrice: 950, mrp: 1199, gstRate: 18, hsnCode: '85030090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000173', name: 'Gas Welding Lighter', categoryId: catId('GW-00000008'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '36050000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000174', name: 'Gas Cylinder Key Hero', categoryId: catId('GW-00000009'), brand: 'Hero', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '82055900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000175', name: 'Hose Clamp', categoryId: catId('GW-00000007'), brand: 'Generic', pricing: { basePrice: 35, mrp: 49, gstRate: 18, hsnCode: '73079990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000176', name: 'Liner', categoryId: catId('GW-00000021'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '85159000' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000177', name: 'LPG Adapter', categoryId: catId('GW-00000010'), brand: 'Generic', pricing: { basePrice: 220, mrp: 279, gstRate: 18, hsnCode: '84818090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000178', name: 'Mig Welding Machine Generic', categoryId: catId('GW-00000017'), brand: 'Generic', pricing: { basePrice: 22000, mrp: 27499, gstRate: 18, hsnCode: '85152900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000179', name: 'Mig Wire', categoryId: catId('GW-00000019'), brand: 'Generic', pricing: { basePrice: 350, mrp: 429, gstRate: 18, hsnCode: '72299090' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000180', name: 'Mig Torch 36 KD', categoryId: catId('GW-00000018'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '85159000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000181', name: 'Needle Vibrator', categoryId: catId('KW-00000015'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 18, hsnCode: '84798990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000182', name: 'Pianowire', categoryId: catId('KW-00000010'), brand: 'Generic', pricing: { basePrice: 280, mrp: 349, gstRate: 18, hsnCode: '72179090' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000183', name: 'Plasma Welding Machine', categoryId: catId('KW-00000002'), brand: 'Generic', pricing: { basePrice: 35000, mrp: 43499, gstRate: 18, hsnCode: '85152900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000184', name: 'Portable Electrode Oven 5 Kg', categoryId: catId('KW-00000004'), brand: 'Generic', pricing: { basePrice: 4500, mrp: 5499, gstRate: 18, hsnCode: '85169000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000185', name: 'Pressure Gauge H Guru', categoryId: catId('GW-00000012'), brand: 'H Guru', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000186', name: 'Pug Machine', categoryId: catId('KW-00000003'), brand: 'Generic', pricing: { basePrice: 18000, mrp: 22499, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000187', name: 'S.S Filler Wire', categoryId: catId('KW-00000009'), brand: 'Generic', pricing: { basePrice: 480, mrp: 599, gstRate: 18, hsnCode: '72229090' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000188', name: 'Tungsten Electrode', categoryId: catId('GW-00000014'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '85159000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000189', name: 'Welding Black Glass', categoryId: catId('KW-00000012'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '70071900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000190', name: 'Welding Clear Glass', categoryId: catId('KW-00000012'), brand: 'Generic', pricing: { basePrice: 25, mrp: 35, gstRate: 18, hsnCode: '70071900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000191', name: 'Welding Electrode', categoryId: catId('KW-00000008'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '83111000' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000192', name: 'Welding Head Screen', categoryId: catId('KW-00000011'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '90049090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000193', name: 'Welding Machine 400amp', categoryId: catId('KW-00000001'), brand: 'Generic', pricing: { basePrice: 18000, mrp: 22499, gstRate: 18, hsnCode: '85152900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000194', name: 'Welding Machine Arc 255 Single Double Phase', categoryId: catId('KW-00000001'), brand: 'Generic', pricing: { basePrice: 8500, mrp: 10499, gstRate: 18, hsnCode: '85152900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000195', name: 'Welding Machine Earth Clamp', categoryId: catId('KW-00000006'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '85159000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000196', name: 'Yamato Flow Meter', categoryId: catId('GW-00000011'), brand: 'Yamato', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000197', name: 'Boiler Suit (Dangri)', categoryId: catId('SF-00000001'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 5, hsnCode: '62113990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000198', name: 'Caution Tape', categoryId: catId('SF-00000017'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '39239090' }, inventory: { unit: 'roll', packSize: 1, packLabel: '1 Roll', packUom: 'roll', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000199', name: 'Cylinder Safety Guard', categoryId: catId('SF-00000020'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '73269090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000200', name: 'Fire Cylinder', categoryId: catId('SF-00000015'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2249, gstRate: 18, hsnCode: '84243000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000201', name: 'Fire Blanket', categoryId: catId('SF-00000016'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 18, hsnCode: '70199090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000202', name: 'Gum Boot', categoryId: catId('SF-00000013'), brand: 'Generic', pricing: { basePrice: 450, mrp: 559, gstRate: 18, hsnCode: '64011010' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000203', name: 'Hand Gloves Dotted', categoryId: catId('SF-00000008'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000204', name: 'Hand Gloves PVC Coated', categoryId: catId('SF-00000009'), brand: 'Generic', pricing: { basePrice: 65, mrp: 79, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000205', name: 'Hilson Beston Safety Shoes', categoryId: catId('SF-00000012'), brand: 'Hillson', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '64011090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000206', name: 'Honeywell Full Face Mask', categoryId: catId('SF-00000006'), brand: 'Honeywell', pricing: { basePrice: 3500, mrp: 4299, gstRate: 18, hsnCode: '90049090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000207', name: 'Leather Hand Sleeves', categoryId: catId('SF-00000010'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000208', name: 'Leather Shoulder Pad', categoryId: catId('SF-00000011'), brand: 'Generic', pricing: { basePrice: 220, mrp: 279, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000209', name: 'Leather Hand Gloves Red', categoryId: catId('SF-00000007'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000210', name: 'Leg Guard Leather', categoryId: catId('SF-00000014'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '39261090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000211', name: 'Safety Belt Full Body Double Rope', categoryId: catId('SF-00000004'), brand: 'Karam', pricing: { basePrice: 2200, mrp: 2699, gstRate: 18, hsnCode: '84831090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000212', name: 'Safety Goggles', categoryId: catId('SF-00000005'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '90049090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000213', name: 'Safety Helmet', categoryId: catId('SF-00000002'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '65119090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000214', name: 'Safety Jacket', categoryId: catId('SF-00000003'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '62113990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000215', name: 'Safety Shoes Bata', categoryId: catId('SF-00000012'), brand: 'Bata', pricing: { basePrice: 1800, mrp: 2249, gstRate: 18, hsnCode: '64011090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000216', name: 'Safety Shoes For Labour', categoryId: catId('SF-00000012'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '64011090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000217', name: 'Safety Shoes Tiger Lorex', categoryId: catId('SF-00000012'), brand: 'Tiger', pricing: { basePrice: 1400, mrp: 1749, gstRate: 18, hsnCode: '64011090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000218', name: 'Safety Cone', categoryId: catId('SF-00000018'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '39239090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000219', name: 'Safety Net', categoryId: catId('SF-00000019'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '56079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000220', name: 'Zoom Safety Goggles', categoryId: catId('SF-00000005'), brand: 'Zoom', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '90049090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000221', name: 'Adjustable Wrench', categoryId: catId('HN-00000001'), brand: 'Generic', pricing: { basePrice: 280, mrp: 349, gstRate: 18, hsnCode: '82041200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000222', name: 'Air Impact Wrench', categoryId: catId('HN-00000002'), brand: 'Generic', pricing: { basePrice: 3500, mrp: 4299, gstRate: 18, hsnCode: '84672900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000223', name: 'Allen Key Set', categoryId: catId('HN-00000011'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '82059000' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000224', name: 'Chain Pipe Wrench', categoryId: catId('HN-00000003'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 18, hsnCode: '82041200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000225', name: 'Combination Plier', categoryId: catId('HN-00000008'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '82035000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000226', name: 'Double Open & Ring Spanners', categoryId: catId('HN-00000004'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '82041100' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000227', name: 'Drive Hex Sockets Set', categoryId: catId('HN-00000012'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '82042000' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000228', name: 'Fibre Claw Hammer', categoryId: catId('HN-00000020'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '82051000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000229', name: 'Filler Gauge', categoryId: catId('HN-00000015'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '90319090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000230', name: 'Flat File Bastard', categoryId: catId('HN-00000019'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '82032000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000231', name: 'Grease Gun', categoryId: catId('HN-00000022'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '84241000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000232', name: 'Hexaframe and Hexablade', categoryId: catId('HN-00000023'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '82029900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000233', name: 'Hydraulic Jack', categoryId: catId('HN-00000021'), brand: 'Generic', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '84254200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000234', name: 'Nose Plier', categoryId: catId('HN-00000009'), brand: 'Generic', pricing: { basePrice: 150, mrp: 189, gstRate: 18, hsnCode: '82035000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000235', name: 'Number Punch', categoryId: catId('HN-00000018'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '82055100' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000236', name: 'Outside Micrometer', categoryId: catId('HN-00000016'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '90317090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000237', name: 'Pipe Vice', categoryId: catId('HN-00000024'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '82055900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000238', name: 'Reversible Ratchet Handle', categoryId: catId('HN-00000007'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '82042000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000239', name: 'Screw Drivers', categoryId: catId('HN-00000013'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '82059090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000240', name: 'Screwdriver Set', categoryId: catId('HN-00000014'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '82059090' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000241', name: 'Slogging Spanner', categoryId: catId('HN-00000005'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '82041200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000242', name: 'Torque Wrench', categoryId: catId('HN-00000006'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '82041200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000243', name: 'Try Square', categoryId: catId('HN-00000017'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '90173090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000244', name: 'Wire Stripper', categoryId: catId('HN-00000010'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '82032000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000245', name: 'Armature (Power Tools)', categoryId: catId('PT-00000017'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '85030090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000246', name: 'Bosch Cutting Wheel', categoryId: catId('PT-00000002'), brand: 'Bosch', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '68042290' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000247', name: 'Bosch Grinder', categoryId: catId('PT-00000001'), brand: 'Bosch', pricing: { basePrice: 3800, mrp: 4699, gstRate: 18, hsnCode: '84672200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000248', name: 'Bosch Grinding Wheel AG7', categoryId: catId('PT-00000003'), brand: 'Bosch', pricing: { basePrice: 85, mrp: 109, gstRate: 18, hsnCode: '68042100' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000249', name: 'Broach Cutter', categoryId: catId('PT-00000008'), brand: 'Generic', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '82079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000250', name: 'Buffing Wheel', categoryId: catId('PT-00000004'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '68042290' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000251', name: 'Carbon Brush', categoryId: catId('PT-00000018'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '85452000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000252', name: 'Chain Saw', categoryId: catId('PT-00000016'), brand: 'Generic', pricing: { basePrice: 8500, mrp: 10499, gstRate: 18, hsnCode: '84672900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000253', name: 'Chisels', categoryId: catId('PT-00000020'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '82059090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000254', name: 'Cup Wire Brush', categoryId: catId('PT-00000005'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000255', name: 'Cutoff Machine', categoryId: catId('PT-00000013'), brand: 'Generic', pricing: { basePrice: 6500, mrp: 7999, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000256', name: 'Demolition Hammer', categoryId: catId('PT-00000023'), brand: 'Generic', pricing: { basePrice: 6500, mrp: 7999, gstRate: 18, hsnCode: '84679900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000257', name: 'Drill Chuck', categoryId: catId('PT-00000011'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '84662090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000258', name: 'Electric Blower', categoryId: catId('PT-00000022'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '84145990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000259', name: 'Field Coil (Power Tools)', categoryId: catId('PT-00000019'), brand: 'Generic', pricing: { basePrice: 950, mrp: 1199, gstRate: 18, hsnCode: '85030090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000260', name: 'Hammer Drill Bits', categoryId: catId('PT-00000010'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '82079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000261', name: 'Holesaw Cutter', categoryId: catId('PT-00000009'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '82079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000262', name: 'Impact Drill Machine 13mm', categoryId: catId('PT-00000006'), brand: 'Generic', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '84672900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000263', name: 'Magnetic Drill Machine', categoryId: catId('PT-00000007'), brand: 'Generic', pricing: { basePrice: 22000, mrp: 27499, gstRate: 18, hsnCode: '84672900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000264', name: 'Marbel Cutter', categoryId: catId('PT-00000014'), brand: 'Generic', pricing: { basePrice: 3500, mrp: 4299, gstRate: 18, hsnCode: '84672200' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000265', name: 'Silicon Gun', categoryId: catId('PT-00000025'), brand: 'Generic', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '84243090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000266', name: 'TCT Blade', categoryId: catId('PT-00000015'), brand: 'Bosch', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '82029900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000267', name: 'Vibrator for Concrete', categoryId: catId('PT-00000024'), brand: 'Generic', pricing: { basePrice: 4500, mrp: 5499, gstRate: 18, hsnCode: '84798990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000268', name: 'Wooddrill Bit', categoryId: catId('PT-00000012'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '82079010' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000269', name: 'Aluminium Ladder', categoryId: catId('HW-00000001'), brand: 'Generic', pricing: { basePrice: 3500, mrp: 4299, gstRate: 18, hsnCode: '76109090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000270', name: 'Anchor Fastener', categoryId: catId('HW-00000002'), brand: 'Generic', pricing: { basePrice: 15, mrp: 19, gstRate: 18, hsnCode: '73181590' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000271', name: 'Auto Drain Valve Half Inch', categoryId: catId('HW-00000006'), brand: 'Techno', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '84818090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000272', name: 'Auto Level with Stand', categoryId: catId('HW-00000010'), brand: 'Generic', pricing: { basePrice: 8500, mrp: 10499, gstRate: 18, hsnCode: '90151000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000273', name: 'Butterfly Valve', categoryId: catId('HW-00000007'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '84818090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000274', name: 'Gas Cylinder Key Chain Block 5 Ton', categoryId: catId('HW-00000017'), brand: 'Generic', pricing: { basePrice: 12000, mrp: 14999, gstRate: 18, hsnCode: '84256900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000275', name: 'Champion Gasket', categoryId: catId('HW-00000019'), brand: 'Champion', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '84841090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000276', name: 'Chisel Set 500x500-5-400x400', categoryId: catId('HW-00000028'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 18, hsnCode: '82059090' }, inventory: { unit: 'set', packSize: 1, packLabel: '1 Set', packUom: 'set', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000277', name: 'D Shackle', categoryId: catId('HW-00000005'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '73259990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000278', name: 'Hassan Cloth', categoryId: catId('HW-00000027'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '63079090' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000279', name: 'Emery Paper', categoryId: catId('HW-00000020'), brand: 'Generic', pricing: { basePrice: 12, mrp: 16, gstRate: 18, hsnCode: '68052000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Sheet', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000280', name: 'Floor Marking Tape', categoryId: catId('HW-00000024'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '39191090' }, inventory: { unit: 'roll', packSize: 1, packLabel: '1 Roll', packUom: 'roll', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000281', name: 'PP Rope', categoryId: catId('HW-00000023'), brand: 'Generic', pricing: { basePrice: 18, mrp: 23, gstRate: 18, hsnCode: '56079090' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000282', name: 'Paint Brush', categoryId: catId('HW-00000022'), brand: 'Generic', pricing: { basePrice: 35, mrp: 45, gstRate: 18, hsnCode: '96031090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000283', name: 'RSK Precision Master Level', categoryId: catId('HW-00000014'), brand: 'RSK', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '90173090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000284', name: 'S.S Ball Valve', categoryId: catId('HW-00000008'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '84818090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000285', name: 'Solenoid Valve', categoryId: catId('HW-00000009'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 18, hsnCode: '85059090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000286', name: 'Spray Gun', categoryId: catId('HW-00000025'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '84243090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000287', name: 'Rubber Hand Gloves', categoryId: catId('HW-00000027'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '63079090' }, inventory: { unit: 'pair', packSize: 1, packLabel: '1 Pair', packUom: 'pair', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000288', name: 'Turn Buckle', categoryId: catId('HW-00000005'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '73259990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000289', name: 'Unbrako Nut Bolt', categoryId: catId('HW-00000003'), brand: 'Unbrako', pricing: { basePrice: 15, mrp: 19, gstRate: 18, hsnCode: '73181590' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000290', name: 'Vernier Caliper Manual', categoryId: catId('HW-00000011'), brand: 'Generic', pricing: { basePrice: 450, mrp: 559, gstRate: 18, hsnCode: '90173090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000291', name: 'Webbing Sling', categoryId: catId('HW-00000018'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '63079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000292', name: 'Wire Brush', categoryId: catId('HW-00000021'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '96039000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000293', name: 'Freemans Indi Measuring Tape 3mtr', categoryId: catId('HW-00000013'), brand: 'Freemans', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000294', name: 'Freemans Measuring Tape 3mtr Basik', categoryId: catId('HW-00000013'), brand: 'Freemans', pricing: { basePrice: 150, mrp: 189, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000295', name: 'Freemans Measuring Tape 15mtr', categoryId: catId('HW-00000013'), brand: 'Freemans', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000296', name: 'Freemans Measuring Tape 30mtr', categoryId: catId('HW-00000013'), brand: 'Freemans', pricing: { basePrice: 550, mrp: 679, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000297', name: 'Freemans Measuring Tape Ikon 7.5mtr', categoryId: catId('HW-00000013'), brand: 'Freemans', pricing: { basePrice: 250, mrp: 319, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000298', name: 'Freemans Oil Dip Tape 15mtr SS', categoryId: catId('HW-00000016'), brand: 'Freemans', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000299', name: 'Freemans Rodo Meter', categoryId: catId('HW-00000015'), brand: 'Freemans', pricing: { basePrice: 1800, mrp: 2199, gstRate: 18, hsnCode: '90173090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000300', name: 'Freemans Snap Off Cutter', categoryId: catId('HW-00000029'), brand: 'Freemans', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '82141000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000301', name: 'Freemans Spirit Level 300mm', categoryId: catId('HW-00000014'), brand: 'Freemans', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '90173090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000302', name: 'Freemans Truflex Tailop Tape 3mtr', categoryId: catId('HW-00000013'), brand: 'Freemans', pricing: { basePrice: 220, mrp: 279, gstRate: 18, hsnCode: '90171000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000303', name: 'Mounted Bits', categoryId: catId('PT-00000021'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '82079090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000304', name: 'Nozzle P80', categoryId: catId('HW-00000026'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '84818090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000305', name: 'Aluminium Ferrule', categoryId: catId('EP-00000003'), brand: 'Generic', pricing: { basePrice: 8, mrp: 10, gstRate: 18, hsnCode: '85369090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000306', name: 'Cable Tie', categoryId: catId('EP-00000004'), brand: 'Generic', pricing: { basePrice: 3, mrp: 4, gstRate: 18, hsnCode: '39262090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000307', name: 'Copper Cable Lugs', categoryId: catId('EP-00000005'), brand: 'Generic', pricing: { basePrice: 25, mrp: 32, gstRate: 18, hsnCode: '85369090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000308', name: 'Digital Multi Meter', categoryId: catId('EP-00000006'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '90303390' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000309', name: 'Electric Cable', categoryId: catId('EP-00000001'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 18, hsnCode: '85444990' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000310', name: 'Industrial Socket Panel', categoryId: catId('EP-00000008'), brand: 'Generic', pricing: { basePrice: 8500, mrp: 10499, gstRate: 18, hsnCode: '85369090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000311', name: 'L&T MCB', categoryId: catId('EP-00000007'), brand: 'L&T', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '85362000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000312', name: 'LED Flood Light', categoryId: catId('EP-00000009'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 18, hsnCode: '94054090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000313', name: 'PVC Electric Tape', categoryId: catId('EP-00000012'), brand: 'Generic', pricing: { basePrice: 35, mrp: 45, gstRate: 18, hsnCode: '39199090' }, inventory: { unit: 'roll', packSize: 1, packLabel: '1 Roll', packUom: 'roll', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000314', name: 'PVC Insulated Wire', categoryId: catId('EP-00000002'), brand: 'Generic', pricing: { basePrice: 25, mrp: 32, gstRate: 18, hsnCode: '85444990' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000315', name: 'Top Socket', categoryId: catId('EP-00000010'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '85366900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000316', name: 'Trishul Top Socket', categoryId: catId('EP-00000011'), brand: 'Trishul', pricing: { basePrice: 150, mrp: 189, gstRate: 18, hsnCode: '85366900' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000317', name: 'Aluminium Gas Cylinders', categoryId: catId('MP-00000002'), brand: 'Generic', pricing: { basePrice: 8500, mrp: 10499, gstRate: 12, hsnCode: '76129090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000318', name: 'Bottle Flow Meter', categoryId: catId('MP-00000008'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 12, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000319', name: 'B-Type Cylinder Trolley', categoryId: catId('MP-00000012'), brand: 'Generic', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '87168090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000320', name: 'Medical Oxygen Flow Meter', categoryId: catId('MP-00000007'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2199, gstRate: 12, hsnCode: '90262000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000321', name: 'Medical Valves Pin Index', categoryId: catId('MP-00000010'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 12, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000322', name: 'Mox Regulator', categoryId: catId('MP-00000009'), brand: 'Generic', pricing: { basePrice: 1500, mrp: 1849, gstRate: 12, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000323', name: 'Oxygen Concentrator', categoryId: catId('MP-00000003'), brand: 'Generic', pricing: { basePrice: 35000, mrp: 43499, gstRate: 12, hsnCode: '90192090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000324', name: 'Oxygen Cylinder Valve', categoryId: catId('MP-00000011'), brand: 'Generic', pricing: { basePrice: 650, mrp: 799, gstRate: 12, hsnCode: '84813090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000325', name: 'Oxygen Gas Cylinder', categoryId: catId('MP-00000001'), brand: 'Generic', pricing: { basePrice: 4500, mrp: 5499, gstRate: 12, hsnCode: '73110090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000326', name: 'Oxygen Gas Filling Pipe', categoryId: catId('MP-00000005'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 12, hsnCode: '39173990' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000327', name: 'Oxygen Gas Manifold', categoryId: catId('MP-00000006'), brand: 'Generic', pricing: { basePrice: 12000, mrp: 14999, gstRate: 12, hsnCode: '73269090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000328', name: 'Oxygen Mask', categoryId: catId('MP-00000004'), brand: 'Generic', pricing: { basePrice: 45, mrp: 59, gstRate: 12, hsnCode: '90192090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000329', name: 'Agricultural Belcha', categoryId: catId('ST-00000001'), brand: 'Generic', pricing: { basePrice: 350, mrp: 449, gstRate: 18, hsnCode: '82011000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000330', name: 'Agricultural Karni', categoryId: catId('ST-00000002'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '82019000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000331', name: 'Agricultural Phawda', categoryId: catId('ST-00000003'), brand: 'Generic', pricing: { basePrice: 280, mrp: 349, gstRate: 18, hsnCode: '82011000' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000332', name: 'Blackstone 20mm', categoryId: catId('ST-00000004'), brand: 'Generic', pricing: { basePrice: 1200, mrp: 1499, gstRate: 5, hsnCode: '25171000' }, inventory: { unit: 'ton', packSize: 1, packLabel: '1 Ton', packUom: 'ton', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000333', name: 'Bricks', categoryId: catId('ST-00000005'), brand: 'Generic', pricing: { basePrice: 8, mrp: 10, gstRate: 5, hsnCode: '69010090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000334', name: 'Cement', categoryId: catId('ST-00000006'), brand: 'Ultratech', pricing: { basePrice: 380, mrp: 469, gstRate: 28, hsnCode: '25232990' }, inventory: { unit: 'bag', packSize: 1, packLabel: '50 Kg Bag', packUom: 'bag', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000335', name: 'Coarse Sand', categoryId: catId('ST-00000007'), brand: 'Generic', pricing: { basePrice: 800, mrp: 999, gstRate: 5, hsnCode: '25051090' }, inventory: { unit: 'ton', packSize: 1, packLabel: '1 Ton', packUom: 'ton', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000336', name: 'Concrete Cube Moulds', categoryId: catId('ST-00000020'), brand: 'Generic', pricing: { basePrice: 850, mrp: 1049, gstRate: 18, hsnCode: '73269090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000337', name: 'Concrete Mixer Machine', categoryId: catId('ST-00000019'), brand: 'Generic', pricing: { basePrice: 22000, mrp: 27499, gstRate: 18, hsnCode: '84742090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000338', name: 'Iron Nails', categoryId: catId('ST-00000016'), brand: 'Generic', pricing: { basePrice: 80, mrp: 99, gstRate: 18, hsnCode: '73170090' }, inventory: { unit: 'kg', packSize: 1, packLabel: '1 Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000339', name: 'Iron Tasla', categoryId: catId('ST-00000017'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '73239390' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000340', name: 'M.S Angle', categoryId: catId('ST-00000010'), brand: 'Sail', pricing: { basePrice: 65, mrp: 80, gstRate: 18, hsnCode: '72163100' }, inventory: { unit: 'kg', packSize: 1, packLabel: 'Per Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000341', name: 'M.S Binding Wire', categoryId: catId('ST-00000011'), brand: 'Generic', pricing: { basePrice: 55, mrp: 68, gstRate: 18, hsnCode: '72179090' }, inventory: { unit: 'kg', packSize: 1, packLabel: 'Per Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000342', name: 'M.S Channels', categoryId: catId('ST-00000012'), brand: 'Sail', pricing: { basePrice: 68, mrp: 84, gstRate: 18, hsnCode: '72163200' }, inventory: { unit: 'kg', packSize: 1, packLabel: 'Per Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000343', name: 'M.S Flat', categoryId: catId('ST-00000013'), brand: 'Sail', pricing: { basePrice: 62, mrp: 77, gstRate: 18, hsnCode: '72164000' }, inventory: { unit: 'kg', packSize: 1, packLabel: 'Per Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000344', name: 'Plumb', categoryId: catId('ST-00000024'), brand: 'Generic', pricing: { basePrice: 180, mrp: 229, gstRate: 18, hsnCode: '90179090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000345', name: 'Plywood', categoryId: catId('ST-00000008'), brand: 'Generic', pricing: { basePrice: 1800, mrp: 2249, gstRate: 18, hsnCode: '44121090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000346', name: 'S.S Pipe 304', categoryId: catId('ST-00000014'), brand: 'Generic', pricing: { basePrice: 450, mrp: 559, gstRate: 18, hsnCode: '73042990' }, inventory: { unit: 'meter', packSize: 1, packLabel: 'Per Meter', packUom: 'meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000347', name: 'Scaffolding', categoryId: catId('ST-00000021'), brand: 'Generic', pricing: { basePrice: 2200, mrp: 2699, gstRate: 18, hsnCode: '73089090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000348', name: 'Shuttering Clamp', categoryId: catId('ST-00000022'), brand: 'Generic', pricing: { basePrice: 35, mrp: 45, gstRate: 18, hsnCode: '73269090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000349', name: 'Swan Timber', categoryId: catId('ST-00000009'), brand: 'Generic', pricing: { basePrice: 28000, mrp: 34999, gstRate: 12, hsnCode: '44039990' }, inventory: { unit: 'cubic_meter', packSize: 1, packLabel: 'Per Cubic Meter', packUom: 'cubic_meter', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000350', name: 'TMT Bars', categoryId: catId('ST-00000015'), brand: 'Sail', pricing: { basePrice: 62, mrp: 77, gstRate: 18, hsnCode: '72142000' }, inventory: { unit: 'kg', packSize: 1, packLabel: 'Per Kg', packUom: 'kg', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000351', name: 'UPVC and CPVC Pipes and Fittings', categoryId: catId('ST-00000018'), brand: 'Generic', pricing: { basePrice: 120, mrp: 149, gstRate: 18, hsnCode: '39172390' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
+    { sku: 'PRD00000352', name: 'Wheel Barrow', categoryId: catId('ST-00000023'), brand: 'Generic', pricing: { basePrice: 2800, mrp: 3499, gstRate: 18, hsnCode: '87168090' }, inventory: { unit: 'piece', packSize: 1, packLabel: '1 Piece', packUom: 'piece', minOrderQty: 1, inStock: true, stockStatus: 'in_stock' }, isActive: true },
   ]);
 
   console.log(`📦 Total Products: ${products.length}`);
@@ -995,6 +997,152 @@ const runSeed = async () => {
   console.log(`📎 Catalog entries: ${catalogOps.length}`);
 
   // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Pranshu's Company HQ (20 products, valid 1 year)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const prd = (sku) => products.find(p => p.sku === sku)._id;
+  const rcValidFrom = new Date('2025-01-01');
+  const rcValidTo = new Date('2026-12-31');
+
+  const clientRateCardsHQ = await ClientRateCard.create([
+    { customerId: pranshuMain._id, productId: prd('PRD00000011'), basePrice: 1200, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Taski R1' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000016'), basePrice: 720, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Taski R6' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000017'), basePrice: 620, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Taski R7' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000023'), basePrice: 140, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Toilet Roll' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000034'), basePrice: 200, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Harpic 500ml' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000039'), basePrice: 108, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Lizol 500ml' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000043'), basePrice: 34, unit: 'piece', hsnCode: '33074900', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Odonil 50gm Cube' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000066'), basePrice: 68, unit: 'piece', hsnCode: '34013000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Dettol Pump 200ml' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000074'), basePrice: 68, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Generic White Phenyl 5 Ltr' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000096'), basePrice: 28, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Generic Urinal Screen' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000104'), basePrice: 62, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000110'), basePrice: 95, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Wiper 21inch' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000127'), basePrice: 78, unit: 'piece', hsnCode: '68053000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Scotch Brite' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000132'), basePrice: 120, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Safety Mask' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000197'), basePrice: 720, unit: 'piece', hsnCode: '62113990', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Boiler Suit' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000203'), basePrice: 50, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Hand Gloves Dotted' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000213'), basePrice: 275, unit: 'piece', hsnCode: '65119090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Safety Helmet' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000246'), basePrice: 52, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Bosch Cutting Wheel' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000279'), basePrice: 14, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for Emery Paper' },
+    { customerId: pranshuMain._id, productId: prd('PRD00000313'), basePrice: 40, unit: 'roll', hsnCode: '39199090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Negotiated rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — HQ (Indore): ${clientRateCardsHQ.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Mumbai Branch (20 products, slightly higher prices)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsMumbai = await ClientRateCard.create([
+    { customerId: pranshuMumbai._id, productId: prd('PRD00000034'), basePrice: 210, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Harpic 500ml' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD00000066'), basePrice: 72, unit: 'piece', hsnCode: '34013000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Dettol Pump 200ml' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD00000110'), basePrice: 100, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Wiper 21inch' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD00000197'), basePrice: 750, unit: 'piece', hsnCode: '62113990', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for Boiler Suit' },
+    { customerId: pranshuMumbai._id, productId: prd('PRD00000313'), basePrice: 42, unit: 'roll', hsnCode: '39199090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Mumbai rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Mumbai: ${clientRateCardsMumbai.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Hyderabad Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsHyderabad = await ClientRateCard.create([
+    { customerId: pranshuHyderabad._id, productId: prd('PRD00000011'), basePrice: 1220, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Taski R1' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD00000043'), basePrice: 35, unit: 'piece', hsnCode: '33074900', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Odonil 50gm Cube' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD00000096'), basePrice: 29, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Generic Urinal Screen' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD00000127'), basePrice: 80, unit: 'piece', hsnCode: '68053000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Scotch Brite' },
+    { customerId: pranshuHyderabad._id, productId: prd('PRD00000213'), basePrice: 278, unit: 'piece', hsnCode: '65119090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Hyderabad rate for Safety Helmet' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Hyderabad: ${clientRateCardsHyderabad.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Chennai Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsChennai = await ClientRateCard.create([
+    { customerId: pranshuChennai._id, productId: prd('PRD00000017'), basePrice: 635, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Taski R7' },
+    { customerId: pranshuChennai._id, productId: prd('PRD00000039'), basePrice: 110, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Lizol 500ml' },
+    { customerId: pranshuChennai._id, productId: prd('PRD00000074'), basePrice: 69, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Generic White Phenyl 5 Ltr' },
+    { customerId: pranshuChennai._id, productId: prd('PRD00000203'), basePrice: 51, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Hand Gloves Dotted' },
+    { customerId: pranshuChennai._id, productId: prd('PRD00000246'), basePrice: 53, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Chennai rate for Bosch Cutting Wheel' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Chennai: ${clientRateCardsChennai.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Bengaluru Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsBengaluru = await ClientRateCard.create([
+    { customerId: pranshuBengaluru._id, productId: prd('PRD00000023'), basePrice: 144, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Toilet Roll' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD00000104'), basePrice: 64, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD00000132'), basePrice: 123, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Safety Mask' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD00000279'), basePrice: 15, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Emery Paper' },
+    { customerId: pranshuBengaluru._id, productId: prd('PRD00000246'), basePrice: 54, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Bengaluru rate for Bosch Cutting Wheel' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Bengaluru: ${clientRateCardsBengaluru.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Kolkata Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsKolkata = await ClientRateCard.create([
+    { customerId: pranshuKolkata._id, productId: prd('PRD00000016'), basePrice: 725, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Taski R6' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD00000074'), basePrice: 69, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Generic White Phenyl 5 Ltr' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD00000104'), basePrice: 62, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD00000132'), basePrice: 121, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Safety Mask' },
+    { customerId: pranshuKolkata._id, productId: prd('PRD00000203'), basePrice: 50, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Kolkata rate for Hand Gloves Dotted' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Kolkata: ${clientRateCardsKolkata.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Nexus Trading HQ (Delhi, 20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsNexusHQ = await ClientRateCard.create([
+    { customerId: nexusMain._id, productId: prd('PRD00000011'), basePrice: 1235, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Taski R1' },
+    { customerId: nexusMain._id, productId: prd('PRD00000016'), basePrice: 738, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Taski R6' },
+    { customerId: nexusMain._id, productId: prd('PRD00000017'), basePrice: 636, unit: 'can', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Taski R7' },
+    { customerId: nexusMain._id, productId: prd('PRD00000023'), basePrice: 143, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Toilet Roll' },
+    { customerId: nexusMain._id, productId: prd('PRD00000034'), basePrice: 206, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Harpic 500ml' },
+    { customerId: nexusMain._id, productId: prd('PRD00000039'), basePrice: 111, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Lizol 500ml' },
+    { customerId: nexusMain._id, productId: prd('PRD00000043'), basePrice: 36, unit: 'piece', hsnCode: '33074900', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Odonil 50gm Cube' },
+    { customerId: nexusMain._id, productId: prd('PRD00000066'), basePrice: 71, unit: 'piece', hsnCode: '34013000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Dettol Pump 200ml' },
+    { customerId: nexusMain._id, productId: prd('PRD00000074'), basePrice: 71, unit: 'can', hsnCode: '38089400', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Generic White Phenyl 5 Ltr' },
+    { customerId: nexusMain._id, productId: prd('PRD00000096'), basePrice: 30, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Generic Urinal Screen' },
+    { customerId: nexusMain._id, productId: prd('PRD00000104'), basePrice: 64, unit: 'piece', hsnCode: '96031000', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Soft Broom Steel Pipe 300gm' },
+    { customerId: nexusMain._id, productId: prd('PRD00000110'), basePrice: 98, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Wiper 21inch' },
+    { customerId: nexusMain._id, productId: prd('PRD00000127'), basePrice: 81, unit: 'piece', hsnCode: '68053000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Scotch Brite' },
+    { customerId: nexusMain._id, productId: prd('PRD00000132'), basePrice: 123, unit: 'piece', hsnCode: '63079090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Safety Mask' },
+    { customerId: nexusMain._id, productId: prd('PRD00000197'), basePrice: 738, unit: 'piece', hsnCode: '62113990', gstRate: 5, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Boiler Suit' },
+    { customerId: nexusMain._id, productId: prd('PRD00000203'), basePrice: 52, unit: 'pair', hsnCode: '39261090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Hand Gloves Dotted' },
+    { customerId: nexusMain._id, productId: prd('PRD00000213'), basePrice: 281, unit: 'piece', hsnCode: '65119090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Safety Helmet' },
+    { customerId: nexusMain._id, productId: prd('PRD00000246'), basePrice: 54, unit: 'piece', hsnCode: '68042290', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Bosch Cutting Wheel' },
+    { customerId: nexusMain._id, productId: prd('PRD00000279'), basePrice: 15, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for Emery Paper' },
+    { customerId: nexusMain._id, productId: prd('PRD00000313'), basePrice: 42, unit: 'roll', hsnCode: '39199090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Delhi rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Nexus HQ (Delhi): ${clientRateCardsNexusHQ.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CLIENT RATE CARDS — Nexus Indore Branch (20 products)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const clientRateCardsNexusIndore = await ClientRateCard.create([
+    { customerId: nexusIndore._id, productId: prd('PRD00000023'), basePrice: 141, unit: 'pack', hsnCode: '48181090', gstRate: 12, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Toilet Roll' },
+    { customerId: nexusIndore._id, productId: prd('PRD00000039'), basePrice: 109, unit: 'piece', hsnCode: '34022090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Lizol 500ml' },
+    { customerId: nexusIndore._id, productId: prd('PRD00000096'), basePrice: 28, unit: 'piece', hsnCode: '34029090', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Generic Urinal Screen' },
+    { customerId: nexusIndore._id, productId: prd('PRD00000110'), basePrice: 96, unit: 'piece', hsnCode: '96039000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Wiper 21inch' },
+    { customerId: nexusIndore._id, productId: prd('PRD00000279'), basePrice: 14, unit: 'piece', hsnCode: '68052000', gstRate: 18, validFrom: rcValidFrom, validTo: rcValidTo, isActive: true, notes: 'Nexus Indore rate for Emery Paper' },
+  ]);
+
+  console.log(`💳 Client Rate Cards — Nexus Indore: ${clientRateCardsNexusIndore.length}`);
+
+  // ══════════════════════════════════════════════════════════════════════════
   // VENDOR — Sharma Suppliers (linked to Pranshu's Company)
   // ══════════════════════════════════════════════════════════════════════════
 
@@ -1298,6 +1446,36 @@ const runSeed = async () => {
   console.log(`🏭 Vendor: ${capitalFacilitiesVendor.companyName} (${capitalFacilitiesVendor.vendorCode})`);
   console.log(`   TradeNXT-managed | 6 categories | NCR region`);
   console.log(`   Credentials set (password123)`);
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // VENDOR RATE CARDS — Sharma Suppliers (20 products, below base price)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const vendorRateCardsSharma = await VendorRateCard.create([
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000011'), basePrice: 980, unit: 'can', hsnCode: '34022090', gstRate: 18, moq: 1, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Taski R1' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000016'), basePrice: 590, unit: 'can', hsnCode: '34022090', gstRate: 18, moq: 1, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Taski R6' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000017'), basePrice: 500, unit: 'can', hsnCode: '34022090', gstRate: 18, moq: 1, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Taski R7' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000023'), basePrice: 112, unit: 'pack', hsnCode: '48181090', gstRate: 12, moq: 5, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Toilet Roll' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000034'), basePrice: 162, unit: 'piece', hsnCode: '34022090', gstRate: 18, moq: 10, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Harpic 500ml' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000039'), basePrice: 84, unit: 'piece', hsnCode: '34022090', gstRate: 18, moq: 10, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Lizol 500ml' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000043'), basePrice: 25, unit: 'piece', hsnCode: '33074900', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Odonil 50gm Cube' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000066'), basePrice: 52, unit: 'piece', hsnCode: '34013000', gstRate: 18, moq: 12, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Dettol Pump 200ml' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000074'), basePrice: 50, unit: 'can', hsnCode: '38089400', gstRate: 18, moq: 5, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Generic White Phenyl 5 Ltr' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000096'), basePrice: 20, unit: 'piece', hsnCode: '34029090', gstRate: 18, moq: 50, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Generic Urinal Screen' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000104'), basePrice: 46, unit: 'piece', hsnCode: '96031000', gstRate: 5, moq: 10, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Soft Broom Steel Pipe 300gm' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000110'), basePrice: 72, unit: 'piece', hsnCode: '96039000', gstRate: 18, moq: 5, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Wiper 21inch' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000127'), basePrice: 58, unit: 'piece', hsnCode: '68053000', gstRate: 18, moq: 10, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Scotch Brite' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000132'), basePrice: 92, unit: 'piece', hsnCode: '63079090', gstRate: 18, moq: 10, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Safety Mask' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000197'), basePrice: 560, unit: 'piece', hsnCode: '62113990', gstRate: 5, moq: 5, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Boiler Suit' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000203'), basePrice: 38, unit: 'pair', hsnCode: '39261090', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Hand Gloves Dotted' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000213'), basePrice: 215, unit: 'piece', hsnCode: '65119090', gstRate: 18, moq: 5, leadTimeDays: 7, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Safety Helmet' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000246'), basePrice: 38, unit: 'piece', hsnCode: '68042290', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Bosch Cutting Wheel' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000279'), basePrice: 10, unit: 'piece', hsnCode: '68052000', gstRate: 18, moq: 50, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for Emery Paper' },
+    { vendorId: sharmaSuppliersVendor._id, productId: prd('PRD00000313'), basePrice: 28, unit: 'roll', hsnCode: '39199090', gstRate: 18, moq: 20, leadTimeDays: 5, validFrom: rcValidFrom, validTo: rcValidTo, status: 'active', notes: 'Sharma rate for PVC Electric Tape' },
+  ]);
+
+  console.log(`💳 Vendor Rate Cards — Sharma Suppliers: ${vendorRateCardsSharma.length}`);
+
   // ══════════════════════════════════════════════════════════════════════════
   // ESCROW WALLETS (5)
   // ══════════════════════════════════════════════════════════════════════════
@@ -1450,40 +1628,40 @@ const runSeed = async () => {
   const adminId0 = (await User.findOne({ role: 'super_admin' }))._id;
 
   await CategoryMargin.create([
-    { categoryId: categories.find(c => c.categoryId === 'EP-0013')._id, categoryName: 'Electrical Products', marginMin: 8, marginMax: 15, marginDefault: 10, floorMin: 3, isActive: true, updatedBy: adminId0 },
-    { categoryId: categories.find(c => c.categoryId === 'HP-0005')._id, categoryName: 'Hand Wash & Phenyls', marginMin: 8, marginMax: 15, marginDefault: 10, floorMin: 3, isActive: true, updatedBy: adminId0 },
-    { categoryId: categories.find(c => c.categoryId === 'SF-0021')._id, categoryName: 'Safety Equipment', marginMin: 8, marginMax: 15, marginDefault: 15, floorMin: 3, isActive: true, updatedBy: adminId0 },
-    { categoryId: categories.find(c => c.categoryId === 'CH-0001')._id, categoryName: 'Chemicals', marginMin: 5, marginMax: 20, marginDefault: 12, floorMin: 3, isActive: true, updatedBy: adminId0 },
-    { categoryId: categories.find(c => c.categoryId === 'PT-0001')._id, categoryName: 'Power Tools', marginMin: 10, marginMax: 25, marginDefault: 18, floorMin: 5, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'EP-00000013')._id, categoryName: 'Electrical Products', marginMin: 8, marginMax: 15, marginDefault: 10, floorMin: 3, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'HP-00000005')._id, categoryName: 'Hand Wash & Phenyls', marginMin: 8, marginMax: 15, marginDefault: 10, floorMin: 3, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'SF-00000021')._id, categoryName: 'Safety Equipment', marginMin: 8, marginMax: 15, marginDefault: 15, floorMin: 3, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'CH-00000001')._id, categoryName: 'Chemicals', marginMin: 5, marginMax: 20, marginDefault: 12, floorMin: 3, isActive: true, updatedBy: adminId0 },
+    { categoryId: categories.find(c => c.categoryId === 'PT-00000001')._id, categoryName: 'Power Tools', marginMin: 10, marginMax: 25, marginDefault: 18, floorMin: 5, isActive: true, updatedBy: adminId0 },
   ]);
 
   const prodBySku = (sku) => products.find(p => p.sku === sku);
 
   await ItemMarginOverride.create([
-    { productId: prodBySku('PRD0261')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0341')._id, overrideMargin: 17, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0262')._id, overrideMargin: 30, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0296')._id, overrideMargin: 100, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0011')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0043')._id, overrideMargin: 18, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0074')._id, overrideMargin: 12, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0104')._id, overrideMargin: 8, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0127')._id, overrideMargin: 25, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0149')._id, overrideMargin: 15, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0163')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0175')._id, overrideMargin: 10, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0197')._id, overrideMargin: 14, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0213')._id, overrideMargin: 18, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0225')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0247')._id, overrideMargin: 28, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0275')._id, overrideMargin: 16, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0309')._id, overrideMargin: 12, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0325')._id, overrideMargin: 10, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0334')._id, overrideMargin: 35, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0023')._id, overrideMargin: 9, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0057')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0183')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
-    { productId: prodBySku('PRD0352')._id, overrideMargin: 19, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000261')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000341')._id, overrideMargin: 17, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000262')._id, overrideMargin: 30, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000296')._id, overrideMargin: 100, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000011')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000043')._id, overrideMargin: 18, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000074')._id, overrideMargin: 12, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000104')._id, overrideMargin: 8, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000127')._id, overrideMargin: 25, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000149')._id, overrideMargin: 15, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000163')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000175')._id, overrideMargin: 10, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000197')._id, overrideMargin: 14, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000213')._id, overrideMargin: 18, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000225')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000247')._id, overrideMargin: 28, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000275')._id, overrideMargin: 16, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000309')._id, overrideMargin: 12, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000325')._id, overrideMargin: 10, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000334')._id, overrideMargin: 35, skipMrpCap: true, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000023')._id, overrideMargin: 9, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000057')._id, overrideMargin: 20, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000183')._id, overrideMargin: 22, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
+    { productId: prodBySku('PRD00000352')._id, overrideMargin: 19, skipMrpCap: false, reason: '', isActive: true, setBy: adminId0 },
   ]);
 
   console.log('📊 CategoryMargins: 5 | ItemMarginOverrides: 24');
@@ -1879,7 +2057,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0121'), qty: 2 }, { prod: p('PRD0343'), qty: 8 }, { prod: p('PRD0267'), qty: 5 }, { prod: p('PRD0297'), qty: 1 }],
+    lines: [{ prod: p('PRD00000121'), qty: 2 }, { prod: p('PRD00000343'), qty: 8 }, { prod: p('PRD00000267'), qty: 5 }, { prod: p('PRD00000297'), qty: 1 }],
     orderDate: rndDate(new Date('2026-01-03T08:00:00Z'), new Date('2026-01-10T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -1890,7 +2068,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0009'), qty: 4 }, { prod: p('PRD0187'), qty: 5 }, { prod: p('PRD0296'), qty: 3 }, { prod: p('PRD0038'), qty: 3 }],
+    lines: [{ prod: p('PRD00000009'), qty: 4 }, { prod: p('PRD00000187'), qty: 5 }, { prod: p('PRD00000296'), qty: 3 }, { prod: p('PRD00000038'), qty: 3 }],
     orderDate: rndDate(new Date('2026-01-05T08:00:00Z'), new Date('2026-01-12T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -1901,7 +2079,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0125'), qty: 8 }, { prod: p('PRD0037'), qty: 6 }, { prod: p('PRD0214'), qty: 7 }, { prod: p('PRD0053'), qty: 7 }],
+    lines: [{ prod: p('PRD00000125'), qty: 8 }, { prod: p('PRD00000037'), qty: 6 }, { prod: p('PRD00000214'), qty: 7 }, { prod: p('PRD00000053'), qty: 7 }],
     orderDate: rndDate(new Date('2026-01-07T08:00:00Z'), new Date('2026-01-14T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -1912,7 +2090,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0074'), qty: 9 }, { prod: p('PRD0126'), qty: 4 }, { prod: p('PRD0352'), qty: 6 }, { prod: p('PRD0080'), qty: 3 }],
+    lines: [{ prod: p('PRD00000074'), qty: 9 }, { prod: p('PRD00000126'), qty: 4 }, { prod: p('PRD00000352'), qty: 6 }, { prod: p('PRD00000080'), qty: 3 }],
     orderDate: rndDate(new Date('2026-01-08T08:00:00Z'), new Date('2026-01-15T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -1923,7 +2101,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0003'), qty: 1 }, { prod: p('PRD0286'), qty: 1 }, { prod: p('PRD0219'), qty: 3 }, { prod: p('PRD0132'), qty: 7 }],
+    lines: [{ prod: p('PRD00000003'), qty: 1 }, { prod: p('PRD00000286'), qty: 1 }, { prod: p('PRD00000219'), qty: 3 }, { prod: p('PRD00000132'), qty: 7 }],
     orderDate: rndDate(new Date('2026-01-10T08:00:00Z'), new Date('2026-01-17T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -1940,7 +2118,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0007'), qty: 5 }, { prod: p('PRD0076'), qty: 4 }, { prod: p('PRD0168'), qty: 8 }, { prod: p('PRD0116'), qty: 8 }],
+    lines: [{ prod: p('PRD00000007'), qty: 5 }, { prod: p('PRD00000076'), qty: 4 }, { prod: p('PRD00000168'), qty: 8 }, { prod: p('PRD00000116'), qty: 8 }],
     orderDate: rndDate(new Date('2026-01-12T08:00:00Z'), new Date('2026-01-19T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -1951,7 +2129,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0167'), qty: 8 }, { prod: p('PRD0101'), qty: 8 }, { prod: p('PRD0320'), qty: 2 }, { prod: p('PRD0014'), qty: 3 }],
+    lines: [{ prod: p('PRD00000167'), qty: 8 }, { prod: p('PRD00000101'), qty: 8 }, { prod: p('PRD00000320'), qty: 2 }, { prod: p('PRD00000014'), qty: 3 }],
     orderDate: rndDate(new Date('2026-01-13T08:00:00Z'), new Date('2026-01-20T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -1962,7 +2140,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0013'), qty: 5 }, { prod: p('PRD0227'), qty: 2 }, { prod: p('PRD0339'), qty: 1 }, { prod: p('PRD0046'), qty: 7 }],
+    lines: [{ prod: p('PRD00000013'), qty: 5 }, { prod: p('PRD00000227'), qty: 2 }, { prod: p('PRD00000339'), qty: 1 }, { prod: p('PRD00000046'), qty: 7 }],
     orderDate: rndDate(new Date('2026-01-15T08:00:00Z'), new Date('2026-01-22T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -1973,7 +2151,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0015'), qty: 8 }, { prod: p('PRD0077'), qty: 9 }, { prod: p('PRD0185'), qty: 3 }, { prod: p('PRD0019'), qty: 2 }],
+    lines: [{ prod: p('PRD00000015'), qty: 8 }, { prod: p('PRD00000077'), qty: 9 }, { prod: p('PRD00000185'), qty: 3 }, { prod: p('PRD00000019'), qty: 2 }],
     orderDate: rndDate(new Date('2026-01-17T08:00:00Z'), new Date('2026-01-24T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -1984,7 +2162,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0257'), qty: 2 }, { prod: p('PRD0122'), qty: 9 }, { prod: p('PRD0340'), qty: 2 }, { prod: p('PRD0084'), qty: 5 }],
+    lines: [{ prod: p('PRD00000257'), qty: 2 }, { prod: p('PRD00000122'), qty: 9 }, { prod: p('PRD00000340'), qty: 2 }, { prod: p('PRD00000084'), qty: 5 }],
     orderDate: rndDate(new Date('2026-01-20T08:00:00Z'), new Date('2026-01-27T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2001,7 +2179,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0211'), qty: 7 }, { prod: p('PRD0105'), qty: 6 }, { prod: p('PRD0017'), qty: 8 }, { prod: p('PRD0222'), qty: 8 }],
+    lines: [{ prod: p('PRD00000211'), qty: 7 }, { prod: p('PRD00000105'), qty: 6 }, { prod: p('PRD00000017'), qty: 8 }, { prod: p('PRD00000222'), qty: 8 }],
     orderDate: rndDate(new Date('2026-02-02T08:00:00Z'), new Date('2026-02-09T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2012,7 +2190,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0083'), qty: 5 }, { prod: p('PRD0280'), qty: 4 }, { prod: p('PRD0255'), qty: 7 }, { prod: p('PRD0332'), qty: 7 }],
+    lines: [{ prod: p('PRD00000083'), qty: 5 }, { prod: p('PRD00000280'), qty: 4 }, { prod: p('PRD00000255'), qty: 7 }, { prod: p('PRD00000332'), qty: 7 }],
     orderDate: rndDate(new Date('2026-02-04T08:00:00Z'), new Date('2026-02-11T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2023,7 +2201,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0119'), qty: 4 }, { prod: p('PRD0349'), qty: 7 }, { prod: p('PRD0075'), qty: 9 }, { prod: p('PRD0321'), qty: 6 }],
+    lines: [{ prod: p('PRD00000119'), qty: 4 }, { prod: p('PRD00000349'), qty: 7 }, { prod: p('PRD00000075'), qty: 9 }, { prod: p('PRD00000321'), qty: 6 }],
     orderDate: rndDate(new Date('2026-02-06T08:00:00Z'), new Date('2026-02-13T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2034,7 +2212,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0097'), qty: 8 }, { prod: p('PRD0232'), qty: 1 }, { prod: p('PRD0206'), qty: 8 }, { prod: p('PRD0112'), qty: 4 }],
+    lines: [{ prod: p('PRD00000097'), qty: 8 }, { prod: p('PRD00000232'), qty: 1 }, { prod: p('PRD00000206'), qty: 8 }, { prod: p('PRD00000112'), qty: 4 }],
     orderDate: rndDate(new Date('2026-02-10T08:00:00Z'), new Date('2026-02-17T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2045,7 +2223,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0033'), qty: 4 }, { prod: p('PRD0098'), qty: 3 }, { prod: p('PRD0235'), qty: 5 }, { prod: p('PRD0054'), qty: 4 }],
+    lines: [{ prod: p('PRD00000033'), qty: 4 }, { prod: p('PRD00000098'), qty: 3 }, { prod: p('PRD00000235'), qty: 5 }, { prod: p('PRD00000054'), qty: 4 }],
     orderDate: rndDate(new Date('2026-02-12T08:00:00Z'), new Date('2026-02-19T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2062,7 +2240,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0027'), qty: 5 }, { prod: p('PRD0243'), qty: 7 }, { prod: p('PRD0192'), qty: 3 }, { prod: p('PRD0276'), qty: 5 }],
+    lines: [{ prod: p('PRD00000027'), qty: 5 }, { prod: p('PRD00000243'), qty: 7 }, { prod: p('PRD00000192'), qty: 3 }, { prod: p('PRD00000276'), qty: 5 }],
     orderDate: rndDate(new Date('2026-02-16T08:00:00Z'), new Date('2026-02-23T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2073,7 +2251,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0045'), qty: 7 }, { prod: p('PRD0181'), qty: 3 }, { prod: p('PRD0287'), qty: 5 }, { prod: p('PRD0115'), qty: 6 }],
+    lines: [{ prod: p('PRD00000045'), qty: 7 }, { prod: p('PRD00000181'), qty: 3 }, { prod: p('PRD00000287'), qty: 5 }, { prod: p('PRD00000115'), qty: 6 }],
     orderDate: rndDate(new Date('2026-02-18T08:00:00Z'), new Date('2026-02-25T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2084,7 +2262,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0270'), qty: 9 }, { prod: p('PRD0258'), qty: 5 }, { prod: p('PRD0060'), qty: 9 }, { prod: p('PRD0322'), qty: 3 }],
+    lines: [{ prod: p('PRD00000270'), qty: 9 }, { prod: p('PRD00000258'), qty: 5 }, { prod: p('PRD00000060'), qty: 9 }, { prod: p('PRD00000322'), qty: 3 }],
     orderDate: rndDate(new Date('2026-02-20T08:00:00Z'), new Date('2026-02-27T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2095,7 +2273,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0182'), qty: 9 }, { prod: p('PRD0198'), qty: 8 }, { prod: p('PRD0035'), qty: 6 }, { prod: p('PRD0237'), qty: 7 }],
+    lines: [{ prod: p('PRD00000182'), qty: 9 }, { prod: p('PRD00000198'), qty: 8 }, { prod: p('PRD00000035'), qty: 6 }, { prod: p('PRD00000237'), qty: 7 }],
     orderDate: rndDate(new Date('2026-03-01T08:00:00Z'), new Date('2026-03-08T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2106,7 +2284,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0047'), qty: 9 }, { prod: p('PRD0189'), qty: 9 }, { prod: p('PRD0120'), qty: 8 }, { prod: p('PRD0224'), qty: 1 }],
+    lines: [{ prod: p('PRD00000047'), qty: 9 }, { prod: p('PRD00000189'), qty: 9 }, { prod: p('PRD00000120'), qty: 8 }, { prod: p('PRD00000224'), qty: 1 }],
     orderDate: rndDate(new Date('2026-03-03T08:00:00Z'), new Date('2026-03-10T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2123,7 +2301,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0051'), qty: 3 }, { prod: p('PRD0001'), qty: 7 }, { prod: p('PRD0253'), qty: 4 }, { prod: p('PRD0294'), qty: 5 }],
+    lines: [{ prod: p('PRD00000051'), qty: 3 }, { prod: p('PRD00000001'), qty: 7 }, { prod: p('PRD00000253'), qty: 4 }, { prod: p('PRD00000294'), qty: 5 }],
     orderDate: rndDate(new Date('2026-03-05T08:00:00Z'), new Date('2026-03-12T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2134,7 +2312,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0039'), qty: 5 }, { prod: p('PRD0143'), qty: 5 }, { prod: p('PRD0293'), qty: 2 }, { prod: p('PRD0350'), qty: 2 }],
+    lines: [{ prod: p('PRD00000039'), qty: 5 }, { prod: p('PRD00000143'), qty: 5 }, { prod: p('PRD00000293'), qty: 2 }, { prod: p('PRD00000350'), qty: 2 }],
     orderDate: rndDate(new Date('2026-03-07T08:00:00Z'), new Date('2026-03-14T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2145,7 +2323,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0117'), qty: 7 }, { prod: p('PRD0337'), qty: 9 }, { prod: p('PRD0154'), qty: 7 }, { prod: p('PRD0188'), qty: 7 }],
+    lines: [{ prod: p('PRD00000117'), qty: 7 }, { prod: p('PRD00000337'), qty: 9 }, { prod: p('PRD00000154'), qty: 7 }, { prod: p('PRD00000188'), qty: 7 }],
     orderDate: rndDate(new Date('2026-03-10T08:00:00Z'), new Date('2026-03-17T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2156,7 +2334,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0103'), qty: 4 }, { prod: p('PRD0242'), qty: 5 }, { prod: p('PRD0336'), qty: 5 }, { prod: p('PRD0146'), qty: 4 }],
+    lines: [{ prod: p('PRD00000103'), qty: 4 }, { prod: p('PRD00000242'), qty: 5 }, { prod: p('PRD00000336'), qty: 5 }, { prod: p('PRD00000146'), qty: 4 }],
     orderDate: rndDate(new Date('2026-03-12T08:00:00Z'), new Date('2026-03-19T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2167,7 +2345,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0031'), qty: 5 }, { prod: p('PRD0043'), qty: 8 }, { prod: p('PRD0261'), qty: 7 }, { prod: p('PRD0114'), qty: 9 }],
+    lines: [{ prod: p('PRD00000031'), qty: 5 }, { prod: p('PRD00000043'), qty: 8 }, { prod: p('PRD00000261'), qty: 7 }, { prod: p('PRD00000114'), qty: 9 }],
     orderDate: rndDate(new Date('2026-03-14T08:00:00Z'), new Date('2026-03-21T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2184,7 +2362,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0335'), qty: 1 }, { prod: p('PRD0165'), qty: 8 }, { prod: p('PRD0006'), qty: 4 }, { prod: p('PRD0278'), qty: 1 }],
+    lines: [{ prod: p('PRD00000335'), qty: 1 }, { prod: p('PRD00000165'), qty: 8 }, { prod: p('PRD00000006'), qty: 4 }, { prod: p('PRD00000278'), qty: 1 }],
     orderDate: rndDate(new Date('2026-03-18T08:00:00Z'), new Date('2026-03-25T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2195,7 +2373,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0241'), qty: 7 }, { prod: p('PRD0174'), qty: 6 }, { prod: p('PRD0195'), qty: 1 }, { prod: p('PRD0204'), qty: 7 }],
+    lines: [{ prod: p('PRD00000241'), qty: 7 }, { prod: p('PRD00000174'), qty: 6 }, { prod: p('PRD00000195'), qty: 1 }, { prod: p('PRD00000204'), qty: 7 }],
     orderDate: rndDate(new Date('2026-03-20T08:00:00Z'), new Date('2026-03-27T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2206,7 +2384,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0311'), qty: 4 }, { prod: p('PRD0266'), qty: 2 }, { prod: p('PRD0140'), qty: 8 }, { prod: p('PRD0136'), qty: 9 }],
+    lines: [{ prod: p('PRD00000311'), qty: 4 }, { prod: p('PRD00000266'), qty: 2 }, { prod: p('PRD00000140'), qty: 8 }, { prod: p('PRD00000136'), qty: 9 }],
     orderDate: rndDate(new Date('2026-04-01T08:00:00Z'), new Date('2026-04-08T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2217,7 +2395,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0065'), qty: 6 }, { prod: p('PRD0263'), qty: 4 }, { prod: p('PRD0324'), qty: 5 }, { prod: p('PRD0004'), qty: 3 }],
+    lines: [{ prod: p('PRD00000065'), qty: 6 }, { prod: p('PRD00000263'), qty: 4 }, { prod: p('PRD00000324'), qty: 5 }, { prod: p('PRD00000004'), qty: 3 }],
     orderDate: rndDate(new Date('2026-04-03T08:00:00Z'), new Date('2026-04-10T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2228,7 +2406,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0161'), qty: 9 }, { prod: p('PRD0100'), qty: 9 }, { prod: p('PRD0040'), qty: 8 }, { prod: p('PRD0048'), qty: 2 }],
+    lines: [{ prod: p('PRD00000161'), qty: 9 }, { prod: p('PRD00000100'), qty: 9 }, { prod: p('PRD00000040'), qty: 8 }, { prod: p('PRD00000048'), qty: 2 }],
     orderDate: rndDate(new Date('2026-04-05T08:00:00Z'), new Date('2026-04-12T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2245,7 +2423,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0131'), qty: 7 }, { prod: p('PRD0025'), qty: 2 }, { prod: p('PRD0231'), qty: 2 }, { prod: p('PRD0135'), qty: 8 }],
+    lines: [{ prod: p('PRD00000131'), qty: 7 }, { prod: p('PRD00000025'), qty: 2 }, { prod: p('PRD00000231'), qty: 2 }, { prod: p('PRD00000135'), qty: 8 }],
     orderDate: rndDate(new Date('2026-04-07T08:00:00Z'), new Date('2026-04-14T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2256,7 +2434,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0317'), qty: 7 }, { prod: p('PRD0314'), qty: 1 }, { prod: p('PRD0066'), qty: 7 }, { prod: p('PRD0072'), qty: 6 }],
+    lines: [{ prod: p('PRD00000317'), qty: 7 }, { prod: p('PRD00000314'), qty: 1 }, { prod: p('PRD00000066'), qty: 7 }, { prod: p('PRD00000072'), qty: 6 }],
     orderDate: rndDate(new Date('2026-04-09T08:00:00Z'), new Date('2026-04-16T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2267,7 +2445,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0149'), qty: 4 }, { prod: p('PRD0079'), qty: 7 }, { prod: p('PRD0109'), qty: 1 }, { prod: p('PRD0088'), qty: 7 }],
+    lines: [{ prod: p('PRD00000149'), qty: 4 }, { prod: p('PRD00000079'), qty: 7 }, { prod: p('PRD00000109'), qty: 1 }, { prod: p('PRD00000088'), qty: 7 }],
     orderDate: rndDate(new Date('2026-04-11T08:00:00Z'), new Date('2026-04-18T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2278,7 +2456,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0334'), qty: 4 }, { prod: p('PRD0016'), qty: 8 }, { prod: p('PRD0170'), qty: 4 }, { prod: p('PRD0124'), qty: 3 }],
+    lines: [{ prod: p('PRD00000334'), qty: 4 }, { prod: p('PRD00000016'), qty: 8 }, { prod: p('PRD00000170'), qty: 4 }, { prod: p('PRD00000124'), qty: 3 }],
     orderDate: rndDate(new Date('2026-04-14T08:00:00Z'), new Date('2026-04-21T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2289,7 +2467,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0071'), qty: 1 }, { prod: p('PRD0092'), qty: 3 }, { prod: p('PRD0052'), qty: 4 }, { prod: p('PRD0041'), qty: 4 }],
+    lines: [{ prod: p('PRD00000071'), qty: 1 }, { prod: p('PRD00000092'), qty: 3 }, { prod: p('PRD00000052'), qty: 4 }, { prod: p('PRD00000041'), qty: 4 }],
     orderDate: rndDate(new Date('2026-04-16T08:00:00Z'), new Date('2026-04-23T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2306,7 +2484,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0312'), qty: 1 }, { prod: p('PRD0285'), qty: 7 }, { prod: p('PRD0305'), qty: 9 }, { prod: p('PRD0162'), qty: 9 }],
+    lines: [{ prod: p('PRD00000312'), qty: 1 }, { prod: p('PRD00000285'), qty: 7 }, { prod: p('PRD00000305'), qty: 9 }, { prod: p('PRD00000162'), qty: 9 }],
     orderDate: rndDate(new Date('2026-04-20T08:00:00Z'), new Date('2026-04-27T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2317,7 +2495,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0209'), qty: 9 }, { prod: p('PRD0061'), qty: 3 }, { prod: p('PRD0086'), qty: 9 }, { prod: p('PRD0147'), qty: 7 }],
+    lines: [{ prod: p('PRD00000209'), qty: 9 }, { prod: p('PRD00000061'), qty: 3 }, { prod: p('PRD00000086'), qty: 9 }, { prod: p('PRD00000147'), qty: 7 }],
     orderDate: rndDate(new Date('2026-04-22T08:00:00Z'), new Date('2026-04-29T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2328,7 +2506,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0193'), qty: 1 }, { prod: p('PRD0300'), qty: 5 }, { prod: p('PRD0230'), qty: 5 }, { prod: p('PRD0034'), qty: 7 }],
+    lines: [{ prod: p('PRD00000193'), qty: 1 }, { prod: p('PRD00000300'), qty: 5 }, { prod: p('PRD00000230'), qty: 5 }, { prod: p('PRD00000034'), qty: 7 }],
     orderDate: rndDate(new Date('2026-05-02T08:00:00Z'), new Date('2026-05-09T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2339,7 +2517,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0303'), qty: 2 }, { prod: p('PRD0044'), qty: 5 }, { prod: p('PRD0093'), qty: 9 }, { prod: p('PRD0208'), qty: 2 }],
+    lines: [{ prod: p('PRD00000303'), qty: 2 }, { prod: p('PRD00000044'), qty: 5 }, { prod: p('PRD00000093'), qty: 9 }, { prod: p('PRD00000208'), qty: 2 }],
     orderDate: rndDate(new Date('2026-05-05T08:00:00Z'), new Date('2026-05-12T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2350,7 +2528,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0057'), qty: 4 }, { prod: p('PRD0223'), qty: 4 }, { prod: p('PRD0288'), qty: 5 }, { prod: p('PRD0328'), qty: 5 }],
+    lines: [{ prod: p('PRD00000057'), qty: 4 }, { prod: p('PRD00000223'), qty: 4 }, { prod: p('PRD00000288'), qty: 5 }, { prod: p('PRD00000328'), qty: 5 }],
     orderDate: rndDate(new Date('2026-05-07T08:00:00Z'), new Date('2026-05-14T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2367,7 +2545,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0264'), qty: 4 }, { prod: p('PRD0247'), qty: 8 }, { prod: p('PRD0166'), qty: 5 }, { prod: p('PRD0113'), qty: 7 }],
+    lines: [{ prod: p('PRD00000264'), qty: 4 }, { prod: p('PRD00000247'), qty: 8 }, { prod: p('PRD00000166'), qty: 5 }, { prod: p('PRD00000113'), qty: 7 }],
     orderDate: rndDate(new Date('2026-05-10T08:00:00Z'), new Date('2026-05-17T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2378,7 +2556,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0291'), qty: 5 }, { prod: p('PRD0153'), qty: 7 }, { prod: p('PRD0184'), qty: 4 }, { prod: p('PRD0190'), qty: 7 }],
+    lines: [{ prod: p('PRD00000291'), qty: 5 }, { prod: p('PRD00000153'), qty: 7 }, { prod: p('PRD00000184'), qty: 4 }, { prod: p('PRD00000190'), qty: 7 }],
     orderDate: rndDate(new Date('2026-05-12T08:00:00Z'), new Date('2026-05-19T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2389,7 +2567,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0197'), qty: 9 }, { prod: p('PRD0234'), qty: 2 }, { prod: p('PRD0301'), qty: 6 }, { prod: p('PRD0129'), qty: 4 }],
+    lines: [{ prod: p('PRD00000197'), qty: 9 }, { prod: p('PRD00000234'), qty: 2 }, { prod: p('PRD00000301'), qty: 6 }, { prod: p('PRD00000129'), qty: 4 }],
     orderDate: rndDate(new Date('2026-05-14T08:00:00Z'), new Date('2026-05-21T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2400,7 +2578,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0157'), qty: 3 }, { prod: p('PRD0216'), qty: 5 }, { prod: p('PRD0342'), qty: 1 }, { prod: p('PRD0200'), qty: 7 }],
+    lines: [{ prod: p('PRD00000157'), qty: 3 }, { prod: p('PRD00000216'), qty: 5 }, { prod: p('PRD00000342'), qty: 1 }, { prod: p('PRD00000200'), qty: 7 }],
     orderDate: rndDate(new Date('2026-05-16T08:00:00Z'), new Date('2026-05-23T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2411,7 +2589,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0067'), qty: 7 }, { prod: p('PRD0273'), qty: 2 }, { prod: p('PRD0099'), qty: 9 }, { prod: p('PRD0338'), qty: 1 }],
+    lines: [{ prod: p('PRD00000067'), qty: 7 }, { prod: p('PRD00000273'), qty: 2 }, { prod: p('PRD00000099'), qty: 9 }, { prod: p('PRD00000338'), qty: 1 }],
     orderDate: rndDate(new Date('2026-05-18T08:00:00Z'), new Date('2026-05-25T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2428,7 +2606,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0069'), qty: 8 }, { prod: p('PRD0152'), qty: 7 }, { prod: p('PRD0275'), qty: 3 }, { prod: p('PRD0064'), qty: 4 }],
+    lines: [{ prod: p('PRD00000069'), qty: 8 }, { prod: p('PRD00000152'), qty: 7 }, { prod: p('PRD00000275'), qty: 3 }, { prod: p('PRD00000064'), qty: 4 }],
     orderDate: rndDate(new Date('2026-05-20T08:00:00Z'), new Date('2026-05-27T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2439,7 +2617,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0021'), qty: 2 }, { prod: p('PRD0310'), qty: 1 }, { prod: p('PRD0298'), qty: 4 }, { prod: p('PRD0042'), qty: 5 }],
+    lines: [{ prod: p('PRD00000021'), qty: 2 }, { prod: p('PRD00000310'), qty: 1 }, { prod: p('PRD00000298'), qty: 4 }, { prod: p('PRD00000042'), qty: 5 }],
     orderDate: rndDate(new Date('2026-05-22T08:00:00Z'), new Date('2026-05-29T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2450,7 +2628,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0055'), qty: 9 }, { prod: p('PRD0094'), qty: 5 }, { prod: p('PRD0279'), qty: 2 }, { prod: p('PRD0202'), qty: 9 }],
+    lines: [{ prod: p('PRD00000055'), qty: 9 }, { prod: p('PRD00000094'), qty: 5 }, { prod: p('PRD00000279'), qty: 2 }, { prod: p('PRD00000202'), qty: 9 }],
     orderDate: rndDate(new Date('2026-05-24T08:00:00Z'), new Date('2026-05-31T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2461,7 +2639,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0212'), qty: 8 }, { prod: p('PRD0023'), qty: 6 }, { prod: p('PRD0271'), qty: 9 }, { prod: p('PRD0108'), qty: 1 }],
+    lines: [{ prod: p('PRD00000212'), qty: 8 }, { prod: p('PRD00000023'), qty: 6 }, { prod: p('PRD00000271'), qty: 9 }, { prod: p('PRD00000108'), qty: 1 }],
     orderDate: rndDate(new Date('2026-06-01T08:00:00Z'), new Date('2026-06-08T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2472,7 +2650,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0163'), qty: 7 }, { prod: p('PRD0173'), qty: 4 }, { prod: p('PRD0308'), qty: 6 }, { prod: p('PRD0030'), qty: 3 }],
+    lines: [{ prod: p('PRD00000163'), qty: 7 }, { prod: p('PRD00000173'), qty: 4 }, { prod: p('PRD00000308'), qty: 6 }, { prod: p('PRD00000030'), qty: 3 }],
     orderDate: rndDate(new Date('2026-06-03T08:00:00Z'), new Date('2026-06-10T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2489,7 +2667,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0201'), qty: 4 }, { prod: p('PRD0063'), qty: 6 }, { prod: p('PRD0333'), qty: 7 }, { prod: p('PRD0008'), qty: 2 }],
+    lines: [{ prod: p('PRD00000201'), qty: 4 }, { prod: p('PRD00000063'), qty: 6 }, { prod: p('PRD00000333'), qty: 7 }, { prod: p('PRD00000008'), qty: 2 }],
     orderDate: rndDate(new Date('2026-06-05T08:00:00Z'), new Date('2026-06-12T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2500,7 +2678,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0026'), qty: 6 }, { prod: p('PRD0295'), qty: 7 }, { prod: p('PRD0210'), qty: 8 }, { prod: p('PRD0290'), qty: 8 }],
+    lines: [{ prod: p('PRD00000026'), qty: 6 }, { prod: p('PRD00000295'), qty: 7 }, { prod: p('PRD00000210'), qty: 8 }, { prod: p('PRD00000290'), qty: 8 }],
     orderDate: rndDate(new Date('2026-06-07T08:00:00Z'), new Date('2026-06-14T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2511,7 +2689,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0318'), qty: 4 }, { prod: p('PRD0313'), qty: 3 }, { prod: p('PRD0289'), qty: 2 }],
+    lines: [{ prod: p('PRD00000318'), qty: 4 }, { prod: p('PRD00000313'), qty: 3 }, { prod: p('PRD00000289'), qty: 2 }],
     orderDate: rndDate(new Date('2026-06-09T08:00:00Z'), new Date('2026-06-16T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2522,7 +2700,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0225'), qty: 1 }, { prod: p('PRD0325'), qty: 7 }, { prod: p('PRD0062'), qty: 1 }],
+    lines: [{ prod: p('PRD00000225'), qty: 1 }, { prod: p('PRD00000325'), qty: 7 }, { prod: p('PRD00000062'), qty: 1 }],
     orderDate: rndDate(new Date('2026-06-11T08:00:00Z'), new Date('2026-06-18T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2533,7 +2711,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0073'), qty: 4 }, { prod: p('PRD0011'), qty: 8 }, { prod: p('PRD0106'), qty: 1 }],
+    lines: [{ prod: p('PRD00000073'), qty: 4 }, { prod: p('PRD00000011'), qty: 8 }, { prod: p('PRD00000106'), qty: 1 }],
     orderDate: rndDate(new Date('2026-06-13T08:00:00Z'), new Date('2026-06-20T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2550,7 +2728,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0245'), qty: 5 }, { prod: p('PRD0078'), qty: 1 }, { prod: p('PRD0326'), qty: 5 }],
+    lines: [{ prod: p('PRD00000245'), qty: 5 }, { prod: p('PRD00000078'), qty: 1 }, { prod: p('PRD00000326'), qty: 5 }],
     orderDate: rndDate(new Date('2026-06-15T08:00:00Z'), new Date('2026-06-22T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2561,7 +2739,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0259'), qty: 9 }, { prod: p('PRD0319'), qty: 7 }, { prod: p('PRD0029'), qty: 2 }],
+    lines: [{ prod: p('PRD00000259'), qty: 9 }, { prod: p('PRD00000319'), qty: 7 }, { prod: p('PRD00000029'), qty: 2 }],
     orderDate: rndDate(new Date('2026-06-17T08:00:00Z'), new Date('2026-06-24T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2572,7 +2750,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0059'), qty: 9 }, { prod: p('PRD0316'), qty: 1 }, { prod: p('PRD0118'), qty: 7 }],
+    lines: [{ prod: p('PRD00000059'), qty: 9 }, { prod: p('PRD00000316'), qty: 1 }, { prod: p('PRD00000118'), qty: 7 }],
     orderDate: rndDate(new Date('2026-06-19T08:00:00Z'), new Date('2026-06-26T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2583,7 +2761,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0171'), qty: 6 }, { prod: p('PRD0265'), qty: 8 }, { prod: p('PRD0091'), qty: 2 }],
+    lines: [{ prod: p('PRD00000171'), qty: 6 }, { prod: p('PRD00000265'), qty: 8 }, { prod: p('PRD00000091'), qty: 2 }],
     orderDate: rndDate(new Date('2026-06-21T08:00:00Z'), new Date('2026-06-28T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2594,7 +2772,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0137'), qty: 2 }, { prod: p('PRD0346'), qty: 3 }, { prod: p('PRD0102'), qty: 1 }],
+    lines: [{ prod: p('PRD00000137'), qty: 2 }, { prod: p('PRD00000346'), qty: 3 }, { prod: p('PRD00000102'), qty: 1 }],
     orderDate: rndDate(new Date('2026-06-23T08:00:00Z'), new Date('2026-06-30T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2611,7 +2789,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0024'), qty: 6 }, { prod: p('PRD0186'), qty: 3 }, { prod: p('PRD0172'), qty: 7 }],
+    lines: [{ prod: p('PRD00000024'), qty: 6 }, { prod: p('PRD00000186'), qty: 3 }, { prod: p('PRD00000172'), qty: 7 }],
     orderDate: rndDate(new Date('2026-06-25T08:00:00Z'), new Date('2026-07-02T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2622,7 +2800,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0244'), qty: 2 }, { prod: p('PRD0110'), qty: 8 }, { prod: p('PRD0036'), qty: 5 }],
+    lines: [{ prod: p('PRD00000244'), qty: 2 }, { prod: p('PRD00000110'), qty: 8 }, { prod: p('PRD00000036'), qty: 5 }],
     orderDate: rndDate(new Date('2026-07-01T08:00:00Z'), new Date('2026-07-06T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2633,7 +2811,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0081'), qty: 6 }, { prod: p('PRD0344'), qty: 2 }, { prod: p('PRD0205'), qty: 7 }],
+    lines: [{ prod: p('PRD00000081'), qty: 6 }, { prod: p('PRD00000344'), qty: 2 }, { prod: p('PRD00000205'), qty: 7 }],
     orderDate: rndDate(new Date('2026-07-02T08:00:00Z'), new Date('2026-07-07T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2644,7 +2822,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0128'), qty: 5 }, { prod: p('PRD0246'), qty: 3 }, { prod: p('PRD0240'), qty: 3 }],
+    lines: [{ prod: p('PRD00000128'), qty: 5 }, { prod: p('PRD00000246'), qty: 3 }, { prod: p('PRD00000240'), qty: 3 }],
     orderDate: rndDate(new Date('2026-07-03T08:00:00Z'), new Date('2026-07-08T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2655,7 +2833,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0169'), qty: 6 }, { prod: p('PRD0269'), qty: 7 }, { prod: p('PRD0282'), qty: 5 }],
+    lines: [{ prod: p('PRD00000169'), qty: 6 }, { prod: p('PRD00000269'), qty: 7 }, { prod: p('PRD00000282'), qty: 5 }],
     orderDate: rndDate(new Date('2026-07-04T08:00:00Z'), new Date('2026-07-09T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2672,7 +2850,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0221'), qty: 9 }, { prod: p('PRD0315'), qty: 5 }, { prod: p('PRD0256'), qty: 9 }],
+    lines: [{ prod: p('PRD00000221'), qty: 9 }, { prod: p('PRD00000315'), qty: 5 }, { prod: p('PRD00000256'), qty: 9 }],
     orderDate: rndDate(new Date('2026-07-05T08:00:00Z'), new Date('2026-07-10T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2683,7 +2861,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0049'), qty: 6 }, { prod: p('PRD0150'), qty: 9 }, { prod: p('PRD0217'), qty: 1 }],
+    lines: [{ prod: p('PRD00000049'), qty: 6 }, { prod: p('PRD00000150'), qty: 9 }, { prod: p('PRD00000217'), qty: 1 }],
     orderDate: rndDate(new Date('2026-07-06T08:00:00Z'), new Date('2026-07-11T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2694,7 +2872,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0277'), qty: 7 }, { prod: p('PRD0160'), qty: 2 }, { prod: p('PRD0302'), qty: 8 }],
+    lines: [{ prod: p('PRD00000277'), qty: 7 }, { prod: p('PRD00000160'), qty: 2 }, { prod: p('PRD00000302'), qty: 8 }],
     orderDate: rndDate(new Date('2026-07-07T08:00:00Z'), new Date('2026-07-12T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2705,7 +2883,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0233'), qty: 6 }, { prod: p('PRD0155'), qty: 9 }, { prod: p('PRD0159'), qty: 6 }],
+    lines: [{ prod: p('PRD00000233'), qty: 6 }, { prod: p('PRD00000155'), qty: 9 }, { prod: p('PRD00000159'), qty: 6 }],
     orderDate: rndDate(new Date('2026-07-08T08:00:00Z'), new Date('2026-07-13T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2716,7 +2894,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0134'), qty: 6 }, { prod: p('PRD0104'), qty: 4 }, { prod: p('PRD0228'), qty: 1 }],
+    lines: [{ prod: p('PRD00000134'), qty: 6 }, { prod: p('PRD00000104'), qty: 4 }, { prod: p('PRD00000228'), qty: 1 }],
     orderDate: rndDate(new Date('2026-07-09T08:00:00Z'), new Date('2026-07-14T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2733,7 +2911,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0251'), qty: 2 }, { prod: p('PRD0145'), qty: 4 }, { prod: p('PRD0250'), qty: 8 }],
+    lines: [{ prod: p('PRD00000251'), qty: 2 }, { prod: p('PRD00000145'), qty: 4 }, { prod: p('PRD00000250'), qty: 8 }],
     orderDate: rndDate(new Date('2026-07-10T08:00:00Z'), new Date('2026-07-14T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2744,7 +2922,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0272'), qty: 4 }, { prod: p('PRD0022'), qty: 5 }, { prod: p('PRD0304'), qty: 7 }],
+    lines: [{ prod: p('PRD00000272'), qty: 4 }, { prod: p('PRD00000022'), qty: 5 }, { prod: p('PRD00000304'), qty: 7 }],
     orderDate: rndDate(new Date('2026-07-11T08:00:00Z'), new Date('2026-07-15T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2755,7 +2933,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0348'), qty: 6 }, { prod: p('PRD0347'), qty: 3 }, { prod: p('PRD0179'), qty: 8 }],
+    lines: [{ prod: p('PRD00000348'), qty: 6 }, { prod: p('PRD00000347'), qty: 3 }, { prod: p('PRD00000179'), qty: 8 }],
     orderDate: rndDate(new Date('2026-07-12T08:00:00Z'), new Date('2026-07-16T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2766,7 +2944,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0239'), qty: 7 }, { prod: p('PRD0002'), qty: 5 }, { prod: p('PRD0156'), qty: 9 }],
+    lines: [{ prod: p('PRD00000239'), qty: 7 }, { prod: p('PRD00000002'), qty: 5 }, { prod: p('PRD00000156'), qty: 9 }],
     orderDate: rndDate(new Date('2026-07-13T08:00:00Z'), new Date('2026-07-17T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2777,7 +2955,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0309'), qty: 7 }, { prod: p('PRD0141'), qty: 1 }, { prod: p('PRD0070'), qty: 5 }],
+    lines: [{ prod: p('PRD00000309'), qty: 7 }, { prod: p('PRD00000141'), qty: 1 }, { prod: p('PRD00000070'), qty: 5 }],
     orderDate: rndDate(new Date('2026-07-14T08:00:00Z'), new Date('2026-07-18T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2794,7 +2972,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0196'), qty: 9 }, { prod: p('PRD0050'), qty: 2 }, { prod: p('PRD0130'), qty: 8 }],
+    lines: [{ prod: p('PRD00000196'), qty: 9 }, { prod: p('PRD00000050'), qty: 2 }, { prod: p('PRD00000130'), qty: 8 }],
     orderDate: rndDate(new Date('2026-07-14T08:00:00Z'), new Date('2026-07-17T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2805,7 +2983,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0268'), qty: 3 }, { prod: p('PRD0218'), qty: 1 }, { prod: p('PRD0158'), qty: 4 }],
+    lines: [{ prod: p('PRD00000268'), qty: 3 }, { prod: p('PRD00000218'), qty: 1 }, { prod: p('PRD00000158'), qty: 4 }],
     orderDate: rndDate(new Date('2026-07-14T08:00:00Z'), new Date('2026-07-17T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2816,7 +2994,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0138'), qty: 6 }, { prod: p('PRD0199'), qty: 3 }, { prod: p('PRD0032'), qty: 8 }],
+    lines: [{ prod: p('PRD00000138'), qty: 6 }, { prod: p('PRD00000199'), qty: 3 }, { prod: p('PRD00000032'), qty: 8 }],
     orderDate: rndDate(new Date('2026-07-15T08:00:00Z'), new Date('2026-07-18T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2827,7 +3005,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0123'), qty: 4 }, { prod: p('PRD0028'), qty: 8 }, { prod: p('PRD0345'), qty: 4 }],
+    lines: [{ prod: p('PRD00000123'), qty: 4 }, { prod: p('PRD00000028'), qty: 8 }, { prod: p('PRD00000345'), qty: 4 }],
     orderDate: rndDate(new Date('2026-07-15T08:00:00Z'), new Date('2026-07-18T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2838,7 +3016,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0127'), qty: 7 }, { prod: p('PRD0284'), qty: 9 }, { prod: p('PRD0082'), qty: 5 }],
+    lines: [{ prod: p('PRD00000127'), qty: 7 }, { prod: p('PRD00000284'), qty: 9 }, { prod: p('PRD00000082'), qty: 5 }],
     orderDate: rndDate(new Date('2026-07-16T08:00:00Z'), new Date('2026-07-19T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2855,7 +3033,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0151'), qty: 6 }, { prod: p('PRD0107'), qty: 8 }, { prod: p('PRD0331'), qty: 4 }],
+    lines: [{ prod: p('PRD00000151'), qty: 6 }, { prod: p('PRD00000107'), qty: 8 }, { prod: p('PRD00000331'), qty: 4 }],
     orderDate: rndDate(new Date('2026-02-03T08:00:00Z'), new Date('2026-02-10T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2866,7 +3044,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0085'), qty: 8 }, { prod: p('PRD0010'), qty: 3 }, { prod: p('PRD0252'), qty: 3 }],
+    lines: [{ prod: p('PRD00000085'), qty: 8 }, { prod: p('PRD00000010'), qty: 3 }, { prod: p('PRD00000252'), qty: 3 }],
     orderDate: rndDate(new Date('2026-02-07T08:00:00Z'), new Date('2026-02-14T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2877,7 +3055,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0213'), qty: 6 }, { prod: p('PRD0180'), qty: 9 }, { prod: p('PRD0139'), qty: 8 }],
+    lines: [{ prod: p('PRD00000213'), qty: 6 }, { prod: p('PRD00000180'), qty: 9 }, { prod: p('PRD00000139'), qty: 8 }],
     orderDate: rndDate(new Date('2026-03-02T08:00:00Z'), new Date('2026-03-09T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2888,7 +3066,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0175'), qty: 2 }, { prod: p('PRD0144'), qty: 3 }, { prod: p('PRD0164'), qty: 2 }],
+    lines: [{ prod: p('PRD00000175'), qty: 2 }, { prod: p('PRD00000144'), qty: 3 }, { prod: p('PRD00000164'), qty: 2 }],
     orderDate: rndDate(new Date('2026-03-06T08:00:00Z'), new Date('2026-03-13T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2899,7 +3077,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0260'), qty: 4 }, { prod: p('PRD0089'), qty: 5 }, { prod: p('PRD0203'), qty: 6 }],
+    lines: [{ prod: p('PRD00000260'), qty: 4 }, { prod: p('PRD00000089'), qty: 5 }, { prod: p('PRD00000203'), qty: 6 }],
     orderDate: rndDate(new Date('2026-03-09T08:00:00Z'), new Date('2026-03-16T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2916,7 +3094,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0178'), qty: 3 }, { prod: p('PRD0249'), qty: 4 }, { prod: p('PRD0327'), qty: 4 }],
+    lines: [{ prod: p('PRD00000178'), qty: 3 }, { prod: p('PRD00000249'), qty: 4 }, { prod: p('PRD00000327'), qty: 4 }],
     orderDate: rndDate(new Date('2026-04-02T08:00:00Z'), new Date('2026-04-09T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2927,7 +3105,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0005'), qty: 7 }, { prod: p('PRD0229'), qty: 5 }, { prod: p('PRD0012'), qty: 5 }],
+    lines: [{ prod: p('PRD00000005'), qty: 7 }, { prod: p('PRD00000229'), qty: 5 }, { prod: p('PRD00000012'), qty: 5 }],
     orderDate: rndDate(new Date('2026-04-05T08:00:00Z'), new Date('2026-04-12T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -2938,7 +3116,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0236'), qty: 1 }, { prod: p('PRD0220'), qty: 6 }, { prod: p('PRD0194'), qty: 8 }],
+    lines: [{ prod: p('PRD00000236'), qty: 1 }, { prod: p('PRD00000220'), qty: 6 }, { prod: p('PRD00000194'), qty: 8 }],
     orderDate: rndDate(new Date('2026-04-08T08:00:00Z'), new Date('2026-04-15T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2949,7 +3127,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0323'), qty: 9 }, { prod: p('PRD0351'), qty: 2 }, { prod: p('PRD0207'), qty: 1 }],
+    lines: [{ prod: p('PRD00000323'), qty: 9 }, { prod: p('PRD00000351'), qty: 2 }, { prod: p('PRD00000207'), qty: 1 }],
     orderDate: rndDate(new Date('2026-05-03T08:00:00Z'), new Date('2026-05-10T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2960,7 +3138,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0292'), qty: 1 }, { prod: p('PRD0215'), qty: 2 }, { prod: p('PRD0248'), qty: 2 }],
+    lines: [{ prod: p('PRD00000292'), qty: 1 }, { prod: p('PRD00000215'), qty: 2 }, { prod: p('PRD00000248'), qty: 2 }],
     orderDate: rndDate(new Date('2026-05-06T08:00:00Z'), new Date('2026-05-13T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2977,7 +3155,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0068'), qty: 8 }, { prod: p('PRD0191'), qty: 4 }, { prod: p('PRD0281'), qty: 7 }],
+    lines: [{ prod: p('PRD00000068'), qty: 8 }, { prod: p('PRD00000191'), qty: 4 }, { prod: p('PRD00000281'), qty: 7 }],
     orderDate: rndDate(new Date('2026-01-22T08:00:00Z'), new Date('2026-01-29T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -2988,7 +3166,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0299'), qty: 7 }, { prod: p('PRD0096'), qty: 5 }, { prod: p('PRD0307'), qty: 8 }],
+    lines: [{ prod: p('PRD00000299'), qty: 7 }, { prod: p('PRD00000096'), qty: 5 }, { prod: p('PRD00000307'), qty: 8 }],
     orderDate: rndDate(new Date('2026-02-23T08:00:00Z'), new Date('2026-03-02T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -2999,7 +3177,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0177'), qty: 2 }, { prod: p('PRD0183'), qty: 4 }, { prod: p('PRD0090'), qty: 5 }],
+    lines: [{ prod: p('PRD00000177'), qty: 2 }, { prod: p('PRD00000183'), qty: 4 }, { prod: p('PRD00000090'), qty: 5 }],
     orderDate: rndDate(new Date('2026-03-20T08:00:00Z'), new Date('2026-03-27T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3010,7 +3188,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0254'), qty: 9 }, { prod: p('PRD0148'), qty: 6 }, { prod: p('PRD0238'), qty: 4 }],
+    lines: [{ prod: p('PRD00000254'), qty: 9 }, { prod: p('PRD00000148'), qty: 6 }, { prod: p('PRD00000238'), qty: 4 }],
     orderDate: rndDate(new Date('2026-04-17T08:00:00Z'), new Date('2026-04-24T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3021,7 +3199,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0095'), qty: 6 }, { prod: p('PRD0306'), qty: 3 }, { prod: p('PRD0176'), qty: 7 }],
+    lines: [{ prod: p('PRD00000095'), qty: 6 }, { prod: p('PRD00000306'), qty: 3 }, { prod: p('PRD00000176'), qty: 7 }],
     orderDate: rndDate(new Date('2026-04-25T08:00:00Z'), new Date('2026-05-02T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -3038,7 +3216,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: null, hqId: pranshuMain._id,
     billingEntity: pranshuMain,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0111'), qty: 9 }, { prod: p('PRD0329'), qty: 9 }, { prod: p('PRD0056'), qty: 5 }],
+    lines: [{ prod: p('PRD00000111'), qty: 9 }, { prod: p('PRD00000329'), qty: 9 }, { prod: p('PRD00000056'), qty: 5 }],
     orderDate: rndDate(new Date('2026-05-26T08:00:00Z'), new Date('2026-06-02T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3049,7 +3227,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuMumbai._id, hqId: pranshuMain._id,
     billingEntity: pranshuMumbai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0133'), qty: 2 }, { prod: p('PRD0087'), qty: 1 }, { prod: p('PRD0283'), qty: 4 }],
+    lines: [{ prod: p('PRD00000133'), qty: 2 }, { prod: p('PRD00000087'), qty: 1 }, { prod: p('PRD00000283'), qty: 4 }],
     orderDate: rndDate(new Date('2026-06-28T08:00:00Z'), new Date('2026-07-03T18:00:00Z')),
     paymentTerms: 'Immediate'
   });
@@ -3060,7 +3238,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: null, hqId: nexusMain._id,
     billingEntity: nexusMain,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0262'), qty: 6 }, { prod: p('PRD0142'), qty: 1 }, { prod: p('PRD0020'), qty: 8 }],
+    lines: [{ prod: p('PRD00000262'), qty: 6 }, { prod: p('PRD00000142'), qty: 1 }, { prod: p('PRD00000020'), qty: 8 }],
     orderDate: rndDate(new Date('2026-06-29T08:00:00Z'), new Date('2026-07-04T18:00:00Z')),
     paymentTerms: 'Net 45'
   });
@@ -3071,7 +3249,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuHyderabad._id, hqId: pranshuMain._id,
     billingEntity: pranshuHyderabad,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0330'), qty: 7 }, { prod: p('PRD0018'), qty: 1 }, { prod: p('PRD0226'), qty: 1 }],
+    lines: [{ prod: p('PRD00000330'), qty: 7 }, { prod: p('PRD00000018'), qty: 1 }, { prod: p('PRD00000226'), qty: 1 }],
     orderDate: rndDate(new Date('2026-07-16T08:00:00Z'), new Date('2026-07-19T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3082,7 +3260,7 @@ const runSeed = async () => {
     custId: nexusMain._id, branchId: nexusIndore._id, hqId: nexusMain._id,
     billingEntity: nexusIndore,
     vendor: capitalFacilitiesVendor,
-    lines: [{ prod: p('PRD0341'), qty: 6 }, { prod: p('PRD0058'), qty: 7 }, { prod: p('PRD0274'), qty: 5 }],
+    lines: [{ prod: p('PRD00000341'), qty: 6 }, { prod: p('PRD00000058'), qty: 7 }, { prod: p('PRD00000274'), qty: 5 }],
     orderDate: rndDate(new Date('2026-07-17T08:00:00Z'), new Date('2026-07-20T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3099,7 +3277,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0039'), qty: 5 }, { prod: p('PRD0132'), qty: 3 }, { prod: p('PRD0213'), qty: 4 }],
+    lines: [{ prod: p('PRD00000039'), qty: 5 }, { prod: p('PRD00000132'), qty: 3 }, { prod: p('PRD00000213'), qty: 4 }],
     orderDate: rndDate(new Date('2026-07-05T08:00:00Z'), new Date('2026-07-12T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3110,7 +3288,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0197'), qty: 6 }, { prod: p('PRD0066'), qty: 4 }, { prod: p('PRD0104'), qty: 2 }],
+    lines: [{ prod: p('PRD00000197'), qty: 6 }, { prod: p('PRD00000066'), qty: 4 }, { prod: p('PRD00000104'), qty: 2 }],
     orderDate: rndDate(new Date('2026-07-10T08:00:00Z'), new Date('2026-07-16T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3121,7 +3299,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0247'), qty: 2 }, { prod: p('PRD0203'), qty: 8 }, { prod: p('PRD0043'), qty: 5 }],
+    lines: [{ prod: p('PRD00000247'), qty: 2 }, { prod: p('PRD00000203'), qty: 8 }, { prod: p('PRD00000043'), qty: 5 }],
     orderDate: rndDate(new Date('2026-07-06T08:00:00Z'), new Date('2026-07-13T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3132,7 +3310,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0011'), qty: 3 }, { prod: p('PRD0212'), qty: 7 }, { prod: p('PRD0074'), qty: 4 }],
+    lines: [{ prod: p('PRD00000011'), qty: 3 }, { prod: p('PRD00000212'), qty: 7 }, { prod: p('PRD00000074'), qty: 4 }],
     orderDate: rndDate(new Date('2026-07-12T08:00:00Z'), new Date('2026-07-17T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3143,7 +3321,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0023'), qty: 10 }, { prod: p('PRD0110'), qty: 3 }, { prod: p('PRD0214'), qty: 5 }],
+    lines: [{ prod: p('PRD00000023'), qty: 10 }, { prod: p('PRD00000110'), qty: 3 }, { prod: p('PRD00000214'), qty: 5 }],
     orderDate: rndDate(new Date('2026-07-07T08:00:00Z'), new Date('2026-07-14T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3160,7 +3338,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0011'), qty: 3 }, { prod: p('PRD0043'), qty: 6 }, { prod: p('PRD0096'), qty: 4 }],
+    lines: [{ prod: p('PRD00000011'), qty: 3 }, { prod: p('PRD00000043'), qty: 6 }, { prod: p('PRD00000096'), qty: 4 }],
     orderDate: rndDate(new Date('2026-01-10T08:00:00Z'), new Date('2026-01-17T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3171,7 +3349,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0023'), qty: 8 }, { prod: p('PRD0110'), qty: 5 }, { prod: p('PRD0203'), qty: 3 }],
+    lines: [{ prod: p('PRD00000023'), qty: 8 }, { prod: p('PRD00000110'), qty: 5 }, { prod: p('PRD00000203'), qty: 3 }],
     orderDate: rndDate(new Date('2026-02-05T08:00:00Z'), new Date('2026-02-12T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3182,7 +3360,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0039'), qty: 4 }, { prod: p('PRD0074'), qty: 7 }, { prod: p('PRD0132'), qty: 2 }],
+    lines: [{ prod: p('PRD00000039'), qty: 4 }, { prod: p('PRD00000074'), qty: 7 }, { prod: p('PRD00000132'), qty: 2 }],
     orderDate: rndDate(new Date('2026-03-01T08:00:00Z'), new Date('2026-03-08T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3193,7 +3371,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0057'), qty: 5 }, { prod: p('PRD0114'), qty: 3 }, { prod: p('PRD0212'), qty: 6 }],
+    lines: [{ prod: p('PRD00000057'), qty: 5 }, { prod: p('PRD00000114'), qty: 3 }, { prod: p('PRD00000212'), qty: 6 }],
     orderDate: rndDate(new Date('2026-03-22T08:00:00Z'), new Date('2026-03-29T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3204,7 +3382,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0066'), qty: 4 }, { prod: p('PRD0104'), qty: 5 }, { prod: p('PRD0198'), qty: 3 }],
+    lines: [{ prod: p('PRD00000066'), qty: 4 }, { prod: p('PRD00000104'), qty: 5 }, { prod: p('PRD00000198'), qty: 3 }],
     orderDate: rndDate(new Date('2026-04-15T08:00:00Z'), new Date('2026-04-22T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3221,7 +3399,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0087'), qty: 6 }, { prod: p('PRD0134'), qty: 4 }, { prod: p('PRD0213'), qty: 2 }],
+    lines: [{ prod: p('PRD00000087'), qty: 6 }, { prod: p('PRD00000134'), qty: 4 }, { prod: p('PRD00000213'), qty: 2 }],
     orderDate: rndDate(new Date('2026-05-08T08:00:00Z'), new Date('2026-05-15T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3232,7 +3410,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0099'), qty: 3 }, { prod: p('PRD0143'), qty: 5 }, { prod: p('PRD0214'), qty: 4 }],
+    lines: [{ prod: p('PRD00000099'), qty: 3 }, { prod: p('PRD00000143'), qty: 5 }, { prod: p('PRD00000214'), qty: 4 }],
     orderDate: rndDate(new Date('2026-06-02T08:00:00Z'), new Date('2026-06-09T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3243,7 +3421,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0013'), qty: 4 }, { prod: p('PRD0044'), qty: 5 }, { prod: p('PRD0097'), qty: 3 }],
+    lines: [{ prod: p('PRD00000013'), qty: 4 }, { prod: p('PRD00000044'), qty: 5 }, { prod: p('PRD00000097'), qty: 3 }],
     orderDate: rndDate(new Date('2026-01-12T08:00:00Z'), new Date('2026-01-19T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3254,7 +3432,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0025'), qty: 6 }, { prod: p('PRD0111'), qty: 4 }, { prod: p('PRD0204'), qty: 5 }],
+    lines: [{ prod: p('PRD00000025'), qty: 6 }, { prod: p('PRD00000111'), qty: 4 }, { prod: p('PRD00000204'), qty: 5 }],
     orderDate: rndDate(new Date('2026-02-08T08:00:00Z'), new Date('2026-02-15T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3265,7 +3443,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0040'), qty: 3 }, { prod: p('PRD0075'), qty: 6 }, { prod: p('PRD0133'), qty: 4 }],
+    lines: [{ prod: p('PRD00000040'), qty: 3 }, { prod: p('PRD00000075'), qty: 6 }, { prod: p('PRD00000133'), qty: 4 }],
     orderDate: rndDate(new Date('2026-03-04T08:00:00Z'), new Date('2026-03-11T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3282,7 +3460,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0058'), qty: 4 }, { prod: p('PRD0115'), qty: 5 }, { prod: p('PRD0215'), qty: 2 }],
+    lines: [{ prod: p('PRD00000058'), qty: 4 }, { prod: p('PRD00000115'), qty: 5 }, { prod: p('PRD00000215'), qty: 2 }],
     orderDate: rndDate(new Date('2026-03-25T08:00:00Z'), new Date('2026-04-01T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3293,7 +3471,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0067'), qty: 5 }, { prod: p('PRD0105'), qty: 4 }, { prod: p('PRD0199'), qty: 6 }],
+    lines: [{ prod: p('PRD00000067'), qty: 5 }, { prod: p('PRD00000105'), qty: 4 }, { prod: p('PRD00000199'), qty: 6 }],
     orderDate: rndDate(new Date('2026-04-18T08:00:00Z'), new Date('2026-04-25T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3304,7 +3482,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0088'), qty: 3 }, { prod: p('PRD0135'), qty: 7 }, { prod: p('PRD0216'), qty: 4 }],
+    lines: [{ prod: p('PRD00000088'), qty: 3 }, { prod: p('PRD00000135'), qty: 7 }, { prod: p('PRD00000216'), qty: 4 }],
     orderDate: rndDate(new Date('2026-05-11T08:00:00Z'), new Date('2026-05-18T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3315,7 +3493,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0100'), qty: 5 }, { prod: p('PRD0144'), qty: 3 }, { prod: p('PRD0219'), qty: 4 }],
+    lines: [{ prod: p('PRD00000100'), qty: 5 }, { prod: p('PRD00000144'), qty: 3 }, { prod: p('PRD00000219'), qty: 4 }],
     orderDate: rndDate(new Date('2026-06-05T08:00:00Z'), new Date('2026-06-12T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3326,7 +3504,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0014'), qty: 3 }, { prod: p('PRD0045'), qty: 5 }, { prod: p('PRD0098'), qty: 4 }],
+    lines: [{ prod: p('PRD00000014'), qty: 3 }, { prod: p('PRD00000045'), qty: 5 }, { prod: p('PRD00000098'), qty: 4 }],
     orderDate: rndDate(new Date('2026-01-15T08:00:00Z'), new Date('2026-01-22T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3343,7 +3521,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0027'), qty: 7 }, { prod: p('PRD0112'), qty: 3 }, { prod: p('PRD0205'), qty: 4 }],
+    lines: [{ prod: p('PRD00000027'), qty: 7 }, { prod: p('PRD00000112'), qty: 3 }, { prod: p('PRD00000205'), qty: 4 }],
     orderDate: rndDate(new Date('2026-02-10T08:00:00Z'), new Date('2026-02-17T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3354,7 +3532,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0041'), qty: 5 }, { prod: p('PRD0076'), qty: 4 }, { prod: p('PRD0136'), qty: 3 }],
+    lines: [{ prod: p('PRD00000041'), qty: 5 }, { prod: p('PRD00000076'), qty: 4 }, { prod: p('PRD00000136'), qty: 3 }],
     orderDate: rndDate(new Date('2026-03-07T08:00:00Z'), new Date('2026-03-14T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3365,7 +3543,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0059'), qty: 6 }, { prod: p('PRD0116'), qty: 4 }, { prod: p('PRD0217'), qty: 3 }],
+    lines: [{ prod: p('PRD00000059'), qty: 6 }, { prod: p('PRD00000116'), qty: 4 }, { prod: p('PRD00000217'), qty: 3 }],
     orderDate: rndDate(new Date('2026-03-28T08:00:00Z'), new Date('2026-04-04T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3376,7 +3554,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0068'), qty: 4 }, { prod: p('PRD0106'), qty: 6 }, { prod: p('PRD0200'), qty: 3 }],
+    lines: [{ prod: p('PRD00000068'), qty: 4 }, { prod: p('PRD00000106'), qty: 6 }, { prod: p('PRD00000200'), qty: 3 }],
     orderDate: rndDate(new Date('2026-04-20T08:00:00Z'), new Date('2026-04-27T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3387,7 +3565,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0089'), qty: 5 }, { prod: p('PRD0137'), qty: 3 }, { prod: p('PRD0218'), qty: 4 }],
+    lines: [{ prod: p('PRD00000089'), qty: 5 }, { prod: p('PRD00000137'), qty: 3 }, { prod: p('PRD00000218'), qty: 4 }],
     orderDate: rndDate(new Date('2026-05-14T08:00:00Z'), new Date('2026-05-21T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3404,7 +3582,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0101'), qty: 4 }, { prod: p('PRD0145'), qty: 5 }, { prod: p('PRD0223'), qty: 3 }],
+    lines: [{ prod: p('PRD00000101'), qty: 4 }, { prod: p('PRD00000145'), qty: 5 }, { prod: p('PRD00000223'), qty: 3 }],
     orderDate: rndDate(new Date('2026-06-08T08:00:00Z'), new Date('2026-06-15T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3415,7 +3593,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0015'), qty: 4 }, { prod: p('PRD0046'), qty: 6 }, { prod: p('PRD0102'), qty: 3 }],
+    lines: [{ prod: p('PRD00000015'), qty: 4 }, { prod: p('PRD00000046'), qty: 6 }, { prod: p('PRD00000102'), qty: 3 }],
     orderDate: rndDate(new Date('2026-01-18T08:00:00Z'), new Date('2026-01-25T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3426,7 +3604,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0028'), qty: 5 }, { prod: p('PRD0117'), qty: 4 }, { prod: p('PRD0206'), qty: 2 }],
+    lines: [{ prod: p('PRD00000028'), qty: 5 }, { prod: p('PRD00000117'), qty: 4 }, { prod: p('PRD00000206'), qty: 2 }],
     orderDate: rndDate(new Date('2026-02-14T08:00:00Z'), new Date('2026-02-21T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3437,7 +3615,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0042'), qty: 3 }, { prod: p('PRD0077'), qty: 5 }, { prod: p('PRD0138'), qty: 4 }],
+    lines: [{ prod: p('PRD00000042'), qty: 3 }, { prod: p('PRD00000077'), qty: 5 }, { prod: p('PRD00000138'), qty: 4 }],
     orderDate: rndDate(new Date('2026-03-10T08:00:00Z'), new Date('2026-03-17T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3448,7 +3626,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0060'), qty: 6 }, { prod: p('PRD0118'), qty: 3 }, { prod: p('PRD0226'), qty: 5 }],
+    lines: [{ prod: p('PRD00000060'), qty: 6 }, { prod: p('PRD00000118'), qty: 3 }, { prod: p('PRD00000226'), qty: 5 }],
     orderDate: rndDate(new Date('2026-04-01T08:00:00Z'), new Date('2026-04-08T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3465,7 +3643,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0069'), qty: 4 }, { prod: p('PRD0107'), qty: 5 }, { prod: p('PRD0227'), qty: 3 }],
+    lines: [{ prod: p('PRD00000069'), qty: 4 }, { prod: p('PRD00000107'), qty: 5 }, { prod: p('PRD00000227'), qty: 3 }],
     orderDate: rndDate(new Date('2026-04-28T08:00:00Z'), new Date('2026-05-05T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3476,7 +3654,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0090'), qty: 3 }, { prod: p('PRD0139'), qty: 6 }, { prod: p('PRD0228'), qty: 4 }],
+    lines: [{ prod: p('PRD00000090'), qty: 3 }, { prod: p('PRD00000139'), qty: 6 }, { prod: p('PRD00000228'), qty: 4 }],
     orderDate: rndDate(new Date('2026-05-19T08:00:00Z'), new Date('2026-05-26T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3487,7 +3665,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuChennai._id, hqId: pranshuMain._id,
     billingEntity: pranshuChennai,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0103'), qty: 5 }, { prod: p('PRD0146'), qty: 3 }, { prod: p('PRD0229'), qty: 4 }],
+    lines: [{ prod: p('PRD00000103'), qty: 5 }, { prod: p('PRD00000146'), qty: 3 }, { prod: p('PRD00000229'), qty: 4 }],
     orderDate: rndDate(new Date('2026-06-12T08:00:00Z'), new Date('2026-06-19T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3498,7 +3676,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0016'), qty: 5 }, { prod: p('PRD0047'), qty: 4 }, { prod: p('PRD0103'), qty: 3 }],
+    lines: [{ prod: p('PRD00000016'), qty: 5 }, { prod: p('PRD00000047'), qty: 4 }, { prod: p('PRD00000103'), qty: 3 }],
     orderDate: rndDate(new Date('2026-01-20T08:00:00Z'), new Date('2026-01-27T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3509,7 +3687,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0029'), qty: 3 }, { prod: p('PRD0119'), qty: 6 }, { prod: p('PRD0207'), qty: 4 }],
+    lines: [{ prod: p('PRD00000029'), qty: 3 }, { prod: p('PRD00000119'), qty: 6 }, { prod: p('PRD00000207'), qty: 4 }],
     orderDate: rndDate(new Date('2026-02-17T08:00:00Z'), new Date('2026-02-24T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3526,7 +3704,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0044'), qty: 4 }, { prod: p('PRD0078'), qty: 5 }, { prod: p('PRD0140'), qty: 3 }],
+    lines: [{ prod: p('PRD00000044'), qty: 4 }, { prod: p('PRD00000078'), qty: 5 }, { prod: p('PRD00000140'), qty: 3 }],
     orderDate: rndDate(new Date('2026-03-13T08:00:00Z'), new Date('2026-03-20T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3537,7 +3715,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0061'), qty: 5 }, { prod: p('PRD0120'), qty: 3 }, { prod: p('PRD0232'), qty: 6 }],
+    lines: [{ prod: p('PRD00000061'), qty: 5 }, { prod: p('PRD00000120'), qty: 3 }, { prod: p('PRD00000232'), qty: 6 }],
     orderDate: rndDate(new Date('2026-04-04T08:00:00Z'), new Date('2026-04-11T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3548,7 +3726,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0070'), qty: 3 }, { prod: p('PRD0108'), qty: 5 }, { prod: p('PRD0233'), qty: 4 }],
+    lines: [{ prod: p('PRD00000070'), qty: 3 }, { prod: p('PRD00000108'), qty: 5 }, { prod: p('PRD00000233'), qty: 4 }],
     orderDate: rndDate(new Date('2026-05-01T08:00:00Z'), new Date('2026-05-08T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3559,7 +3737,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0091'), qty: 6 }, { prod: p('PRD0141'), qty: 4 }, { prod: p('PRD0234'), qty: 3 }],
+    lines: [{ prod: p('PRD00000091'), qty: 6 }, { prod: p('PRD00000141'), qty: 4 }, { prod: p('PRD00000234'), qty: 3 }],
     orderDate: rndDate(new Date('2026-05-22T08:00:00Z'), new Date('2026-05-29T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3570,7 +3748,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuBengaluru._id, hqId: pranshuMain._id,
     billingEntity: pranshuBengaluru,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0102'), qty: 4 }, { prod: p('PRD0146'), qty: 3 }, { prod: p('PRD0235'), qty: 5 }],
+    lines: [{ prod: p('PRD00000102'), qty: 4 }, { prod: p('PRD00000146'), qty: 3 }, { prod: p('PRD00000235'), qty: 5 }],
     orderDate: rndDate(new Date('2026-06-15T08:00:00Z'), new Date('2026-06-22T18:00:00Z')),
     paymentTerms: 'Net 15'
   });
@@ -3587,7 +3765,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0017'), qty: 4 }, { prod: p('PRD0048'), qty: 5 }, { prod: p('PRD0103'), qty: 3 }],
+    lines: [{ prod: p('PRD00000017'), qty: 4 }, { prod: p('PRD00000048'), qty: 5 }, { prod: p('PRD00000103'), qty: 3 }],
     orderDate: rndDate(new Date('2026-01-22T08:00:00Z'), new Date('2026-01-29T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3598,7 +3776,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0030'), qty: 6 }, { prod: p('PRD0121'), qty: 3 }, { prod: p('PRD0208'), qty: 4 }],
+    lines: [{ prod: p('PRD00000030'), qty: 6 }, { prod: p('PRD00000121'), qty: 3 }, { prod: p('PRD00000208'), qty: 4 }],
     orderDate: rndDate(new Date('2026-02-20T08:00:00Z'), new Date('2026-02-27T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3609,7 +3787,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0045'), qty: 3 }, { prod: p('PRD0079'), qty: 5 }, { prod: p('PRD0141'), qty: 4 }],
+    lines: [{ prod: p('PRD00000045'), qty: 3 }, { prod: p('PRD00000079'), qty: 5 }, { prod: p('PRD00000141'), qty: 4 }],
     orderDate: rndDate(new Date('2026-03-16T08:00:00Z'), new Date('2026-03-23T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3620,7 +3798,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0062'), qty: 5 }, { prod: p('PRD0122'), qty: 4 }, { prod: p('PRD0238'), qty: 3 }],
+    lines: [{ prod: p('PRD00000062'), qty: 5 }, { prod: p('PRD00000122'), qty: 4 }, { prod: p('PRD00000238'), qty: 3 }],
     orderDate: rndDate(new Date('2026-04-07T08:00:00Z'), new Date('2026-04-14T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3631,7 +3809,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0071'), qty: 4 }, { prod: p('PRD0109'), qty: 3 }, { prod: p('PRD0239'), qty: 5 }],
+    lines: [{ prod: p('PRD00000071'), qty: 4 }, { prod: p('PRD00000109'), qty: 3 }, { prod: p('PRD00000239'), qty: 5 }],
     orderDate: rndDate(new Date('2026-05-04T08:00:00Z'), new Date('2026-05-11T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3648,7 +3826,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0092'), qty: 6 }, { prod: p('PRD0142'), qty: 4 }, { prod: p('PRD0240'), qty: 3 }],
+    lines: [{ prod: p('PRD00000092'), qty: 6 }, { prod: p('PRD00000142'), qty: 4 }, { prod: p('PRD00000240'), qty: 3 }],
     orderDate: rndDate(new Date('2026-05-25T08:00:00Z'), new Date('2026-06-01T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3659,7 +3837,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0103'), qty: 3 }, { prod: p('PRD0147'), qty: 5 }, { prod: p('PRD0241'), qty: 4 }],
+    lines: [{ prod: p('PRD00000103'), qty: 3 }, { prod: p('PRD00000147'), qty: 5 }, { prod: p('PRD00000241'), qty: 4 }],
     orderDate: rndDate(new Date('2026-06-18T08:00:00Z'), new Date('2026-06-25T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3670,7 +3848,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: sharmaSuppliersVendor,
-    lines: [{ prod: p('PRD0121'), qty: 5 }, { prod: p('PRD0152'), qty: 3 }, { prod: p('PRD0242'), qty: 4 }],
+    lines: [{ prod: p('PRD00000121'), qty: 5 }, { prod: p('PRD00000152'), qty: 3 }, { prod: p('PRD00000242'), qty: 4 }],
     orderDate: rndDate(new Date('2026-07-05T08:00:00Z'), new Date('2026-07-11T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3681,7 +3859,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0127'), qty: 4 }, { prod: p('PRD0160'), qty: 5 }, { prod: p('PRD0243'), qty: 3 }],
+    lines: [{ prod: p('PRD00000127'), qty: 4 }, { prod: p('PRD00000160'), qty: 5 }, { prod: p('PRD00000243'), qty: 3 }],
     orderDate: rndDate(new Date('2026-07-16T08:00:00Z'), new Date('2026-07-19T18:00:00Z')),
     paymentTerms: 'Net 30'
   });
@@ -3692,7 +3870,7 @@ const runSeed = async () => {
     custId: pranshuMain._id, branchId: pranshuKolkata._id, hqId: pranshuMain._id,
     billingEntity: pranshuKolkata,
     vendor: guptaOfficeVendor,
-    lines: [{ prod: p('PRD0057'), qty: 6 }, { prod: p('PRD0134'), qty: 2 }, { prod: p('PRD0198'), qty: 4 }],
+    lines: [{ prod: p('PRD00000057'), qty: 6 }, { prod: p('PRD00000134'), qty: 2 }, { prod: p('PRD00000198'), qty: 4 }],
     orderDate: rndDate(new Date('2026-07-13T08:00:00Z'), new Date('2026-07-18T18:00:00Z')),
     paymentTerms: 'Net 30'
   });

@@ -6,7 +6,7 @@ const categorySchema = new mongoose.Schema({
     required: true,
     unique: true,
     uppercase: true,
-    match: /^[A-Z]{2}-\d{4}$/
+    match: /^[A-Z]{2}-\d{8}$/
   },
   level1MainCategory: {
     type: String,

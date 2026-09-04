@@ -233,9 +233,8 @@ exports.getMyRateCards = async (req, res) => {
     const user = req.user;
     let customerId = user.customerId?._id || user.customerId;
 
-    if (user.userType === 'branch_admin' && user.branchId) {
-      const branch = await Customer.findById(user.branchId._id || user.branchId);
-      if (branch?.parentCustomerId) customerId = branch.parentCustomerId;
+    if ((user.userType === 'branch_admin' || user.userType === 'central_admin') && user.branchId) {
+      customerId = user.branchId._id || user.branchId;
     }
 
     if (!customerId) return res.status(400).json({ success: false, error: 'No customer associated with this user' });
@@ -250,7 +249,11 @@ exports.getMyRateCards = async (req, res) => {
       ClientRateCard.countDocuments(filter)
     ]);
 
-    res.json({ success: true, data: rateCards, pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) } });
+    res.json({
+      success: true,
+      data: rateCards,
+      pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) }
+    });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
