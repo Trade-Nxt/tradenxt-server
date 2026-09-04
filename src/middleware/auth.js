@@ -3,25 +3,19 @@ const jwksClient = require('jwks-rsa');
 const User = require('../models/User');
 const Customer = require('../models/Customer');
 
-const cognitoClient = jwksClient({
-  jwksUri: `https://cognito-idp.${process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'}.amazonaws.com/${process.env.COGNITO_USER_POOL_ID}/.well-known/jwks.json`,
+const region = process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'
+const POOL_ID = process.env.COGNITO_USER_POOL_ID
+const COGNITO_ISSUER = `https://cognito-idp.${region}.amazonaws.com/${POOL_ID}`
+
+const cognitoJwks = jwksClient({
+  jwksUri: `${COGNITO_ISSUER}/.well-known/jwks.json`,
   cache: true,
   rateLimit: true,
 })
 
-const webCognitoClient = process.env.WEB_COGNITO_USER_POOL_ID
-  ? jwksClient({
-      jwksUri: `https://cognito-idp.${process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'}.amazonaws.com/${process.env.WEB_COGNITO_USER_POOL_ID}/.well-known/jwks.json`,
-      cache: true,
-      rateLimit: true,
-    })
-  : null
-
-const verifyCognitoToken = (token, useWebPool = false) => new Promise((resolve, reject) => {
-  const pool = useWebPool ? webCognitoClient : cognitoClient
-  if (!pool) return reject(new Error('Web Cognito pool not configured'))
+const verifyCognitoToken = (token) => new Promise((resolve, reject) => {
   const getKey = (header, callback) => {
-    pool.getSigningKey(header.kid, (err, key) => {
+    cognitoJwks.getSigningKey(header.kid, (err, key) => {
       if (err) return callback(err)
       callback(null, key.getPublicKey())
     })
@@ -43,51 +37,22 @@ const authenticate = async (req, res, next) => {
     // Detect Cognito token (RS256, has cognito issuer) vs server JWT (HS256)
     const unverified = jwt.decode(token, { complete: true })
     if (unverified?.header?.alg === 'RS256') {
-      const region = process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'
-      const dashboardPoolId = process.env.COGNITO_USER_POOL_ID
-      const webPoolId = process.env.WEB_COGNITO_USER_POOL_ID
-      const dashboardIssuer = `https://cognito-idp.${region}.amazonaws.com/${dashboardPoolId}`
-      const webIssuer = webPoolId ? `https://cognito-idp.${region}.amazonaws.com/${webPoolId}` : null
-
-      // Decode issuer without verifying signature first — fast pool routing
+      // Verify token issuer matches our single pool
       const tokenIssuer = unverified?.payload?.iss
-
-      let decoded = null
-      let isDashboardAdmin = false
-
-      if (tokenIssuer === dashboardIssuer) {
-        try {
-          decoded = await verifyCognitoToken(token, false)
-          isDashboardAdmin = true
-        } catch { decoded = null }
-      } else if (webIssuer && tokenIssuer === webIssuer) {
-        try {
-          decoded = await verifyCognitoToken(token, true)
-        } catch { decoded = null }
-      }
-
-      if (!decoded) {
+      if (tokenIssuer !== COGNITO_ISSUER) {
         return res.status(401).json({ error: 'Invalid token issuer.' })
       }
 
-      if (isDashboardAdmin) {
-        req.user = {
-          _id: 'admin',
-          email: decoded.email || decoded.username || '',
-          firstName: decoded.given_name || '',
-          lastName: decoded.family_name || '',
-          role: 'super_admin',
-          userType: 'super_admin',
-          isActive: true,
-          canApproveOrders: true,
-          canCreateBranches: true,
-        }
-        req.userType = 'super_admin'
-      } else {
-        // Web portal Cognito token — attach email for cognitoLogin to use
-        req.cognitoEmail = decoded.email || decoded.username || ''
-        req.user = { _id: 'cognito_web', role: 'cognito_web', isActive: true }
+      let decoded = null
+      try {
+        decoded = await verifyCognitoToken(token)
+      } catch {
+        return res.status(401).json({ error: 'Invalid token.' })
       }
+
+      // Role is determined by MongoDB lookup in cognitoLogin — not from Cognito token
+      req.cognitoEmail = decoded.email || ''
+      req.user = { _id: 'cognito_pending', role: 'cognito_pending', isActive: true }
       return next()
     }
 

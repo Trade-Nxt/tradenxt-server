@@ -1,19 +1,6 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
-const { createCognitoUser } = require('../services/cognitoService');
-const { AdminSetUserPasswordCommand, CognitoIdentityProviderClient } = require('@aws-sdk/client-cognito-identity-provider');
-
-const cognitoClient = new CognitoIdentityProviderClient({
-  region: process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1',
-  ...(process.env.COGNITO_AWS_ACCESS_KEY_ID && {
-    credentials: {
-      accessKeyId: process.env.COGNITO_AWS_ACCESS_KEY_ID,
-      secretAccessKey: process.env.COGNITO_AWS_SECRET_ACCESS_KEY,
-    },
-  }),
-})
-
-const WEB_COGNITO_USER_POOL_ID = process.env.WEB_COGNITO_USER_POOL_ID || process.env.COGNITO_USER_POOL_ID
+const { createCognitoUser, setCognitoUserPassword } = require('../services/cognitoService');
 
 const getUsers = async (req, res) => {
   try {
@@ -159,19 +146,8 @@ const createUser = async (req, res) => {
     // Create in Cognito for web portal users (central_admin, branch_admin)
     if (['central_admin', 'branch_admin'].includes(userRole)) {
       try {
-        const cognitoResult = await createCognitoUser({
-          email,
-          firstName,
-          lastName,
-          userPoolId: WEB_COGNITO_USER_POOL_ID,
-        })
-        // Set the actual password so user doesn't get a random temp password email
-        await cognitoClient.send(new AdminSetUserPasswordCommand({
-          UserPoolId: WEB_COGNITO_USER_POOL_ID,
-          Username: email,
-          Password: userPassword,
-          Permanent: false, // forces new password on first login
-        }))
+        const cognitoResult = await createCognitoUser({ email, firstName, lastName })
+        await setCognitoUserPassword(email, userPassword, false)
         await User.findByIdAndUpdate(user._id, {
           cognitoMigrated: true,
           cognitoPasswordSynced: true,

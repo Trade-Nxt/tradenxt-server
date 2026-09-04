@@ -11,7 +11,6 @@ const mongoose = require('mongoose')
 const { createCognitoUser, setCognitoUserPassword } = require('../src/services/cognitoService')
 
 const TEMP_PASSWORD = 'TradeNXT@Migrate2025!'
-const WEB_POOL_ID = process.env.WEB_COGNITO_USER_POOL_ID || process.env.COGNITO_USER_POOL_ID
 
 const User = require('../src/models/User')
 
@@ -37,12 +36,9 @@ async function migrate() {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
-        userPoolId: WEB_POOL_ID,
         suppressEmail: true,
       })
-
-      // Set temp password — permanent: false forces new password on first login
-      await setCognitoUserPassword(user.email, TEMP_PASSWORD, false, WEB_POOL_ID)
+      await setCognitoUserPassword(user.email, TEMP_PASSWORD, false)
 
       // Mark migrated in MongoDB
       await User.findByIdAndUpdate(user._id, { cognitoMigrated: true })

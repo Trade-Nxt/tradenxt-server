@@ -10,20 +10,13 @@ const {
 
 const client = new CognitoIdentityProviderClient({
   region: process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1',
-  ...(process.env.COGNITO_AWS_ACCESS_KEY_ID && {
-    credentials: {
-      accessKeyId: process.env.COGNITO_AWS_ACCESS_KEY_ID,
-      secretAccessKey: process.env.COGNITO_AWS_SECRET_ACCESS_KEY,
-    },
-  }),
 });
 
-const USER_POOL_ID = process.env.COGNITO_USER_POOL_ID;
+const POOL_ID = process.env.COGNITO_USER_POOL_ID;
 
-// userPoolId param allows using a different pool (e.g. web portal pool vs dashboard pool)
-const createCognitoUser = async ({ email, firstName, lastName, userPoolId, suppressEmail = false }) => {
+const createCognitoUser = async ({ email, firstName, lastName, suppressEmail = false }) => {
   const command = new AdminCreateUserCommand({
-    UserPoolId: userPoolId || USER_POOL_ID,
+    UserPoolId: POOL_ID,
     Username: email,
     UserAttributes: [
       { Name: 'email', Value: email },
@@ -39,43 +32,29 @@ const createCognitoUser = async ({ email, firstName, lastName, userPoolId, suppr
   return client.send(command);
 };
 
-const setCognitoUserPassword = async (email, password, permanent = false, userPoolId) => {
-  const command = new AdminSetUserPasswordCommand({
-    UserPoolId: userPoolId || USER_POOL_ID,
+const setCognitoUserPassword = async (email, password, permanent = false) => {
+  return client.send(new AdminSetUserPasswordCommand({
+    UserPoolId: POOL_ID,
     Username: email,
     Password: password,
     Permanent: permanent,
-  })
-  return client.send(command)
-}
+  }));
+};
 
 const deleteCognitoUser = async (email) => {
-  const command = new AdminDeleteUserCommand({
-    UserPoolId: USER_POOL_ID,
-    Username: email,
-  });
-  return client.send(command);
+  return client.send(new AdminDeleteUserCommand({ UserPoolId: POOL_ID, Username: email }));
 };
 
 const disableCognitoUser = async (email) => {
-  const command = new AdminDisableUserCommand({
-    UserPoolId: USER_POOL_ID,
-    Username: email,
-  });
-  return client.send(command);
+  return client.send(new AdminDisableUserCommand({ UserPoolId: POOL_ID, Username: email }));
 };
 
 const enableCognitoUser = async (email) => {
-  const command = new AdminEnableUserCommand({
-    UserPoolId: USER_POOL_ID,
-    Username: email,
-  });
-  return client.send(command);
+  return client.send(new AdminEnableUserCommand({ UserPoolId: POOL_ID, Username: email }));
 };
 
 const listCognitoUsers = async () => {
-  const command = new ListUsersCommand({ UserPoolId: USER_POOL_ID });
-  return client.send(command);
+  return client.send(new ListUsersCommand({ UserPoolId: POOL_ID }));
 };
 
 module.exports = {

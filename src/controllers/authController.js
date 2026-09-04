@@ -10,8 +10,6 @@ const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { uploadToS3 } = require('../services/s3Storage');
 
-const WEB_COGNITO_USER_POOL_ID = process.env.WEB_COGNITO_USER_POOL_ID || process.env.COGNITO_USER_POOL_ID
-
 const timingSafeEqual = (a, b) => {
   try {
     return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
@@ -128,7 +126,7 @@ const login = async (req, res) => {
       user.cognitoPasswordSynced !== true
     ) {
       try {
-        await setCognitoUserPassword(user.email, password, false, WEB_COGNITO_USER_POOL_ID)
+        await setCognitoUserPassword(user.email, password, false)
         await User.findByIdAndUpdate(user._id, { cognitoPasswordSynced: true })
       } catch (cognitoErr) {
         console.error('[login] Cognito password sync failed (non-fatal):', cognitoErr.message)
@@ -541,7 +539,25 @@ const cognitoLogin = async (req, res) => {
       .populate('customerId')
       .populate('branchId')
 
-    if (!user || !user.isActive) {
+    // If not in MongoDB, treat as super_admin (dashboard Cognito user)
+    if (!user) {
+      const { accessToken, refreshToken } = generateTokens('admin')
+      return res.json({
+        success: true,
+        token: accessToken,
+        accessToken,
+        refreshToken,
+        user: {
+          id: 'admin',
+          email,
+          role: 'super_admin',
+          userType: 'super_admin',
+          displayRole: 'Super Admin',
+        },
+      })
+    }
+
+    if (!user.isActive) {
       return res.status(401).json({ error: 'User not found or inactive' })
     }
 
