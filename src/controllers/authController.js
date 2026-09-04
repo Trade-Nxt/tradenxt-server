@@ -606,7 +606,7 @@ const cognitoLogin = async (req, res) => {
   }
 }
 
-
+const cxoLogin = async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {

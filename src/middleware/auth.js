@@ -9,14 +9,17 @@ const cognitoClient = jwksClient({
   rateLimit: true,
 })
 
-const webCognitoClient = jwksClient({
-  jwksUri: `https://cognito-idp.${process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'}.amazonaws.com/${process.env.WEB_COGNITO_USER_POOL_ID || process.env.COGNITO_USER_POOL_ID}/.well-known/jwks.json`,
-  cache: true,
-  rateLimit: true,
-})
+const webCognitoClient = process.env.WEB_COGNITO_USER_POOL_ID
+  ? jwksClient({
+      jwksUri: `https://cognito-idp.${process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'}.amazonaws.com/${process.env.WEB_COGNITO_USER_POOL_ID}/.well-known/jwks.json`,
+      cache: true,
+      rateLimit: true,
+    })
+  : null
 
 const verifyCognitoToken = (token, useWebPool = false) => new Promise((resolve, reject) => {
   const pool = useWebPool ? webCognitoClient : cognitoClient
+  if (!pool) return reject(new Error('Web Cognito pool not configured'))
   const getKey = (header, callback) => {
     pool.getSigningKey(header.kid, (err, key) => {
       if (err) return callback(err)
@@ -40,21 +43,26 @@ const authenticate = async (req, res, next) => {
     // Detect Cognito token (RS256, has cognito issuer) vs server JWT (HS256)
     const unverified = jwt.decode(token, { complete: true })
     if (unverified?.header?.alg === 'RS256') {
-      // Try dashboard pool first, then web portal pool
-      let decoded
-      let isDashboardAdmin = false
-      try {
-        decoded = await verifyCognitoToken(token, false)
-        const expectedIssuer = `https://cognito-idp.${process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'}.amazonaws.com/${process.env.COGNITO_USER_POOL_ID}`
-        if (decoded.iss === expectedIssuer) isDashboardAdmin = true
-        else decoded = null
-      } catch { decoded = null }
+      const region = process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'
+      const dashboardPoolId = process.env.COGNITO_USER_POOL_ID
+      const webPoolId = process.env.WEB_COGNITO_USER_POOL_ID
+      const dashboardIssuer = `https://cognito-idp.${region}.amazonaws.com/${dashboardPoolId}`
+      const webIssuer = webPoolId ? `https://cognito-idp.${region}.amazonaws.com/${webPoolId}` : null
 
-      if (!decoded) {
+      // Decode issuer without verifying signature first — fast pool routing
+      const tokenIssuer = unverified?.payload?.iss
+
+      let decoded = null
+      let isDashboardAdmin = false
+
+      if (tokenIssuer === dashboardIssuer) {
+        try {
+          decoded = await verifyCognitoToken(token, false)
+          isDashboardAdmin = true
+        } catch { decoded = null }
+      } else if (webIssuer && tokenIssuer === webIssuer) {
         try {
           decoded = await verifyCognitoToken(token, true)
-          const expectedIssuer = `https://cognito-idp.${process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'}.amazonaws.com/${process.env.WEB_COGNITO_USER_POOL_ID || process.env.COGNITO_USER_POOL_ID}`
-          if (decoded.iss !== expectedIssuer) decoded = null
         } catch { decoded = null }
       }
 
