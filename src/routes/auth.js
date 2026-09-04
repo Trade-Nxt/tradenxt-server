@@ -1,5 +1,5 @@
 const express = require('express');
-const { login, refreshToken, logout, getMe, changePassword, updateProfile, uploadAvatar, getAvatarUploadUrl, confirmAvatar, cxoLogin, createAdminUser, deleteAdminUser, toggleAdminUser, listAdminUsers } = require('../controllers/authController');
+const { login, refreshToken, logout, getMe, changePassword, updateProfile, uploadAvatar, getAvatarUploadUrl, confirmAvatar, cxoLogin, cognitoLogin, createAdminUser, deleteAdminUser, toggleAdminUser, listAdminUsers } = require('../controllers/authController');
 const { authenticate, authorize } = require('../middleware/auth');
 const { validate, loginSchema } = require('../middleware/validation');
 const { upload } = require('../services/s3Storage');
@@ -59,6 +59,8 @@ router.delete('/admin-users/delete/:email', async (req, res) => {
 })
 
 router.post('/cxo-login', cxoLogin);
+router.post('/login', validate(loginSchema), login);
+router.post('/cognito-login', authenticate, cognitoLogin);
 router.post('/admin/login', validate(loginSchema), require('../controllers/authController').adminLogin);
 router.post('/refresh', refreshToken);
 router.post('/logout', authenticate, logout);

@@ -9,9 +9,16 @@ const cognitoClient = jwksClient({
   rateLimit: true,
 })
 
-const verifyCognitoToken = (token) => new Promise((resolve, reject) => {
+const webCognitoClient = jwksClient({
+  jwksUri: `https://cognito-idp.${process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'}.amazonaws.com/${process.env.WEB_COGNITO_USER_POOL_ID || process.env.COGNITO_USER_POOL_ID}/.well-known/jwks.json`,
+  cache: true,
+  rateLimit: true,
+})
+
+const verifyCognitoToken = (token, useWebPool = false) => new Promise((resolve, reject) => {
+  const pool = useWebPool ? webCognitoClient : cognitoClient
   const getKey = (header, callback) => {
-    cognitoClient.getSigningKey(header.kid, (err, key) => {
+    pool.getSigningKey(header.kid, (err, key) => {
       if (err) return callback(err)
       callback(null, key.getPublicKey())
     })
@@ -33,23 +40,46 @@ const authenticate = async (req, res, next) => {
     // Detect Cognito token (RS256, has cognito issuer) vs server JWT (HS256)
     const unverified = jwt.decode(token, { complete: true })
     if (unverified?.header?.alg === 'RS256') {
-      const decoded = await verifyCognitoToken(token)
-      const expectedIssuer = `https://cognito-idp.${process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'}.amazonaws.com/${process.env.COGNITO_USER_POOL_ID}`
-      if (decoded.iss !== expectedIssuer) {
+      // Try dashboard pool first, then web portal pool
+      let decoded
+      let isDashboardAdmin = false
+      try {
+        decoded = await verifyCognitoToken(token, false)
+        const expectedIssuer = `https://cognito-idp.${process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'}.amazonaws.com/${process.env.COGNITO_USER_POOL_ID}`
+        if (decoded.iss === expectedIssuer) isDashboardAdmin = true
+        else decoded = null
+      } catch { decoded = null }
+
+      if (!decoded) {
+        try {
+          decoded = await verifyCognitoToken(token, true)
+          const expectedIssuer = `https://cognito-idp.${process.env.COGNITO_REGION || process.env.AWS_REGION || 'ap-south-1'}.amazonaws.com/${process.env.WEB_COGNITO_USER_POOL_ID || process.env.COGNITO_USER_POOL_ID}`
+          if (decoded.iss !== expectedIssuer) decoded = null
+        } catch { decoded = null }
+      }
+
+      if (!decoded) {
         return res.status(401).json({ error: 'Invalid token issuer.' })
       }
-      req.user = {
-        _id: 'admin',
-        email: decoded.email || decoded.username || '',
-        firstName: decoded.given_name || '',
-        lastName: decoded.family_name || '',
-        role: 'super_admin',
-        userType: 'super_admin',
-        isActive: true,
-        canApproveOrders: true,
-        canCreateBranches: true,
+
+      if (isDashboardAdmin) {
+        req.user = {
+          _id: 'admin',
+          email: decoded.email || decoded.username || '',
+          firstName: decoded.given_name || '',
+          lastName: decoded.family_name || '',
+          role: 'super_admin',
+          userType: 'super_admin',
+          isActive: true,
+          canApproveOrders: true,
+          canCreateBranches: true,
+        }
+        req.userType = 'super_admin'
+      } else {
+        // Web portal Cognito token — attach email for cognitoLogin to use
+        req.cognitoEmail = decoded.email || decoded.username || ''
+        req.user = { _id: 'cognito_web', role: 'cognito_web', isActive: true }
       }
-      req.userType = 'super_admin'
       return next()
     }
 

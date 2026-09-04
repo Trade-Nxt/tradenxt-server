@@ -5,10 +5,12 @@ const jwt = require('jsonwebtoken');
 const Customer = require('../models/Customer');
 const Vendor = require('../models/Vendor');
 const { generateTokens } = require('../config/auth');
-const { createCognitoUser, deleteCognitoUser, disableCognitoUser, enableCognitoUser, listCognitoUsers } = require('../services/cognitoService');
+const { createCognitoUser, setCognitoUserPassword, deleteCognitoUser, disableCognitoUser, enableCognitoUser, listCognitoUsers } = require('../services/cognitoService');
 const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { uploadToS3 } = require('../services/s3Storage');
+
+const WEB_COGNITO_USER_POOL_ID = process.env.WEB_COGNITO_USER_POOL_ID || process.env.COGNITO_USER_POOL_ID
 
 const timingSafeEqual = (a, b) => {
   try {
@@ -117,6 +119,21 @@ const login = async (req, res) => {
     user.lockUntil = undefined;
     user.lastLogin = new Date();
     await user.save();
+
+    // Cognito migration: if migrated but password not yet synced, sync now
+    // We have the plaintext password right here — use it before it's gone
+    if (
+      ['central_admin', 'branch_admin'].includes(user.role) &&
+      user.cognitoMigrated === true &&
+      user.cognitoPasswordSynced !== true
+    ) {
+      try {
+        await setCognitoUserPassword(user.email, password, false, WEB_COGNITO_USER_POOL_ID)
+        await User.findByIdAndUpdate(user._id, { cognitoPasswordSynced: true })
+      } catch (cognitoErr) {
+        console.error('[login] Cognito password sync failed (non-fatal):', cognitoErr.message)
+      }
+    }
 
     const { accessToken, refreshToken } = generateTokens(user._id);
 
@@ -515,7 +532,81 @@ const adminLogin = async (req, res) => {
   }
 };
 
-const cxoLogin = async (req, res) => {
+const cognitoLogin = async (req, res) => {
+  try {
+    const email = req.cognitoEmail || req.body.email
+    if (!email) return res.status(400).json({ error: 'email is required' })
+
+    const user = await User.findOne({ email: email.toLowerCase().trim() })
+      .populate('customerId')
+      .populate('branchId')
+
+    if (!user || !user.isActive) {
+      return res.status(401).json({ error: 'User not found or inactive' })
+    }
+
+    // Mark cognitoPasswordSynced true — they've now logged in via Cognito successfully
+    if (!user.cognitoPasswordSynced) {
+      await User.findByIdAndUpdate(user._id, { cognitoPasswordSynced: true, lastLogin: new Date() })
+    } else {
+      await User.findByIdAndUpdate(user._id, { lastLogin: new Date() })
+    }
+
+    const { accessToken, refreshToken } = generateTokens(user._id)
+
+    let displayRole = user.role
+    if (user.role === 'central_admin') displayRole = 'Central Admin'
+    else if (user.role === 'branch_admin') displayRole = 'Branch Admin'
+
+    const responseUser = {
+      id: user._id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      name: `${user.firstName} ${user.lastName}`.trim(),
+      role: user.role,
+      displayRole,
+      userType: user.userType,
+      branchId: user.branchId,
+      customerId: user.customerId?._id || user.customerId,
+      companyId: user.customerId?._id || user.customerId || null,
+      companyName: user.customerId?.companyName || null,
+      clientHandle: user.customerId?.clientHandle || null,
+      logoUrl: user.customerId?.logoUrl || null,
+      canApproveOrders: user.canApproveOrders || false,
+      canCreateBranches: user.canCreateBranches || false,
+      byvEnabled: user.customerId?.settings?.byvEnabled || false,
+    }
+
+    // Fetch branch info if needed
+    if (user.branchId) {
+      try {
+        const branch = await Customer.findById(user.branchId).populate('parentCustomerId', 'companyName clientHandle logoUrl')
+        if (branch) {
+          responseUser.branchName = branch.branchName || branch.companyName || null
+          if (branch.parentCustomerId) {
+            responseUser.companyName = branch.parentCustomerId.companyName || responseUser.companyName
+            responseUser.clientHandle = branch.parentCustomerId.clientHandle || responseUser.clientHandle
+            responseUser.logoUrl = branch.parentCustomerId.logoUrl || responseUser.logoUrl
+          }
+        }
+      } catch { /* non-fatal */ }
+    }
+
+    res.json({
+      success: true,
+      token: accessToken,
+      accessToken,
+      refreshToken,
+      user: responseUser,
+    })
+  } catch (error) {
+    console.error('[cognitoLogin]', error)
+    res.status(500).json({ error: 'Login failed' })
+  }
+}
+
+
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -628,6 +719,7 @@ const listAdminUsers = async (req, res) => {
 module.exports = {
   login,
   adminLogin,
+  cognitoLogin,
   cxoLogin,
   refreshToken,
   logout,

@@ -4,6 +4,7 @@ const {
   AdminDeleteUserCommand,
   AdminDisableUserCommand,
   AdminEnableUserCommand,
+  AdminSetUserPasswordCommand,
   ListUsersCommand,
 } = require('@aws-sdk/client-cognito-identity-provider');
 
@@ -17,12 +18,12 @@ const client = new CognitoIdentityProviderClient({
   }),
 });
 
-
 const USER_POOL_ID = process.env.COGNITO_USER_POOL_ID;
 
-const createCognitoUser = async ({ email, firstName, lastName }) => {
+// userPoolId param allows using a different pool (e.g. web portal pool vs dashboard pool)
+const createCognitoUser = async ({ email, firstName, lastName, userPoolId, suppressEmail = false }) => {
   const command = new AdminCreateUserCommand({
-    UserPoolId: USER_POOL_ID,
+    UserPoolId: userPoolId || USER_POOL_ID,
     Username: email,
     UserAttributes: [
       { Name: 'email', Value: email },
@@ -30,10 +31,23 @@ const createCognitoUser = async ({ email, firstName, lastName }) => {
       { Name: 'given_name', Value: firstName },
       { Name: 'family_name', Value: lastName },
     ],
-    DesiredDeliveryMediums: ['EMAIL'], // Cognito emails the temp password
+    ...(suppressEmail
+      ? { MessageAction: 'SUPPRESS' }
+      : { DesiredDeliveryMediums: ['EMAIL'] }
+    ),
   });
   return client.send(command);
 };
+
+const setCognitoUserPassword = async (email, password, permanent = false, userPoolId) => {
+  const command = new AdminSetUserPasswordCommand({
+    UserPoolId: userPoolId || USER_POOL_ID,
+    Username: email,
+    Password: password,
+    Permanent: permanent,
+  })
+  return client.send(command)
+}
 
 const deleteCognitoUser = async (email) => {
   const command = new AdminDeleteUserCommand({
@@ -66,6 +80,7 @@ const listCognitoUsers = async () => {
 
 module.exports = {
   createCognitoUser,
+  setCognitoUserPassword,
   deleteCognitoUser,
   disableCognitoUser,
   enableCognitoUser,
