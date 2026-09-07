@@ -539,8 +539,8 @@ const cognitoLogin = async (req, res) => {
       .populate('customerId')
       .populate('branchId')
 
-    // If not in MongoDB, treat as super_admin (dashboard Cognito user)
-    if (!user) {
+    // If not in MongoDB, or found but not a super_admin, treat as dashboard super_admin
+    if (!user || user.role !== 'super_admin') {
       const { accessToken, refreshToken } = generateTokens('admin')
       return res.json({
         success: true,
