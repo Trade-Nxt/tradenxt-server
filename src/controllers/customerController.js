@@ -9,6 +9,23 @@ const { uploadToS3, getSignedUrl } = require('../services/s3Storage');
 const { sendWelcomeEmail, sendOnboardingStepEmail, sendUserCreatedEmail } = require('../services/emailService');
 const { generateSecurePassword } = require('../utils/generatePassword');
 const { USER_ROLES } = require('../config/constants');
+const { createCognitoUser } = require('../services/cognitoService');
+
+// Sync a user to Cognito — throws on unexpected failure, skips if already exists
+const syncUserToCognito = async ({ email, firstName, lastName }) => {
+  try {
+    await createCognitoUser({ email, firstName, lastName })
+    console.log(`[Cognito] ✓ Created user: ${email}`)
+  } catch (err) {
+    if (err.name === 'UsernameExistsException') {
+      console.log(`[Cognito] ✓ User already exists in Cognito, proceeding: ${email}`)
+      return // not an error — treat as success
+    }
+    // Any other error is fatal — surface it so the save fails
+    console.error(`[Cognito] ✗ Failed to create user ${email} — Name: ${err.name}, Message: ${err.message}`)
+    throw new Error(`Failed to create Cognito account for ${email}: ${err.message}`)
+  }
+}
 
 const createCustomer = async (req, res) => {
   try {
@@ -96,8 +113,12 @@ const createCustomer = async (req, res) => {
           await user.save();
           createdUsers.push(user._id);
           console.log('User created successfully:', user._id);
+          if (['central_admin', 'branch_admin'].includes(userData.role)) {
+            await syncUserToCognito({ email: userData.email, firstName: userData.firstName, lastName: userData.lastName })
+          }
         } catch (userError) {
           console.error('Error creating user:', userError.message, userError.stack);
+          return res.status(400).json({ error: userError.message });
         }
       }
     } else {
@@ -326,11 +347,16 @@ const updateCustomer = async (req, res) => {
               const user = new User(userPayload);
               await user.save();
               console.log('New user created:', user._id);
+              // Sync central/branch admins to Cognito
+              if (['central_admin', 'branch_admin'].includes(mappedRole)) {
+                await syncUserToCognito({ email: cleanEmail, firstName: userData.firstName, lastName: userData.lastName })
+              }
             }
           }
         } catch (userError) {
           console.error('Error processing user:', userError.message);
           console.error('User data:', JSON.stringify(userData, null, 2));
+          return res.status(400).json({ error: userError.message });
         }
       }
     }
@@ -430,6 +456,11 @@ const createUser = async (req, res) => {
     
     const user = new User(userData);
     await user.save();
+
+    // Sync central/branch admins to Cognito
+    if (['central_admin', 'branch_admin'].includes(user.role)) {
+      await syncUserToCognito({ email: user.email, firstName: user.firstName, lastName: user.lastName })
+    }
 
     res.status(201).json({
       message: 'User created successfully',
