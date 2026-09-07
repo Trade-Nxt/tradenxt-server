@@ -539,11 +539,8 @@ const cognitoLogin = async (req, res) => {
       .populate('customerId')
       .populate('branchId')
 
-    // Dashboard flag: source=dashboard means this is a TradeNXT admin dashboard login
-    // Those users may not exist in MongoDB (or may share email with a customer user)
-    const isDashboard = req.body.source === 'dashboard'
-
-    if (!user || (isDashboard && user.role !== 'super_admin')) {
+    // If not in MongoDB, treat as super_admin (dashboard Cognito user)
+    if (!user) {
       const { accessToken, refreshToken } = generateTokens('admin')
       return res.json({
         success: true,
