@@ -58,6 +58,28 @@ router.delete('/admin-users/delete/:email', async (req, res) => {
   }
 })
 
+router.post('/mongo-users/list', async (req, res) => {
+  const { code } = req.body
+  if (!code) return res.status(400).json({ error: 'Access code required' })
+  try {
+    if (!await verifyCode(code)) return res.status(403).json({ error: 'Invalid access code' })
+    return require('../controllers/authController').listMongoUsers(req, res)
+  } catch {
+    res.status(500).json({ error: 'Failed to list MongoDB users' })
+  }
+})
+
+router.delete('/mongo-users/delete/:email', async (req, res) => {
+  const { code } = req.body
+  if (!code) return res.status(400).json({ error: 'Access code required' })
+  try {
+    if (!await verifyCode(code)) return res.status(403).json({ error: 'Invalid access code' })
+    return require('../controllers/authController').deleteMongoUser(req, res)
+  } catch {
+    res.status(500).json({ error: 'Failed to delete MongoDB user' })
+  }
+})
+
 router.post('/cxo-login', cxoLogin);
 router.post('/login', validate(loginSchema), login);
 router.post('/cognito-login', authenticate, cognitoLogin);

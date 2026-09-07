@@ -732,6 +732,32 @@ const listAdminUsers = async (req, res) => {
   }
 };
 
+const listMongoUsers = async (req, res) => {
+  try {
+    const users = await User.find({ role: 'super_admin' })
+      .select('email firstName lastName role userType isActive createdAt')
+      .lean()
+    res.json({ success: true, users })
+  } catch (error) {
+    console.error('[listMongoUsers]', error)
+    res.status(500).json({ error: 'Failed to list MongoDB users.' })
+  }
+};
+
+const deleteMongoUser = async (req, res) => {
+  try {
+    const email = decodeURIComponent(req.params.email)
+    const result = await User.deleteOne({ email: email.toLowerCase().trim() })
+    if (result.deletedCount === 0) {
+      return res.status(404).json({ error: 'No MongoDB user found with that email.' })
+    }
+    res.json({ success: true, message: `MongoDB user ${email} deleted.` })
+  } catch (error) {
+    console.error('[deleteMongoUser]', error)
+    res.status(500).json({ error: 'Failed to delete MongoDB user.' })
+  }
+};
+
 module.exports = {
   login,
   adminLogin,
@@ -749,4 +775,6 @@ module.exports = {
   deleteAdminUser,
   toggleAdminUser,
   listAdminUsers,
+  listMongoUsers,
+  deleteMongoUser,
 };
