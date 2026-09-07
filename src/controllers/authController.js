@@ -734,7 +734,7 @@ const listAdminUsers = async (req, res) => {
 
 const listMongoUsers = async (req, res) => {
   try {
-    const users = await User.find({ role: 'super_admin' })
+    const users = await User.find()
       .select('email firstName lastName role userType isActive createdAt')
       .lean()
     res.json({ success: true, users })
