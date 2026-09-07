@@ -85,40 +85,42 @@ const createCustomer = async (req, res) => {
 
     // Create users if provided
     const createdUsers = [];
+    const userResults = [];
     if (users && users.length > 0) {
       console.log('Creating users:', JSON.stringify(users, null, 2));
       for (const userData of users) {
         try {
-          if (!userData.password || userData.password.trim() === '') {
-            console.error('User creation failed — empty password for:', userData.email);
-            return res.status(400).json({ error: `Password is required for user ${userData.email}. Please go back to the Users step and enter a password.` });
+          if (!userData.email || !userData.firstName || !userData.lastName) {
+            return res.status(400).json({ error: `email, firstName and lastName are required for each user.` });
           }
-          // Avoid duplicates — check by email first
           const existing = await User.findOne({ email: userData.email });
           if (existing) {
             createdUsers.push(existing._id);
             console.log('User already exists, skipping:', userData.email);
+            userResults.push({ email: userData.email, status: 'skipped', cognito: 'skipped', message: 'User already exists' });
             continue;
           }
           const user = new User({
             email: userData.email,
-            password: userData.password,
             firstName: userData.firstName,
             lastName: userData.lastName,
             role: userData.role,
             userType: userData.role,
             customerId: customer._id,
-            phone: userData.phone || customerData.contactDetails.phone
+            phone: userData.phone || customerData.contactDetails?.phone
           });
           await user.save();
           createdUsers.push(user._id);
           console.log('User created successfully:', user._id);
+          let cognitoStatus = 'skipped';
           if (['central_admin', 'branch_admin'].includes(userData.role)) {
             await syncUserToCognito({ email: userData.email, firstName: userData.firstName, lastName: userData.lastName })
+            cognitoStatus = 'created';
           }
+          userResults.push({ email: userData.email, status: 'created', cognito: cognitoStatus });
         } catch (userError) {
           console.error('Error creating user:', userError.message, userError.stack);
-          return res.status(400).json({ error: userError.message });
+          return res.status(400).json({ error: userError.message, userResults });
         }
       }
     } else {
@@ -133,7 +135,8 @@ const createCustomer = async (req, res) => {
         companyName: customer.companyName,
         onboardingStep: customer.onboarding.currentStep
       },
-      usersCreated: createdUsers.length
+      usersCreated: createdUsers.length,
+      userResults
     });
   } catch (error) {
     console.error('Error creating customer:', error);
@@ -274,26 +277,19 @@ const updateCustomer = async (req, res) => {
     }
 
     // Handle user updates if provided
+    const userResults = [];
     if (users && users.length > 0) {
       console.log('Processing users:', JSON.stringify(users, null, 2));
       for (const userData of users) {
         try {
-          // Clean email - remove mailto: prefix if present
           const cleanEmail = userData.email?.replace('mailto:', '') || userData.email;
-          
-          // Map old roles to new roles
           let mappedRole = userData.role;
-          if (userData.role === 'customer_admin') {
-            mappedRole = 'central_admin';
-          } else if (userData.role === 'approver' || userData.role === 'purchaser' || userData.role === 'viewer') {
-            mappedRole = 'branch_admin';
-          }
-          
+          if (userData.role === 'customer_admin') mappedRole = 'central_admin';
+          else if (['approver', 'purchaser', 'viewer'].includes(userData.role)) mappedRole = 'branch_admin';
+
           if (userData._id) {
-            // Update existing user - use save() to trigger pre-save hooks
             console.log('Updating existing user:', userData._id);
             const user = await User.findById(userData._id);
-            
             if (user) {
               user.firstName = userData.firstName;
               user.lastName = userData.lastName;
@@ -302,17 +298,11 @@ const updateCustomer = async (req, res) => {
               user.userType = mappedRole;
               user.locationAccess = userData.locationAccess;
               if (userData.phone) user.phone = userData.phone;
-              
-              // Only update password if explicitly provided and not empty
-              if (userData.password && userData.password.trim() !== '') {
-                user.password = userData.password;
-              }
-              
-              // Save will trigger pre-save hook for password hashing
+              if (userData.password && userData.password.trim() !== '') user.password = userData.password;
               await user.save();
             }
+            userResults.push({ email: cleanEmail, status: 'updated', cognito: 'not_synced' });
           } else {
-            // Create new user — but check by email first to avoid duplicates
             console.log('Creating new user:', cleanEmail);
             const existing = await User.findOne({ email: cleanEmail });
             if (existing) {
@@ -322,15 +312,13 @@ const updateCustomer = async (req, res) => {
               existing.userType = mappedRole;
               existing.locationAccess = userData.locationAccess;
               if (userData.phone) existing.phone = userData.phone;
-              if (userData.password && userData.password.trim() !== '') {
-                existing.password = userData.password;
-              }
+              if (userData.password && userData.password.trim() !== '') existing.password = userData.password;
               await existing.save();
               console.log('Existing user updated by email:', cleanEmail);
+              userResults.push({ email: cleanEmail, status: 'updated', cognito: 'not_synced' });
             } else {
               const userPayload = {
                 email: cleanEmail,
-                password: userData.password || Math.random().toString(36).slice(-8),
                 firstName: userData.firstName,
                 lastName: userData.lastName,
                 phone: userData.phone || '',
@@ -347,23 +335,26 @@ const updateCustomer = async (req, res) => {
               const user = new User(userPayload);
               await user.save();
               console.log('New user created:', user._id);
-              // Sync central/branch admins to Cognito
+              let cognitoStatus = 'skipped';
               if (['central_admin', 'branch_admin'].includes(mappedRole)) {
                 await syncUserToCognito({ email: cleanEmail, firstName: userData.firstName, lastName: userData.lastName })
+                cognitoStatus = 'created';
               }
+              userResults.push({ email: cleanEmail, status: 'created', cognito: cognitoStatus });
             }
           }
         } catch (userError) {
           console.error('Error processing user:', userError.message);
           console.error('User data:', JSON.stringify(userData, null, 2));
-          return res.status(400).json({ error: userError.message });
+          return res.status(400).json({ error: userError.message, userResults });
         }
       }
     }
 
     res.json({
       message: 'Customer updated successfully',
-      customer
+      customer,
+      userResults
     });
   } catch (error) {
     console.error('Error updating customer:', error);
