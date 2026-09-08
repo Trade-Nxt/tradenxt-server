@@ -501,7 +501,7 @@ const changePassword = async (req, res) => {
     if (msg.includes('Current password is incorrect')) {
       return res.status(401).json({ error: 'Current password is incorrect.' })
     }
-    res.status(500).json({ error: 'Failed to change password' });
+    res.status(500).json({ error: error.message || 'Failed to change password' });
   }
 };
 
