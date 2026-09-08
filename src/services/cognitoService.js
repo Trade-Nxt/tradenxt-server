@@ -6,7 +6,7 @@ const {
   AdminEnableUserCommand,
   AdminSetUserPasswordCommand,
   AdminUpdateUserAttributesCommand,
-  InitiateAuthCommand,
+  ChangePasswordCommand,
   ListUsersCommand,
 } = require('@aws-sdk/client-cognito-identity-provider');
 
@@ -43,30 +43,23 @@ const setCognitoUserPassword = async (email, password, permanent = false) => {
   }));
 };
 
-const changeUserPassword = async (email, currentPassword, newPassword) => {
-  // Verify current password by attempting Cognito auth
+// Change password using the user's own Cognito access token
+const changeUserPassword = async (cognitoAccessToken, currentPassword, newPassword) => {
   try {
-    await client.send(new InitiateAuthCommand({
-      AuthFlow: 'USER_PASSWORD_AUTH',
-      ClientId: process.env.COGNITO_CLIENT_ID,
-      AuthParameters: {
-        USERNAME: email,
-        PASSWORD: currentPassword,
-      },
+    await client.send(new ChangePasswordCommand({
+      AccessToken: cognitoAccessToken,
+      PreviousPassword: currentPassword,
+      ProposedPassword: newPassword,
     }))
   } catch (err) {
     if (err.name === 'NotAuthorizedException') {
       throw new Error('Current password is incorrect.')
     }
+    if (err.name === 'LimitExceededException') {
+      throw new Error('Too many attempts. Please try again later.')
+    }
     throw err
   }
-  // Current password verified — set new password permanently
-  await client.send(new AdminSetUserPasswordCommand({
-    UserPoolId: POOL_ID,
-    Username: email,
-    Password: newPassword,
-    Permanent: true,
-  }))
 }
 
 const updateCognitoUser = async ({ email, firstName, lastName }) => {
