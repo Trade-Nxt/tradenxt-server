@@ -76,7 +76,6 @@ const login = async (req, res) => {
     }
 
     console.log(`[Login] identifier=${identifier}, role=${user?.role}, isActive=${user?.isActive}`);
-
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
