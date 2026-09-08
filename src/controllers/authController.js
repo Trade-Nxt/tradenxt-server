@@ -469,23 +469,24 @@ const confirmAvatar = async (req, res) => {
 
 const changePassword = async (req, res) => {
   try {
-    const { currentPassword, newPassword, cognitoAccessToken } = req.body;
+    const { currentPassword, newPassword } = req.body;
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ error: 'currentPassword and newPassword are required' });
     }
     if (newPassword.length < 8) {
       return res.status(400).json({ error: 'New password must be at least 8 characters' });
     }
-    if (!cognitoAccessToken) {
-      return res.status(400).json({ error: 'Cognito access token is required' });
-    }
     if (req.user._id === 'admin') {
       return res.status(400).json({ error: 'Password change not supported for this account.' });
     }
+    const email = req.user.email
+    if (!email) {
+      return res.status(400).json({ error: 'User email not found.' });
+    }
 
-    await changeUserPassword(cognitoAccessToken, currentPassword, newPassword)
+    await changeUserPassword(email, currentPassword, newPassword)
 
-    // Sync new password to MongoDB
+    // Sync to MongoDB
     const userId = req.user._id?.toString()
     if (userId && userId !== 'admin') {
       const newHash = await bcrypt.hash(newPassword, 12)
@@ -500,9 +501,6 @@ const changePassword = async (req, res) => {
     const msg = error.message || ''
     if (msg.includes('Current password is incorrect')) {
       return res.status(401).json({ error: 'Current password is incorrect.' })
-    }
-    if (msg.includes('Too many attempts')) {
-      return res.status(429).json({ error: error.message })
     }
     res.status(500).json({ error: 'Failed to change password' });
   }

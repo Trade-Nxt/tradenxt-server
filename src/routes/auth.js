@@ -10,8 +10,7 @@ const router = express.Router();
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
-  newPassword: z.string().min(8, 'New password must be at least 8 characters'),
-  cognitoAccessToken: z.string().min(1, 'Cognito access token is required')
+  newPassword: z.string().min(8, 'New password must be at least 8 characters')
 });
 
 router.post('/verify-access-code', async (req, res) => {
