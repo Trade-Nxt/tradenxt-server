@@ -5,7 +5,7 @@ const jwt = require('jsonwebtoken');
 const Customer = require('../models/Customer');
 const Vendor = require('../models/Vendor');
 const { generateTokens } = require('../config/auth');
-const { createCognitoUser, setCognitoUserPassword, deleteCognitoUser, disableCognitoUser, enableCognitoUser, listCognitoUsers } = require('../services/cognitoService');
+const { createCognitoUser, updateCognitoUser, changeUserPassword, setCognitoUserPassword, deleteCognitoUser, disableCognitoUser, enableCognitoUser, listCognitoUsers } = require('../services/cognitoService');
 const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { uploadToS3 } = require('../services/s3Storage');
@@ -477,22 +477,30 @@ const changePassword = async (req, res) => {
       return res.status(400).json({ error: 'New password must be at least 8 characters' });
     }
 
-    const userId = req.user._id?.toString();
-    const user = await User.findById(userId).select('+password');
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    // Get email — for hardcoded admin there's no Cognito account
+    const email = req.user.email
+    if (!email || req.user._id === 'admin') {
+      return res.status(400).json({ error: 'Password change not supported for this account.' });
+    }
 
-    const isMatch = await bcrypt.compare(currentPassword, user.password || '');
-    if (!isMatch) return res.status(401).json({ error: 'Current password is incorrect' });
+    await changeUserPassword(email, currentPassword, newPassword)
 
-    const newHash = await bcrypt.hash(newPassword, 12);
-    await User.findByIdAndUpdate(
-      userId,
-      { $set: { password: newHash, mustChangePassword: false, passwordSetAt: new Date() } }
-    );
+    // Also update MongoDB password if user exists there
+    const userId = req.user._id?.toString()
+    if (userId && userId !== 'admin') {
+      const newHash = await bcrypt.hash(newPassword, 12)
+      await User.findByIdAndUpdate(userId, {
+        $set: { password: newHash, mustChangePassword: false, passwordSetAt: new Date() }
+      })
+    }
 
     res.json({ success: true, message: 'Password changed successfully' });
   } catch (error) {
-    console.error('[changePassword] error:', error);
+    console.error('[changePassword] error:', error.message);
+    const msg = error.message || ''
+    if (msg.includes('Current password is incorrect')) {
+      return res.status(401).json({ error: 'Current password is incorrect.' })
+    }
     res.status(500).json({ error: 'Failed to change password' });
   }
 };

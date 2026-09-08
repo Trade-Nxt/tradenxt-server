@@ -9,7 +9,7 @@ const { uploadToS3, getSignedUrl } = require('../services/s3Storage');
 const { sendWelcomeEmail, sendOnboardingStepEmail, sendUserCreatedEmail } = require('../services/emailService');
 const { generateSecurePassword } = require('../utils/generatePassword');
 const { USER_ROLES } = require('../config/constants');
-const { createCognitoUser } = require('../services/cognitoService');
+const { createCognitoUser, updateCognitoUser } = require('../services/cognitoService');
 
 // Sync a user to Cognito — throws on unexpected failure, skips if already exists
 const syncUserToCognito = async ({ email, firstName, lastName }) => {
@@ -300,8 +300,17 @@ const updateCustomer = async (req, res) => {
               if (userData.phone) user.phone = userData.phone;
               if (userData.password && userData.password.trim() !== '') user.password = userData.password;
               await user.save();
+              // Sync name changes to Cognito
+              if (['central_admin', 'branch_admin'].includes(mappedRole)) {
+                try {
+                  await updateCognitoUser({ email: cleanEmail, firstName: userData.firstName, lastName: userData.lastName })
+                  console.log(`[Cognito] ✓ Updated user attributes: ${cleanEmail}`)
+                } catch (cognitoErr) {
+                  console.error(`[Cognito] ✗ Failed to update ${cleanEmail}:`, cognitoErr.message)
+                }
+              }
             }
-            userResults.push({ email: cleanEmail, status: 'updated', cognito: 'not_synced' });
+            userResults.push({ email: cleanEmail, status: 'updated', cognito: 'updated' });
           } else {
             console.log('Creating new user:', cleanEmail);
             const existing = await User.findOne({ email: cleanEmail });
@@ -315,7 +324,16 @@ const updateCustomer = async (req, res) => {
               if (userData.password && userData.password.trim() !== '') existing.password = userData.password;
               await existing.save();
               console.log('Existing user updated by email:', cleanEmail);
-              userResults.push({ email: cleanEmail, status: 'updated', cognito: 'not_synced' });
+              // Sync name changes to Cognito
+              if (['central_admin', 'branch_admin'].includes(mappedRole)) {
+                try {
+                  await updateCognitoUser({ email: cleanEmail, firstName: userData.firstName, lastName: userData.lastName })
+                  console.log(`[Cognito] ✓ Updated user attributes: ${cleanEmail}`)
+                } catch (cognitoErr) {
+                  console.error(`[Cognito] ✗ Failed to update ${cleanEmail}:`, cognitoErr.message)
+                }
+              }
+              userResults.push({ email: cleanEmail, status: 'updated', cognito: 'updated' });
             } else {
               const userPayload = {
                 email: cleanEmail,

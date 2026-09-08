@@ -5,6 +5,8 @@ const {
   AdminDisableUserCommand,
   AdminEnableUserCommand,
   AdminSetUserPasswordCommand,
+  AdminUpdateUserAttributesCommand,
+  InitiateAuthCommand,
   ListUsersCommand,
 } = require('@aws-sdk/client-cognito-identity-provider');
 
@@ -41,6 +43,43 @@ const setCognitoUserPassword = async (email, password, permanent = false) => {
   }));
 };
 
+const changeUserPassword = async (email, currentPassword, newPassword) => {
+  // Verify current password by attempting Cognito auth
+  try {
+    await client.send(new InitiateAuthCommand({
+      AuthFlow: 'USER_PASSWORD_AUTH',
+      ClientId: process.env.COGNITO_CLIENT_ID,
+      AuthParameters: {
+        USERNAME: email,
+        PASSWORD: currentPassword,
+      },
+    }))
+  } catch (err) {
+    if (err.name === 'NotAuthorizedException') {
+      throw new Error('Current password is incorrect.')
+    }
+    throw err
+  }
+  // Current password verified — set new password permanently
+  await client.send(new AdminSetUserPasswordCommand({
+    UserPoolId: POOL_ID,
+    Username: email,
+    Password: newPassword,
+    Permanent: true,
+  }))
+}
+
+const updateCognitoUser = async ({ email, firstName, lastName }) => {
+  return client.send(new AdminUpdateUserAttributesCommand({
+    UserPoolId: POOL_ID,
+    Username: email,
+    UserAttributes: [
+      { Name: 'given_name', Value: firstName },
+      { Name: 'family_name', Value: lastName },
+    ],
+  }));
+};
+
 const deleteCognitoUser = async (email) => {
   return client.send(new AdminDeleteUserCommand({ UserPoolId: POOL_ID, Username: email }));
 };
@@ -59,6 +98,8 @@ const listCognitoUsers = async () => {
 
 module.exports = {
   createCognitoUser,
+  updateCognitoUser,
+  changeUserPassword,
   setCognitoUserPassword,
   deleteCognitoUser,
   disableCognitoUser,

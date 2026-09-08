@@ -1,6 +1,6 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
-const { createCognitoUser, setCognitoUserPassword } = require('../services/cognitoService');
+const { createCognitoUser } = require('../services/cognitoService');
 
 const getUsers = async (req, res) => {
   try {
@@ -73,7 +73,6 @@ const createUser = async (req, res) => {
       lastName, 
       email, 
       contactNo, 
-      password,
       role,
       userType,
       customerId,
@@ -112,10 +111,6 @@ const createUser = async (req, res) => {
       });
     }
 
-    // Use provided password or generate temporary password
-    const userPassword = password || Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8).toUpperCase();
-    const mustChangePassword = !password; // temp passwords must be changed
-
     // Determine role and userType
     const userRole = role || 'central_admin';
     const userUserType = userType || (userRole === 'branch_admin' ? 'branch_admin' : 'central_admin');
@@ -124,10 +119,8 @@ const createUser = async (req, res) => {
     const effectiveCustomerId = customerId || req.user?.customerId?._id || req.user?.customerId || null;
     const effectiveBranchId = branchId || null;
 
-    // Create user
     const user = new User({
       email,
-      password: userPassword,
       firstName,
       lastName,
       phone: contactNo,
@@ -137,24 +130,25 @@ const createUser = async (req, res) => {
       branchId: effectiveBranchId,
       canApproveOrders: canApproveOrders || false,
       canCreateBranches: canCreateBranches || false,
-      mustChangePassword,
       isActive: true
     });
 
     await user.save();
 
-    // Create in Cognito for web portal users (central_admin, branch_admin)
+    // Create in Cognito — sends temp password email automatically
     if (['central_admin', 'branch_admin'].includes(userRole)) {
       try {
-        const cognitoResult = await createCognitoUser({ email, firstName, lastName })
-        await setCognitoUserPassword(email, userPassword, false)
-        await User.findByIdAndUpdate(user._id, {
-          cognitoMigrated: true,
-          cognitoPasswordSynced: true,
-          cognitoSub: cognitoResult.User?.Attributes?.find(a => a.Name === 'sub')?.Value || null,
-        })
+        await createCognitoUser({ email, firstName, lastName })
+        console.log(`[Cognito] ✓ Created user: ${email}`)
       } catch (cognitoErr) {
-        console.error('[createUser] Cognito creation failed (non-fatal):', cognitoErr.message)
+        if (cognitoErr.name === 'UsernameExistsException') {
+          console.log(`[Cognito] ✓ User already exists: ${email}`)
+        } else {
+          console.error(`[Cognito] ✗ Failed: ${cognitoErr.name} — ${cognitoErr.message}`)
+          // Delete the MongoDB user since Cognito failed
+          await User.findByIdAndDelete(user._id)
+          return res.status(400).json({ error: `Failed to create Cognito account for ${email}: ${cognitoErr.message}` })
+        }
       }
     }
 
