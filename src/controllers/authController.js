@@ -5,18 +5,6 @@ const jwt = require('jsonwebtoken');
 const Customer = require('../models/Customer');
 const Vendor = require('../models/Vendor');
 const { generateTokens } = require('../config/auth');
-const { createCognitoUser, updateCognitoUser, changeUserPassword, setCognitoUserPassword, deleteCognitoUser, disableCognitoUser, enableCognitoUser, listCognitoUsers } = require('../services/cognitoService');
-const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
-const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
-const { uploadToS3 } = require('../services/s3Storage');
-
-const timingSafeEqual = (a, b) => {
-  try {
-    return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
-  } catch {
-    return false
-  }
-}
 
 const login = async (req, res) => {
   try {
@@ -31,7 +19,7 @@ const login = async (req, res) => {
     // Hardcoded super admin login — credentials from env vars
     const adminEmail = process.env.ADMIN_EMAIL || 'admin@tradenxt.com';
     const adminPassword = process.env.ADMIN_PASSWORD || 'tradenxt123';
-    if (timingSafeEqual(identifier, adminEmail) && timingSafeEqual(password, adminPassword)) {
+    if (identifier === adminEmail && password === adminPassword) {
       const { accessToken, refreshToken } = generateTokens('admin');
       return res.json({
         success: true,
@@ -76,6 +64,7 @@ const login = async (req, res) => {
     }
 
     console.log(`[Login] identifier=${identifier}, role=${user?.role}, isActive=${user?.isActive}`);
+
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
@@ -116,21 +105,6 @@ const login = async (req, res) => {
     user.lockUntil = undefined;
     user.lastLogin = new Date();
     await user.save();
-
-    // Cognito migration: if migrated but password not yet synced, sync now
-    // We have the plaintext password right here — use it before it's gone
-    if (
-      ['central_admin', 'branch_admin'].includes(user.role) &&
-      user.cognitoMigrated === true &&
-      user.cognitoPasswordSynced !== true
-    ) {
-      try {
-        await setCognitoUserPassword(user.email, password, false)
-        await User.findByIdAndUpdate(user._id, { cognitoPasswordSynced: true })
-      } catch (cognitoErr) {
-        console.error('[login] Cognito password sync failed (non-fatal):', cognitoErr.message)
-      }
-    }
 
     const { accessToken, refreshToken } = generateTokens(user._id);
 
@@ -405,6 +379,7 @@ const updateProfile = async (req, res) => {
 const uploadAvatar = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+    const { uploadToS3 } = require('../services/s3Storage'); // s3Storage loaded lazily — optional service
     const result = await uploadToS3(req.file, 'profile-avatars');
     const imageUrl = typeof result === 'string' ? result : result.url;
 
@@ -422,6 +397,9 @@ const uploadAvatar = async (req, res) => {
 
 const getAvatarUploadUrl = async (req, res) => {
   try {
+    const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3'); // AWS SDK loaded lazily — optional
+    const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+
     const bucketName = process.env.AWS_S3_BUCKET_NAME;
     const region = process.env.AWS_S3_REGION || 'ap-south-1';
 
@@ -475,33 +453,24 @@ const changePassword = async (req, res) => {
     if (newPassword.length < 8) {
       return res.status(400).json({ error: 'New password must be at least 8 characters' });
     }
-    if (req.user._id === 'admin') {
-      return res.status(400).json({ error: 'Password change not supported for this account.' });
-    }
-    const email = req.user.email
-    if (!email) {
-      return res.status(400).json({ error: 'User email not found.' });
-    }
 
-    await changeUserPassword(email, currentPassword, newPassword)
+    const userId = req.user._id?.toString();
+    const user = await User.findById(userId).select('+password');
+    if (!user) return res.status(404).json({ error: 'User not found' });
 
-    // Sync to MongoDB
-    const userId = req.user._id?.toString()
-    if (userId && userId !== 'admin') {
-      const newHash = await bcrypt.hash(newPassword, 12)
-      await User.findByIdAndUpdate(userId, {
-        $set: { password: newHash, mustChangePassword: false, passwordSetAt: new Date() }
-      })
-    }
+    const isMatch = await bcrypt.compare(currentPassword, user.password || '');
+    if (!isMatch) return res.status(401).json({ error: 'Current password is incorrect' });
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+    await User.findByIdAndUpdate(
+      userId,
+      { $set: { password: newHash, mustChangePassword: false, passwordSetAt: new Date() } }
+    );
 
     res.json({ success: true, message: 'Password changed successfully' });
   } catch (error) {
-    console.error('[changePassword] error:', error.message);
-    const msg = error.message || ''
-    if (msg.includes('Current password is incorrect')) {
-      return res.status(401).json({ error: 'Current password is incorrect.' })
-    }
-    res.status(500).json({ error: error.message || 'Failed to change password' });
+    console.error('[changePassword] error:', error);
+    res.status(500).json({ error: 'Failed to change password' });
   }
 };
 
@@ -510,9 +479,10 @@ const adminLogin = async (req, res) => {
     const { email, password } = req.body;
     const adminEmail = process.env.ADMIN_EMAIL || 'admin@tradenxt.com';
     const adminPassword = process.env.ADMIN_PASSWORD || 'tradenxt123';
-    if (!timingSafeEqual(email, adminEmail) || !timingSafeEqual(password, adminPassword)) {
+    if (email !== adminEmail || password !== adminPassword) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
+
     const { accessToken, refreshToken } = generateTokens('admin');
     return res.json({
       success: true,
@@ -537,98 +507,6 @@ const adminLogin = async (req, res) => {
     res.status(500).json({ error: 'An error occurred during login. Please try again.' });
   }
 };
-
-const cognitoLogin = async (req, res) => {
-  try {
-    const email = req.cognitoEmail || req.body.email
-    if (!email) return res.status(400).json({ error: 'email is required' })
-
-    const user = await User.findOne({ email: email.toLowerCase().trim() })
-      .populate('customerId')
-      .populate('branchId')
-
-    // If not in MongoDB, treat as super_admin (dashboard Cognito user)
-    if (!user) {
-      const { accessToken, refreshToken } = generateTokens('admin')
-      return res.json({
-        success: true,
-        token: accessToken,
-        accessToken,
-        refreshToken,
-        user: {
-          id: 'admin',
-          email,
-          role: 'super_admin',
-          userType: 'super_admin',
-          displayRole: 'Super Admin',
-        },
-      })
-    }
-
-    if (!user.isActive) {
-      return res.status(401).json({ error: 'User not found or inactive' })
-    }
-
-    // Mark cognitoPasswordSynced true — they've now logged in via Cognito successfully
-    if (!user.cognitoPasswordSynced) {
-      await User.findByIdAndUpdate(user._id, { cognitoPasswordSynced: true, lastLogin: new Date() })
-    } else {
-      await User.findByIdAndUpdate(user._id, { lastLogin: new Date() })
-    }
-
-    const { accessToken, refreshToken } = generateTokens(user._id)
-
-    let displayRole = user.role
-    if (user.role === 'central_admin') displayRole = 'Central Admin'
-    else if (user.role === 'branch_admin') displayRole = 'Branch Admin'
-
-    const responseUser = {
-      id: user._id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      name: `${user.firstName} ${user.lastName}`.trim(),
-      role: user.role,
-      displayRole,
-      userType: user.userType,
-      branchId: user.branchId,
-      customerId: user.customerId?._id || user.customerId,
-      companyId: user.customerId?._id || user.customerId || null,
-      companyName: user.customerId?.companyName || null,
-      clientHandle: user.customerId?.clientHandle || null,
-      logoUrl: user.customerId?.logoUrl || null,
-      canApproveOrders: user.canApproveOrders || false,
-      canCreateBranches: user.canCreateBranches || false,
-      byvEnabled: user.customerId?.settings?.byvEnabled || false,
-    }
-
-    // Fetch branch info if needed
-    if (user.branchId) {
-      try {
-        const branch = await Customer.findById(user.branchId).populate('parentCustomerId', 'companyName clientHandle logoUrl')
-        if (branch) {
-          responseUser.branchName = branch.branchName || branch.companyName || null
-          if (branch.parentCustomerId) {
-            responseUser.companyName = branch.parentCustomerId.companyName || responseUser.companyName
-            responseUser.clientHandle = branch.parentCustomerId.clientHandle || responseUser.clientHandle
-            responseUser.logoUrl = branch.parentCustomerId.logoUrl || responseUser.logoUrl
-          }
-        }
-      } catch { /* non-fatal */ }
-    }
-
-    res.json({
-      success: true,
-      token: accessToken,
-      accessToken,
-      refreshToken,
-      user: responseUser,
-    })
-  } catch (error) {
-    console.error('[cognitoLogin]', error)
-    res.status(500).json({ error: 'Login failed' })
-  }
-}
 
 const cxoLogin = async (req, res) => {
   try {
@@ -673,103 +551,9 @@ const cxoLogin = async (req, res) => {
   }
 };
 
-const createAdminUser = async (req, res) => {
-  try {
-    const { email, firstName, lastName, bootstrapSecret } = req.body;
-    if (!email || !firstName || !lastName) {
-      return res.status(400).json({ error: 'email, firstName and lastName are required' });
-    }
-    const secret = process.env.BOOTSTRAP_SECRET;
-    if (!secret || bootstrapSecret !== secret) {
-      return res.status(403).json({ error: 'Invalid bootstrap secret.' });
-    }
-    await createCognitoUser({ email, firstName, lastName });
-    res.status(201).json({ success: true, message: `User created. A temporary password has been sent to ${email}.` });
-  } catch (error) {
-    if (error.name === 'UsernameExistsException') {
-      return res.status(409).json({ error: 'A user with this email already exists in Cognito.' });
-    }
-    console.error('[createAdminUser]', error.name, error.message);
-    res.status(500).json({ error: error.message || 'Failed to create user.' });
-  }
-};
-
-const deleteAdminUser = async (req, res) => {
-  try {
-    const { email } = req.params;
-    await deleteCognitoUser(email);
-    res.json({ success: true, message: 'User deleted from Cognito.' });
-  } catch (error) {
-    console.error('[deleteAdminUser]', error);
-    res.status(500).json({ error: 'Failed to delete user.' });
-  }
-};
-
-const toggleAdminUser = async (req, res) => {
-  try {
-    const { email } = req.params;
-    const { enabled } = req.body;
-    if (enabled) {
-      await enableCognitoUser(email);
-    } else {
-      await disableCognitoUser(email);
-    }
-    res.json({ success: true, message: `User ${enabled ? 'enabled' : 'disabled'}.` });
-  } catch (error) {
-    console.error('[toggleAdminUser]', error);
-    res.status(500).json({ error: 'Failed to update user status.' });
-  }
-};
-
-const listAdminUsers = async (req, res) => {
-  try {
-    const result = await listCognitoUsers();
-    const users = result.Users.map(u => ({
-      username: u.Username,
-      status: u.UserStatus,
-      enabled: u.Enabled,
-      createdAt: u.UserCreateDate,
-      email: u.Attributes?.find(a => a.Name === 'email')?.Value,
-      firstName: u.Attributes?.find(a => a.Name === 'given_name')?.Value,
-      lastName: u.Attributes?.find(a => a.Name === 'family_name')?.Value,
-    }));
-    res.json({ success: true, users });
-  } catch (error) {
-    console.error('[listAdminUsers]', error);
-    res.status(500).json({ error: 'Failed to list users.' });
-  }
-};
-
-const listMongoUsers = async (req, res) => {
-  try {
-    const users = await User.find()
-      .select('email firstName lastName role userType isActive createdAt')
-      .lean()
-    res.json({ success: true, users })
-  } catch (error) {
-    console.error('[listMongoUsers]', error)
-    res.status(500).json({ error: 'Failed to list MongoDB users.' })
-  }
-};
-
-const deleteMongoUser = async (req, res) => {
-  try {
-    const email = decodeURIComponent(req.params.email)
-    const result = await User.deleteOne({ email: email.toLowerCase().trim() })
-    if (result.deletedCount === 0) {
-      return res.status(404).json({ error: 'No MongoDB user found with that email.' })
-    }
-    res.json({ success: true, message: `MongoDB user ${email} deleted.` })
-  } catch (error) {
-    console.error('[deleteMongoUser]', error)
-    res.status(500).json({ error: 'Failed to delete MongoDB user.' })
-  }
-};
-
 module.exports = {
   login,
   adminLogin,
-  cognitoLogin,
   cxoLogin,
   refreshToken,
   logout,
@@ -778,11 +562,5 @@ module.exports = {
   updateProfile,
   uploadAvatar,
   getAvatarUploadUrl,
-  confirmAvatar,
-  createAdminUser,
-  deleteAdminUser,
-  toggleAdminUser,
-  listAdminUsers,
-  listMongoUsers,
-  deleteMongoUser,
+  confirmAvatar
 };

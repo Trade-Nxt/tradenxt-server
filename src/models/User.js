@@ -107,18 +107,6 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
-  cognitoSub: {
-    type: String,
-    default: null
-  },
-  cognitoMigrated: {
-    type: Boolean,
-    default: false
-  },
-  cognitoPasswordSynced: {
-    type: Boolean,
-    default: false
-  },
   profileImage: {
     type: String,
     default: null
