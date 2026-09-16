@@ -58,6 +58,7 @@ const chatbotRoutes = require('./chatbot/routes');
 const billParserRoutes = require('./routes/billParser');
 const cxoDashboardRoutes = require('./routes/cxoDashboard');
 const auditLogRoutes = require('./routes/auditLogs');
+const testUserRoutes = require('./routes/testUsers');
 
 const app = express();
 
@@ -213,6 +214,7 @@ app.use('/api/v1/images', imageRoutes);
 app.use('/api/v1/chatbot', chatbotRoutes);
 app.use('/api/v1/bill-parser', billParserRoutes);
 app.use('/api/v1/audit-logs', auditLogRoutes);
+app.use('/api/v1/customers/:customerId/test-users', testUserRoutes);
 
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');

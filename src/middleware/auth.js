@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const TestUser = require('../models/TestUser');
 const Customer = require('../models/Customer');
 
 const authenticate = async (req, res, next) => {
@@ -34,7 +35,30 @@ const authenticate = async (req, res, next) => {
       .populate('vendorId');
     
     if (!user) {
-      return res.status(401).json({ error: 'Invalid token or user inactive.' });
+      // Fallback: check TestUser collection for internal test accounts
+      const testUser = await TestUser.findById(decoded.id).populate('customerId').populate('branchId');
+      if (!testUser || !testUser.isActive) {
+        return res.status(401).json({ error: 'Invalid token or user inactive.' });
+      }
+      // Expose test user as req.user with the same shape the rest of the app expects
+      req.user = {
+        _id: testUser._id,
+        email: testUser.email,
+        firstName: testUser.firstName,
+        lastName: testUser.lastName,
+        phone: testUser.phone,
+        role: testUser.role,
+        userType: testUser.role,
+        customerId: testUser.customerId,
+        branchId: testUser.branchId,
+        isActive: testUser.isActive,
+        canApproveOrders: testUser.role === 'central_admin',
+        canCreateBranches: false,
+        tag: 'test_user'
+      };
+      req.userType = testUser.role;
+      req.branchId = testUser.branchId?._id || null;
+      return next();
     }
     
     if (!user.isActive) {

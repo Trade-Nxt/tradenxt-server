@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const TestUser = require('../models/TestUser');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
@@ -62,6 +63,88 @@ const login = async (req, res) => {
     } catch (dbError) {
       console.error('Database error during login:', dbError);
       return res.status(500).json({ error: 'Database connection error. Please try again.' });
+    }
+
+    // Fallback: check TestUser collection (internal test accounts, invisible to customers)
+    if (!user) {
+      const testUser = await TestUser.findOne({ email: identifier.toLowerCase().trim(), isActive: true }).populate('customerId');
+      if (testUser) {
+        const isMatch = await testUser.comparePassword(password);
+        if (!isMatch) return res.status(401).json({ success: false, message: 'Invalid credentials' });
+        // Validate loginType against test user's role — same behaviour as normal users
+        if (loginType && loginType !== 'vendor') {
+          const expectedRole = loginType === 'central' ? 'central_admin' : 'branch_admin';
+          if (testUser.role !== expectedRole) {
+            const label = loginType === 'central' ? 'Central Admin' : 'Branch Admin';
+            return res.status(401).json({ success: false, message: `This account is not a ${label}. Please use the correct login type.` });
+          }
+        }
+        testUser.lastLogin = new Date();
+        await testUser.save();
+        const { accessToken, refreshToken } = generateTokens(testUser._id);
+        const testUserResponse = {
+          id: testUser._id,
+          email: testUser.email,
+          firstName: testUser.firstName,
+          lastName: testUser.lastName,
+          name: `${testUser.firstName} ${testUser.lastName}`.trim(),
+          role: testUser.role,
+          userType: testUser.role,
+          displayRole: testUser.role === 'central_admin' ? 'Central Admin (Test)' : 'Branch Admin (Test)',
+          customerId: testUser.customerId?._id || testUser.customerId,
+          companyName: testUser.customerId?.companyName || null,
+          clientHandle: testUser.customerId?.clientHandle || null,
+          logoUrl: testUser.customerId?.logoUrl || null,
+          branchId: testUser.branchId || null,
+          branchName: null,
+          tag: 'test_user',
+          canApproveOrders: testUser.role === 'central_admin',
+          canCreateBranches: false,
+          mustChangePassword: false,
+          byvEnabled: testUser.customerId?.settings?.byvEnabled || false
+        };
+        // Resolve branch name + parent company details — same as normal branch users
+        if (testUser.branchId) {
+          try {
+            const branch = await Customer.findById(testUser.branchId).populate('parentCustomerId', 'companyName clientHandle logoUrl settings');
+            if (branch) {
+              testUserResponse.branchName = branch.branchName || branch.companyName || null;
+              if (branch.parentCustomerId) {
+                testUserResponse.companyName = branch.parentCustomerId.companyName || testUserResponse.companyName;
+                testUserResponse.clientHandle = branch.parentCustomerId.clientHandle || testUserResponse.clientHandle;
+                testUserResponse.logoUrl = branch.parentCustomerId.logoUrl || testUserResponse.logoUrl;
+                testUserResponse.byvEnabled = branch.parentCustomerId.settings?.byvEnabled || false;
+              }
+            }
+          } catch { /* non-fatal */ }
+        } else if (testUser.customerId) {
+          // customerId may itself be a branch document (no branchId set) — resolve parent
+          try {
+            const custId = testUser.customerId?._id || testUser.customerId;
+            const customer = await Customer.findById(custId)
+              .select('companyName branchName customerType parentCustomerId clientHandle logoUrl settings')
+              .populate('parentCustomerId', 'companyName clientHandle logoUrl settings');
+            if (customer && customer.customerType === 'branch' && customer.parentCustomerId) {
+              testUserResponse.branchName = customer.branchName || customer.companyName || null;
+              testUserResponse.companyName = customer.parentCustomerId.companyName || testUserResponse.companyName;
+              testUserResponse.clientHandle = customer.parentCustomerId.clientHandle || testUserResponse.clientHandle;
+              testUserResponse.logoUrl = customer.parentCustomerId.logoUrl || testUserResponse.logoUrl;
+              testUserResponse.byvEnabled = customer.parentCustomerId.settings?.byvEnabled || false;
+              testUserResponse.customerId = customer.parentCustomerId._id;
+              testUserResponse.branchId = customer._id;
+            }
+          } catch { /* non-fatal */ }
+        }
+        return res.json({
+          success: true,
+          message: 'Login successful',
+          token: accessToken,
+          isTestUser: true,
+          user: testUserResponse,
+          accessToken,
+          refreshToken
+        });
+      }
     }
 
     console.log(`[Login] identifier=${identifier}, role=${user?.role}, isActive=${user?.isActive}`);
