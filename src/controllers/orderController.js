@@ -8,6 +8,7 @@ const { uploadToS3 } = require('../services/s3Storage');
 const { sendEmail } = require('../services/emailService');
 const { ORDER_STATUS, APPROVAL_STATUS } = require('../config/constants');
 const { getEffectiveRateCard } = require('../services/rateCardResolver');
+const { logAudit } = require('../services/auditService');
 
 // Auto-save custom shipping address to SavedAddress collection (best-effort, non-fatal)
 const autoSaveShippingAddress = async (branchId, override, userId, customerId) => {
@@ -268,6 +269,23 @@ const createOrder = async (req, res) => {
       const populatedOrder = await Order.findById(order._id)
         .populate('placedBy', 'firstName lastName email');
 
+      // Audit: adhoc order placed
+      const adhocCustomerId = order.customerId;
+      if (adhocCustomerId) {
+        logAudit({
+          customerId: adhocCustomerId,
+          branchId: order.branchId || null,
+          actor: req.user,
+          category: 'order',
+          action: 'order.placed',
+          description: `Ad-hoc order ${order.orderNumber} placed by ${req.user.firstName || ''} ${req.user.lastName || ''} — "${adhocDetails.itemName}" x${adhocDetails.quantity}`,
+          entityType: 'order',
+          entityId: order._id,
+          entityRef: order.orderNumber,
+          metadata: { orderType: 'adhoc', itemName: adhocDetails.itemName, quantity: adhocDetails.quantity, urgency: adhocDetails.urgency }
+        });
+      }
+
       return res.status(201).json({
         message: 'Ad-hoc request created successfully',
         order:   populatedOrder
@@ -507,6 +525,22 @@ const createOrder = async (req, res) => {
     const populatedOrder = await Order.findById(order._id)
       .populate('placedBy', 'firstName lastName email')
       .populate({ path: 'items.productId', populate: { path: 'categoryId' } });
+
+    // Audit: catalogue order placed
+    if (customerId) {
+      logAudit({
+        customerId,
+        branchId: order.branchId || null,
+        actor: req.user,
+        category: 'order',
+        action: 'order.placed',
+        description: `Order ${order.orderNumber} placed by ${req.user.firstName || ''} ${req.user.lastName || ''} — ${orderItems.length} item(s), ₹${grandTotal.toLocaleString()}`,
+        entityType: 'order',
+        entityId: order._id,
+        entityRef: order.orderNumber,
+        metadata: { itemCount: orderItems.length, grandTotal }
+      });
+    }
 
     res.status(201).json({
       message: 'Order created successfully',
@@ -933,11 +967,29 @@ const updateOrderStatus = async (req, res) => {
       });
     }
 
+    const prevStatus = order.status;
     order.status = status;
     order._updatedBy = req.user._id;
     order._statusComment = comments || `Status updated to ${status}`;
 
     await order.save();
+
+    // Audit: order status change
+    const statusCustomerId = order.customerId?._id || order.customerId;
+    if (statusCustomerId) {
+      logAudit({
+        customerId: statusCustomerId,
+        branchId: order.branchId || null,
+        actor: req.user,
+        category: 'order',
+        action: `order.${status}`,
+        description: `Order ${order.orderNumber} status changed from ${prevStatus} to ${status}`,
+        entityType: 'order',
+        entityId: order._id,
+        entityRef: order.orderNumber,
+        metadata: { from: prevStatus, to: status, comments: comments || null }
+      });
+    }
 
     // Sync parent order status if this is a child order
     if (order.parentOrderId) {
@@ -1172,11 +1224,29 @@ const cancelOrder = async (req, res) => {
       });
     }
 
+    const cancelPrevStatus = order.status;
     order.status = ORDER_STATUS.CANCELLED;
     order._updatedBy = req.user._id;
     order._statusComment = reason || 'Order cancelled';
 
     await order.save();
+
+    // Audit: order cancelled
+    const cancelCustomerId = order.customerId?._id || order.customerId;
+    if (cancelCustomerId) {
+      logAudit({
+        customerId: cancelCustomerId,
+        branchId: order.branchId || null,
+        actor: req.user,
+        category: 'order',
+        action: 'order.cancelled',
+        description: `Order ${order.orderNumber} cancelled (was: ${cancelPrevStatus})${reason ? ` — ${reason}` : ''}`,
+        entityType: 'order',
+        entityId: order._id,
+        entityRef: order.orderNumber,
+        metadata: { from: cancelPrevStatus, reason: reason || null }
+      });
+    }
 
     // Update budget usage only if locationId exists
     if (order.locationId) {

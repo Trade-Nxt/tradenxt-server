@@ -1,6 +1,7 @@
 const ClientRateCard = require('../models/ClientRateCard');
 const Customer = require('../models/Customer');
 const Product = require('../models/Product');
+const { logAudit } = require('../services/auditService');
 
 const populate = (q) => q
   .populate('customerId', 'companyName customerCode branchName branchCode customerType')
@@ -37,6 +38,23 @@ exports.create = async (req, res) => {
 
     const populated = await populate(ClientRateCard.findById(rateCard._id));
     res.status(201).json({ success: true, data: populated });
+
+    // Audit: rate card created — resolve root customerId for branch customers
+    const isBranch = customer.customerType === 'branch';
+    const auditCustomerId = isBranch ? (customer.parentCustomerId || customer.mainAdminId || customer._id) : customer._id;
+    const auditBranchId = isBranch ? customer._id : null;
+    logAudit({
+      customerId: auditCustomerId,
+      branchId: auditBranchId,
+      actor: req.user,
+      category: 'rate_card',
+      action: 'rate_card.created',
+      description: `Client rate card created for ${customer.companyName} — product: ${product.name}, price: ₹${req.body.basePrice}, valid ${req.body.validFrom} to ${req.body.validTo}`,
+      entityType: 'rate_card',
+      entityId: rateCard._id,
+      entityRef: product.sku || product.name,
+      metadata: { productName: product.name, basePrice: req.body.basePrice, validFrom: req.body.validFrom, validTo: req.body.validTo }
+    });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
@@ -107,6 +125,30 @@ exports.remove = async (req, res) => {
     const rateCard = await ClientRateCard.findByIdAndDelete(req.params.id);
     if (!rateCard) return res.status(404).json({ success: false, error: 'Rate card not found' });
     res.json({ success: true, message: 'Rate card deleted' });
+
+    // Audit: rate card deleted — resolve root customerId for branch customers
+    const rcRawCustomerId = rateCard.customerId?._id || rateCard.customerId;
+    if (rcRawCustomerId) {
+      let auditCustomerId = rcRawCustomerId;
+      let auditBranchId = null;
+      try {
+        const rcCustomer = await Customer.findById(rcRawCustomerId).select('customerType parentCustomerId mainAdminId');
+        if (rcCustomer?.customerType === 'branch') {
+          auditCustomerId = rcCustomer.parentCustomerId || rcCustomer.mainAdminId || rcRawCustomerId;
+          auditBranchId = rcRawCustomerId;
+        }
+      } catch { /* non-fatal */ }
+      logAudit({
+        customerId: auditCustomerId,
+        branchId: auditBranchId,
+        actor: req.user,
+        category: 'rate_card',
+        action: 'rate_card.deleted',
+        description: `Client rate card deleted`,
+        entityType: 'rate_card',
+        entityId: rateCard._id
+      });
+    }
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -222,6 +264,23 @@ exports.bulkCreate = async (req, res) => {
     }
 
     res.status(201).json({ success: true, created, skipped });
+
+    // Audit: bulk rate cards created
+    if (created.length > 0) {
+      const isBranch = customer.customerType === 'branch';
+      const auditCustomerId = isBranch ? (customer.parentCustomerId || customer.mainAdminId || customer._id) : customer._id;
+      const auditBranchId = isBranch ? customer._id : null;
+      logAudit({
+        customerId: auditCustomerId,
+        branchId: auditBranchId,
+        actor: req.user,
+        category: 'rate_card',
+        action: 'rate_card.created',
+        description: `${created.length} client rate card${created.length > 1 ? 's' : ''} created for ${customer.companyName} — valid ${validFrom} to ${validTo}${skipped.length > 0 ? `, ${skipped.length} skipped` : ''}`,
+        entityType: 'rate_card',
+        metadata: { count: created.length, skipped: skipped.length, validFrom, validTo }
+      });
+    }
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }

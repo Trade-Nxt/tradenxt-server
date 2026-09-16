@@ -6,6 +6,7 @@ const Invoice = require('../models/Invoice');
 const mongoose = require('mongoose');
 const { getOrCreateWallet } = require('./walletController');
 const { upload, uploadToS3 } = require('../services/s3Storage');
+const { logAudit } = require('../services/auditService');
 
 exports.uploadMiddleware = upload.single('proof');
 
@@ -134,6 +135,53 @@ exports.markClientPaidWithProof = async (req, res) => {
       );
     }
 
+    // Audit: consolidated invoice paid
+    const consolidatedInvoice = await Invoice.findById(payment.consolidatedInvoiceId).select('invoiceNumber');
+    if (payment.customerId && consolidatedInvoice) {
+      logAudit({
+        customerId: payment.customerId,
+        branchId: payment.branchId || null,
+        actor: req.user,
+        category: 'invoice',
+        action: 'invoice.paid',
+        description: `Consolidated invoice ${consolidatedInvoice.invoiceNumber} marked paid — ₹${payment.totalDue.toLocaleString()} (with proof)`,
+        entityType: 'invoice',
+        entityId: consolidatedInvoice._id,
+        entityRef: consolidatedInvoice.invoiceNumber,
+        metadata: { paymentNumber: payment.paymentNumber, totalDue: payment.totalDue, orderCount: payment.orderIds?.length || 0 }
+      });
+      if (payment.orderIds?.length > 0) {
+        logAudit({
+          customerId: payment.customerId,
+          branchId: payment.branchId || null,
+          actor: req.user,
+          category: 'invoice',
+          action: 'invoice.paid',
+          description: `${payment.orderIds.length} single invoice${payment.orderIds.length > 1 ? 's' : ''} marked paid under ${consolidatedInvoice.invoiceNumber}`,
+          entityType: 'invoice',
+          entityId: consolidatedInvoice._id,
+          entityRef: consolidatedInvoice.invoiceNumber,
+          metadata: { paymentNumber: payment.paymentNumber, orderCount: payment.orderIds.length }
+        });
+      }
+    }
+
+    // Audit: payment paid (with proof)
+    if (payment.customerId) {
+      logAudit({
+        customerId: payment.customerId,
+        branchId: payment.branchId || null,
+        actor: req.user,
+        category: 'payment',
+        action: 'payment.paid',
+        description: `Payment ${payment.paymentNumber} marked as paid (with proof) — ₹${payment.totalDue.toLocaleString()}`,
+        entityType: 'payment',
+        entityId: payment._id,
+        entityRef: payment.paymentNumber,
+        metadata: { totalDue: payment.totalDue, paymentReference: payment.paymentReference, withProof: true }
+      });
+    }
+
     res.json({ success: true, data: payment });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -208,6 +256,53 @@ exports.markClientPaid = async (req, res) => {
         { invoiceType: 'single', orderId: { $in: payment.orderIds }, isVendorInvoice: { $ne: true } },
         { status: 'paid', paidAt }
       );
+    }
+
+    // Audit: consolidated invoice paid
+    const consolidatedInvoice = await Invoice.findById(payment.consolidatedInvoiceId).select('invoiceNumber');
+    if (payment.customerId && consolidatedInvoice) {
+      logAudit({
+        customerId: payment.customerId,
+        branchId: payment.branchId || null,
+        actor: req.user,
+        category: 'invoice',
+        action: 'invoice.paid',
+        description: `Consolidated invoice ${consolidatedInvoice.invoiceNumber} marked paid — ₹${payment.totalDue.toLocaleString()}${isAdmin ? ' (admin recorded)' : ' (wallet debit)'}`,
+        entityType: 'invoice',
+        entityId: consolidatedInvoice._id,
+        entityRef: consolidatedInvoice.invoiceNumber,
+        metadata: { paymentNumber: payment.paymentNumber, totalDue: payment.totalDue, orderCount: payment.orderIds?.length || 0, method: isAdmin ? 'admin' : 'wallet' }
+      });
+      if (payment.orderIds?.length > 0) {
+        logAudit({
+          customerId: payment.customerId,
+          branchId: payment.branchId || null,
+          actor: req.user,
+          category: 'invoice',
+          action: 'invoice.paid',
+          description: `${payment.orderIds.length} single invoice${payment.orderIds.length > 1 ? 's' : ''} marked paid under ${consolidatedInvoice.invoiceNumber}`,
+          entityType: 'invoice',
+          entityId: consolidatedInvoice._id,
+          entityRef: consolidatedInvoice.invoiceNumber,
+          metadata: { paymentNumber: payment.paymentNumber, orderCount: payment.orderIds.length }
+        });
+      }
+    }
+
+    // Audit: payment paid
+    if (payment.customerId) {
+      logAudit({
+        customerId: payment.customerId,
+        branchId: payment.branchId || null,
+        actor: req.user,
+        category: 'payment',
+        action: 'payment.paid',
+        description: `Payment ${payment.paymentNumber} marked as paid — ₹${payment.totalDue.toLocaleString()}${isAdmin ? ' (admin recorded)' : ' (wallet debit)'}`,
+        entityType: 'payment',
+        entityId: payment._id,
+        entityRef: payment.paymentNumber,
+        metadata: { totalDue: payment.totalDue, paymentReference: payment.paymentReference, method: isAdmin ? 'admin' : 'wallet' }
+      });
     }
 
     res.json({ success: true, data: payment });
