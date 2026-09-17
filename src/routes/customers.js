@@ -92,6 +92,21 @@ router.get('/:id',
   getCustomer
 );
 
+// Challan white-label branding — must be before generic /:id sub-routes
+router.get('/:customerId/challan-branding',
+  authorize([USER_ROLES.SUPER_ADMIN]),
+  getChallanBranding
+);
+router.put('/:customerId/challan-branding',
+  authorize([USER_ROLES.SUPER_ADMIN]),
+  upload.single('logo'),
+  putChallanBranding
+);
+router.get('/:customerId/challan-branding-status',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
+  getChallanBrandingStatus
+);
+
 router.put('/:id', 
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   updateCustomer
@@ -164,23 +179,6 @@ router.post('/:id/logo',
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
   upload.single('logo'),
   uploadLogo
-);
-
-// Challan white-label branding — super_admin only
-router.get('/:customerId/challan-branding',
-  authorize([USER_ROLES.SUPER_ADMIN]),
-  getChallanBranding
-);
-router.put('/:customerId/challan-branding',
-  authorize([USER_ROLES.SUPER_ADMIN]),
-  upload.single('logo'),
-  putChallanBranding
-);
-
-// Challan branding status — customer's own roles (narrow, no profile details)
-router.get('/:customerId/challan-branding-status',
-  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
-  getChallanBrandingStatus
 );
 
 // Branch Management
