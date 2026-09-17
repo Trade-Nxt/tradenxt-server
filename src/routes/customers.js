@@ -17,6 +17,7 @@ const {
   toggleBYV,
   uploadLogo
 } = require('../controllers/customerController');
+const { getChallanBranding, putChallanBranding, getChallanBrandingStatus } = require('../controllers/challanBrandingController');
 const {
   createBranch,
   getBranches,
@@ -163,6 +164,23 @@ router.post('/:id/logo',
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
   upload.single('logo'),
   uploadLogo
+);
+
+// Challan white-label branding — super_admin only
+router.get('/:customerId/challan-branding',
+  authorize([USER_ROLES.SUPER_ADMIN]),
+  getChallanBranding
+);
+router.put('/:customerId/challan-branding',
+  authorize([USER_ROLES.SUPER_ADMIN]),
+  upload.single('logo'),
+  putChallanBranding
+);
+
+// Challan branding status — customer's own roles (narrow, no profile details)
+router.get('/:customerId/challan-branding-status',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
+  getChallanBrandingStatus
 );
 
 // Branch Management

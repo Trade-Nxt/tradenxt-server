@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const PricingEngine = require('../services/pricingEngine');
@@ -304,6 +305,18 @@ const createOrder = async (req, res) => {
       customerId = req.user.customerId?._id || req.user.customerId || null;
     }
 
+    // Branded-customer validation: deliveryRecipientName required when useCustomBranding === true
+    const ChallanBrandingProfile = require('../models/ChallanBrandingProfile');
+    const brandingCheck = customerId
+      ? await ChallanBrandingProfile.findOne({ customerId }).select('useCustomBranding').lean()
+      : null;
+    if (brandingCheck?.useCustomBranding === true) {
+      const recipientName = req.body.deliveryRecipientName;
+      if (!recipientName || !String(recipientName).trim()) {
+        return res.status(400).json({ error: 'deliveryRecipientName is required for branded customers' });
+      }
+    }
+
     // Fetch products and calculate pricing
     const CustomerProductCatalog = require('../models/CustomerProductCatalog');
     const ClientRateCard = require('../models/ClientRateCard');
@@ -446,7 +459,8 @@ const createOrder = async (req, res) => {
         grandTotal: grandTotal
       },
       budgetCheck,
-      status: ORDER_STATUS.DRAFT
+      status: ORDER_STATUS.DRAFT,
+      ...(req.body.deliveryRecipientName ? { deliveryRecipientName: String(req.body.deliveryRecipientName).trim() } : {})
     };
 
     if (purchaseOrderNumber) {
@@ -549,6 +563,154 @@ const createOrder = async (req, res) => {
 
   } catch (error) {
     res.status(400).json({ error: error.message });
+  }
+};
+
+const exportOrdersExcel = async (req, res) => {
+  try {
+    const ExcelJS = require('exceljs');
+    const { status, customerId, startDate, endDate } = req.query;
+
+    const query = { parentOrderId: null };
+    if (status) query.status = status === 'pending' ? 'pending_approval' : status;
+    if (customerId) query.customerId = customerId;
+    if (startDate || endDate) {
+      query.createdAt = {};
+      if (startDate) query.createdAt.$gte = new Date(startDate);
+      if (endDate)   query.createdAt.$lte = new Date(endDate);
+    }
+
+    const orders = await Order.find(query)
+      .populate('customerId', 'companyName customerCode')
+      .populate('branchId',   'branchName branchCode')
+      .populate('items.productId', 'name sku')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Manually populate placedBy — skips invalid ObjectIds like the hardcoded 'admin' string
+    const User = require('../models/User');
+    const placedByIds = [...new Set(
+      orders.map(o => o.placedBy).filter(id => id && mongoose.isValidObjectId(id))
+    )];
+    const placedByUsers = placedByIds.length
+      ? await User.find({ _id: { $in: placedByIds } }).select('firstName lastName email role').lean()
+      : [];
+    const placedByMap = {};
+    placedByUsers.forEach(u => { placedByMap[u._id.toString()] = u; });
+    orders.forEach(o => {
+      if (o.placedBy && mongoose.isValidObjectId(o.placedBy)) {
+        o.placedBy = placedByMap[o.placedBy.toString()] || o.placedBy;
+      }
+    });
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'TradeNXT';
+    const ws = wb.addWorksheet('Orders');
+
+    ws.columns = [
+      { header: 'Order Number',        key: 'orderNumber',        width: 26 },
+      { header: 'Order Date',          key: 'orderDate',          width: 14 },
+      { header: 'Order Type',          key: 'orderType',          width: 12 },
+      { header: 'Status',              key: 'status',             width: 18 },
+      { header: 'Approval Status',     key: 'approvalStatus',     width: 16 },
+      { header: 'Company',             key: 'company',            width: 28 },
+      { header: 'Branch',              key: 'branch',             width: 20 },
+      { header: 'Placed By',           key: 'placedBy',           width: 22 },
+      { header: 'Placer Email',        key: 'placerEmail',        width: 28 },
+      { header: 'Placer Role',         key: 'placerRole',         width: 16 },
+      { header: 'Items Summary',       key: 'itemsSummary',       width: 48 },
+      { header: 'Item Count',          key: 'itemCount',          width: 12 },
+      { header: 'Subtotal (₹)',        key: 'subtotal',           width: 14 },
+      { header: 'Total Discount (₹)',  key: 'totalDiscount',      width: 16 },
+      { header: 'Taxable Amount (₹)',  key: 'taxableAmount',      width: 16 },
+      { header: 'GST Total (₹)',       key: 'gstTotal',           width: 14 },
+      { header: 'Grand Total (₹)',     key: 'grandTotal',         width: 14 },
+      { header: 'Shipping Address',    key: 'shippingAddress',    width: 40 },
+      { header: 'Shipping City',       key: 'shippingCity',       width: 16 },
+      { header: 'Shipping State',      key: 'shippingState',      width: 16 },
+      { header: 'Shipping Pincode',    key: 'shippingPincode',    width: 14 },
+      { header: 'GSTIN',               key: 'gstin',              width: 20 },
+      { header: 'Delivery Recipient',  key: 'deliveryRecipient',  width: 28 },
+      { header: 'Assigned Vendor',     key: 'assignedVendor',     width: 24 },
+      { header: 'Challan Number',      key: 'challanNumber',      width: 22 },
+      { header: 'Invoice Status',      key: 'invoiceStatus',      width: 16 },
+      { header: 'PO Number',           key: 'poNumber',           width: 18 },
+      { header: 'Created At',          key: 'createdAt',          width: 20 },
+      { header: 'Updated At',          key: 'updatedAt',          width: 20 },
+    ];
+
+    // Style header row
+    const headerRow = ws.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
+    headerRow.height = 20;
+
+    for (const order of orders) {
+      const sa = order.shippingAddress || {};
+      let itemsSummary;
+      if (order.orderType === 'adhoc') {
+        const ad = order.adhocDetails || {};
+        itemsSummary = `${ad.itemName || 'Ad-Hoc'} x${ad.quantity || 1} ${ad.unit || ''}`;
+      } else {
+        itemsSummary = (order.items || []).map(i => {
+          const name = i.productId?.name || i.name || 'Product';
+          return `${name} x${i.quantity}`;
+        }).join(', ');
+      }
+
+      ws.addRow({
+        orderNumber:       order.orderNumber || '',
+        orderDate:         order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN') : '',
+        orderType:         order.orderType === 'adhoc' ? 'Ad-Hoc' : 'Catalogue',
+        status:            order.status || '',
+        approvalStatus:    order.approvalStatus || '',
+        company:           order.customerId?.companyName || '',
+        branch:            order.branchId?.branchName   || 'HQ',
+        placedBy:          order.placedBy ? `${order.placedBy.firstName || ''} ${order.placedBy.lastName || ''}`.trim() : '',
+        placerEmail:       order.placedBy?.email || '',
+        placerRole:        order.placedBy?.role  || '',
+        itemsSummary,
+        itemCount:         order.orderType === 'adhoc' ? (order.adhocDetails?.quantity || 1) : (order.items?.length || 0),
+        subtotal:          order.totals?.subtotal      || 0,
+        totalDiscount:     order.totals?.totalDiscount || 0,
+        taxableAmount:     order.totals?.taxableAmount || 0,
+        gstTotal:          order.totals?.gstTotal      || 0,
+        grandTotal:        order.totals?.grandTotal    || 0,
+        shippingAddress:   [sa.addressLine1, sa.addressLine2].filter(Boolean).join(', '),
+        shippingCity:      sa.city    || '',
+        shippingState:     sa.state   || '',
+        shippingPincode:   sa.pincode || '',
+        gstin:             order.branchGstin || '',
+        deliveryRecipient: order.deliveryRecipientName || '',
+        assignedVendor:    order.assignedVendorName || (order.vendors?.[0]?.vendorName) || '',
+        challanNumber:     order.deliveryChallanNumber || '',
+        invoiceStatus:     order.invoiceStatus || '',
+        poNumber:          order.purchaseOrder?.number || '',
+        createdAt:         order.createdAt ? new Date(order.createdAt).toLocaleString('en-IN') : '',
+        updatedAt:         order.updatedAt ? new Date(order.updatedAt).toLocaleString('en-IN') : '',
+      });
+    }
+
+    // Zebra-stripe data rows
+    ws.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return;
+      if (rowNumber % 2 === 0) {
+        row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      }
+      row.alignment = { vertical: 'middle', wrapText: false };
+    });
+
+    // Freeze header row
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+
+    const fileName = `orders-${new Date().toISOString().split('T')[0]}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    await wb.xlsx.write(res);
+    res.end();
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 };
 
@@ -1642,5 +1804,6 @@ module.exports = {
   validateCartItems,
   quotePrice,
   uploadAdhocImage,
-  approveQuote
+  approveQuote,
+  exportOrdersExcel
 };

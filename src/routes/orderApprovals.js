@@ -9,7 +9,7 @@ const {
 } = require('../controllers/orderApprovalController');
 
 // All routes require authentication
-router.use(authenticate);
+router.use('/orders', authenticate);
 
 // Central admin routes
 router.get('/orders/pending-approval', isCentralAdmin, getPendingApprovalOrders);

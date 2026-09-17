@@ -359,6 +359,10 @@ const orderSchema = new mongoose.Schema({
   budgetDeducted: {
     type: Boolean,
     default: false
+  },
+  deliveryRecipientName: {
+    type: String,
+    default: null
   }
 }, {
   timestamps: true

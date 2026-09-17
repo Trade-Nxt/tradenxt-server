@@ -13,6 +13,7 @@ const { logger } = require('../middleware/errorHandler');
 const { recalculateVendorScore } = require('./vendorScoringService');
 const { generateInvoiceForOrder } = require('./autoInvoiceService');
 const { createPaymentRecordsOnDelivery } = require('./paymentService');
+const { generateChallanForOrder } = require('./deliveryChallanService');
 
 /**
  * Create VendorOrder(s) from order.vendors[] assignments.
@@ -642,6 +643,15 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
             error: emailErr.message,
           });
         }
+      }
+    }
+
+    // Generate DC when order reaches dispatched (main order becomes 'shipped')
+    if (status === 'dispatched' && order) {
+      try {
+        await generateChallanForOrder(order, updatedBy || vendorId);
+      } catch (dcErr) {
+        logger.error('DC generation failed (non-fatal)', { orderId: order._id, error: dcErr.message });
       }
     }
 

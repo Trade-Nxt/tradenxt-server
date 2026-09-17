@@ -17,13 +17,16 @@ const {
 } = require('../controllers/budgetController');
 
 // All routes require authentication
-router.use(authenticate);
+router.use('/budgets', authenticate);
+router.use('/budget-requests', authenticate);
 
 // Apply branch data filtering for branch admins
-router.use(filterBranchData);
+router.use('/budgets', filterBranchData);
+router.use('/budget-requests', filterBranchData);
 
 // Prevent cross-branch access
-router.use(preventCrossBranchAccess);
+router.use('/budgets', preventCrossBranchAccess);
+router.use('/budget-requests', preventCrossBranchAccess);
 
 // Middleware: block branch central admins (central_admin with a branchId)
 const blockBranchCentralAdmin = (req, res, next) => {

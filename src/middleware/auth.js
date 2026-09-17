@@ -399,6 +399,17 @@ const blockBranchAdmin = (req, res, next) => {
   next();
 };
 
+// Scoped variant: reads token from Authorization header OR ?token= query param.
+// Used ONLY on GET /challans/:id/pdf so the iframe src URL works without custom headers.
+// Do NOT use this on any other route — query-param tokens appear in server logs.
+const authenticateWithQueryToken = async (req, res, next) => {
+  // Temporarily inject header-style token from query so the shared authenticate logic works
+  if (!req.headers.authorization && req.query.token) {
+    req.headers.authorization = `Bearer ${req.query.token}`;
+  }
+  return authenticate(req, res, next);
+};
+
 module.exports = {
   authenticate,
   authorize,
@@ -413,5 +424,6 @@ module.exports = {
   filterBranchData,
   preventCrossBranchAccess,
   requireBYVEnabled,
-  blockBranchAdmin
+  blockBranchAdmin,
+  authenticateWithQueryToken
 };
