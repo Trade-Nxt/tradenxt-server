@@ -5,6 +5,7 @@ const { executeTool, getToolConfig } = require('./tools');
 const AWS_REGION = process.env.CHATBOT_AWS_REGION || process.env.AWS_REGION || 'us-east-1';
 const MODEL_ID = process.env.BEDROCK_MODEL_ID || 'apac.anthropic.claude-3-5-sonnet-20240620-v1:0';
 const MAX_TOOL_ITERATIONS = 10;
+const MAX_HISTORY = 40;
 
 let bedrock = null;
 function getBedrockClient() {
@@ -31,7 +32,6 @@ async function chat(message, token, conversationId) {
   try {
     response = await invokeConverse(messages, toolConfig);
   } catch (err) {
-    // Remove the user message we just added so conversation stays clean
     messages.pop();
     throw err;
   }
@@ -41,7 +41,11 @@ async function chat(message, token, conversationId) {
   while (response.stopReason === 'tool_use' && iterations < MAX_TOOL_ITERATIONS) {
     iterations++;
     const assistantContent = response.output.message.content;
+    // Track how many messages we push in this iteration so we can roll back on error
+    const pushedThisIteration = [];
+
     messages.push({ role: 'assistant', content: assistantContent });
+    pushedThisIteration.push(1);
 
     const toolResults = [];
     for (const block of assistantContent) {
@@ -57,7 +61,16 @@ async function chat(message, token, conversationId) {
     }
 
     messages.push({ role: 'user', content: toolResults });
-    response = await invokeConverse(messages, toolConfig);
+    pushedThisIteration.push(1);
+
+    try {
+      response = await invokeConverse(messages, toolConfig);
+    } catch (err) {
+      // FIX (Bug 2): Roll back the assistant + toolResult messages pushed this iteration
+      // so the conversation history stays valid for future calls
+      messages.splice(messages.length - pushedThisIteration.length, pushedThisIteration.length);
+      throw err;
+    }
   }
 
   // Extract final text
@@ -68,9 +81,18 @@ async function chat(message, token, conversationId) {
   }
   messages.push({ role: 'assistant', content: assistantContent });
 
-  // Keep history manageable
-  if (messages.length > 40) {
-    conversations[conversationId] = messages.slice(-40);
+  // FIX (Bug 1): Trim history to MAX_HISTORY but never cut mid-tool-exchange.
+  // Walk forward from the naive slice point until we land on a plain user text message
+  // (i.e. the start of a real user turn, not a toolResult turn).
+  if (messages.length > MAX_HISTORY) {
+    let start = messages.length - MAX_HISTORY;
+    while (start < messages.length) {
+      const msg = messages[start];
+      const isPlainUserTurn = msg.role === 'user' && Array.isArray(msg.content) && msg.content[0]?.text;
+      if (isPlainUserTurn) break;
+      start++;
+    }
+    conversations[conversationId] = messages.slice(start);
   }
 
   return { reply: finalText, conversation_id: conversationId };
