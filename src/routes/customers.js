@@ -38,6 +38,19 @@ const { USER_ROLES } = require('../config/constants');
 
 const router = express.Router();
 
+// Self-service: any authenticated client user can get their own branding status
+router.get('/my-branding-status', authenticate, async (req, res) => {
+  try {
+    const rawCid = req.user.customerId;
+    const customerId = (rawCid?._id ?? rawCid)?.toString() || null;
+    if (!customerId) return res.json({ useCustomBranding: false });
+    const profile = await ChallanBrandingProfile.findOne({ customerId }).select('useCustomBranding').lean();
+    res.json({ useCustomBranding: profile?.useCustomBranding === true });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // Self-service: any authenticated client user can get their own addresses
 router.get('/my-addresses', authenticate, async (req, res) => {
   try {
