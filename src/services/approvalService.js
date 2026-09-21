@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const Customer = require('../models/Customer');
 const { APPROVAL_STATUS, ORDER_STATUS } = require('../config/constants');
+const { logAudit } = require('./auditService');
 
 class ApprovalService {
   static async determineApprovals(order, placedByUser = null) {
@@ -207,6 +208,27 @@ class ApprovalService {
       }
 
       await order.save({ validateModifiedOnly: true });
+
+      // Audit: order approval/rejection
+      const auditCustomerId = order.customerId?._id || order.customerId;
+      if (auditCustomerId) {
+        const isApproved = action === APPROVAL_STATUS.APPROVED;
+        const isFullyApproved = isApproved && order.status === ORDER_STATUS.APPROVED;
+        logAudit({
+          customerId: auditCustomerId,
+          branchId: order.branchId || null,
+          actor: { id: approverId?.toString(), name: approver.firstName ? `${approver.firstName} ${approver.lastName || ''}`.trim() : 'Admin', role: approverRole, email: approver.email || null },
+          category: 'approval',
+          action: isApproved ? 'order.approved' : 'order.rejected',
+          description: isApproved
+            ? (isFullyApproved ? `Order ${order.orderNumber} fully approved by ${approverRole.replace('_', ' ')}` : `Order ${order.orderNumber} approved at level ${order.approvals[approvalIndex]?.level} by ${approverRole.replace('_', ' ')} — awaiting further approval`)
+            : `Order ${order.orderNumber} rejected by ${approverRole.replace('_', ' ')}${comments ? ` — ${comments}` : ''}`,
+          entityType: 'order',
+          entityId: order._id,
+          entityRef: order.orderNumber,
+          metadata: { approverRole, level: order.approvals[approvalIndex]?.level, comments: comments || null, fullyApproved: isFullyApproved }
+        });
+      }
 
       // Send notification to order placer on approval/rejection
       try {

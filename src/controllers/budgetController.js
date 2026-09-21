@@ -1,6 +1,7 @@
 const Budget = require('../models/Budget');
 const Customer = require('../models/Customer');
 const BudgetEnhancementRequest = require('../models/BudgetEnhancementRequest');
+const { logAudit } = require('../services/auditService');
 
 // Allocate budget to branch
 const allocateBranchBudget = async (req, res) => {
@@ -47,6 +48,19 @@ const allocateBranchBudget = async (req, res) => {
     res.status(201).json({
       message: 'Budget allocated successfully',
       budget
+    });
+
+    // Audit: budget created
+    logAudit({
+      customerId: branch.mainAdminId,
+      branchId: branch._id,
+      actor: req.user,
+      category: 'budget',
+      action: 'budget.created',
+      description: `Budget of ₹${allocatedAmount.toLocaleString()} allocated to branch "${branch.branchName || branch.companyName}"`,
+      entityType: 'budget',
+      entityId: budget._id,
+      metadata: { allocatedAmount, period: period || 'monthly' }
     });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -321,6 +335,19 @@ const updateBranchBudget = async (req, res) => {
       message: 'Budget updated successfully',
       budget
     });
+
+    // Audit: budget updated
+    logAudit({
+      customerId: budget.customerId,
+      branchId: budget.branchId || null,
+      actor: req.user,
+      category: 'budget',
+      action: 'budget.updated',
+      description: `Budget updated for branch — new allocation: ₹${allocatedAmount.toLocaleString()}`,
+      entityType: 'budget',
+      entityId: budget._id,
+      metadata: { allocatedAmount, period: period || null }
+    });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -482,6 +509,25 @@ const reviewBudgetEnhancementRequest = async (req, res) => {
       message: `Budget enhancement request ${status} successfully`,
       request: populatedRequest
     });
+
+    // Audit: budget enhancement request reviewed
+    const auditCustomerId = request.customerId?._id || request.customerId;
+    if (auditCustomerId) {
+      logAudit({
+        customerId: auditCustomerId,
+        branchId: request.branchId || null,
+        actor: req.user,
+        category: 'budget',
+        action: status === 'approved' ? 'budget.updated' : 'budget.rejected',
+        description: status === 'approved'
+          ? `Budget enhancement request approved — ₹${request.metadata?.approvedAmount?.toLocaleString() || request.requestedAmount?.toLocaleString()} added to branch budget`
+          : `Budget enhancement request rejected — reason: ${reviewComments || 'No reason provided'}`,
+        entityType: 'budget',
+        entityId: request._id,
+        metadata: { requestedAmount: request.requestedAmount, approvedAmount: request.metadata?.approvedAmount || null, reviewComments: reviewComments || null },
+        status: status === 'approved' ? 'success' : 'failed'
+      });
+    }
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -523,6 +569,20 @@ const allocateHQBudget = async (req, res) => {
       if (endDate) budget.endDate = new Date(endDate);
       if (notes) budget.metadata.notes = notes;
       await budget.save();
+
+      // Audit: HQ budget updated
+      logAudit({
+        customerId,
+        branchId: null,
+        actor: req.user,
+        category: 'budget',
+        action: 'budget.updated',
+        description: `HQ budget updated — new allocation: ₹${allocatedAmount.toLocaleString()}`,
+        entityType: 'budget',
+        entityId: budget._id,
+        metadata: { allocatedAmount, period: period || null }
+      });
+
       return res.json({ message: 'HQ budget updated successfully', budget });
     }
 
@@ -543,6 +603,19 @@ const allocateHQBudget = async (req, res) => {
 
     await budget.save();
     res.status(201).json({ message: 'HQ budget allocated successfully', budget });
+
+    // Audit: HQ budget created
+    logAudit({
+      customerId,
+      branchId: null,
+      actor: req.user,
+      category: 'budget',
+      action: 'budget.created',
+      description: `HQ budget of ₹${allocatedAmount.toLocaleString()} allocated`,
+      entityType: 'budget',
+      entityId: budget._id,
+      metadata: { allocatedAmount, period: period || 'monthly' }
+    });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }

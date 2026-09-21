@@ -17,6 +17,7 @@ const {
   toggleBYV,
   uploadLogo
 } = require('../controllers/customerController');
+const { getChallanBranding, putChallanBranding, getChallanBrandingStatus } = require('../controllers/challanBrandingController');
 const {
   createBranch,
   getBranches,
@@ -89,6 +90,21 @@ router.get('/',
 router.get('/:id', 
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   getCustomer
+);
+
+// Challan white-label branding — must be before generic /:id sub-routes
+router.get('/:customerId/challan-branding',
+  authorize([USER_ROLES.SUPER_ADMIN]),
+  getChallanBranding
+);
+router.put('/:customerId/challan-branding',
+  authorize([USER_ROLES.SUPER_ADMIN]),
+  upload.single('logo'),
+  putChallanBranding
+);
+router.get('/:customerId/challan-branding-status',
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN, USER_ROLES.BRANCH_ADMIN]),
+  getChallanBrandingStatus
 );
 
 router.put('/:id', 

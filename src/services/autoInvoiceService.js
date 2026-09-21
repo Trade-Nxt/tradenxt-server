@@ -5,6 +5,7 @@ const InvoiceSetting = require('../models/InvoiceSetting');
 const Product = require('../models/Product');
 const DeliveryChallan = require('../models/DeliveryChallan');
 const PaymentCycle = require('../models/PaymentCycle');
+const { logAudit } = require('./auditService');
 
 const TERMS_DAYS = { 'Net 15': 15, 'Net 30': 30, 'Net 45': 45, 'Net 60': 60, 'Immediate': 0 };
 
@@ -141,6 +142,23 @@ async function generateInvoiceForOrder(order, generatedByUserId, asOf) {
 
   console.log(`Auto-generated single invoice ${invoice.invoiceNumber} for order ${order.orderNumber}`);
 
+  // Audit: invoice generated
+  const invoiceCustomerId = order.customerId?._id || order.customerId;
+  if (invoiceCustomerId) {
+    logAudit({
+      customerId: invoiceCustomerId,
+      branchId: order.branchId || null,
+      actor: { id: generatedByUserId?.toString(), name: 'System', role: 'system' },
+      category: 'invoice',
+      action: 'invoice.generated',
+      description: `Invoice ${invoice.invoiceNumber} generated for order ${order.orderNumber} — ₹${grandTotal.toLocaleString()}`,
+      entityType: 'invoice',
+      entityId: invoice._id,
+      entityRef: invoice.invoiceNumber,
+      metadata: { orderNumber: order.orderNumber, grandTotal, paymentTerms }
+    });
+  }
+
   // Immediate terms: each order is its own closed cycle — always a fresh consolidated invoice.
   // Net terms: find the open cycle for this billing entity and merge into it.
   // In both cases, after the consolidated invoice is upserted, sync the single invoice's
@@ -201,6 +219,20 @@ async function createImmediateConsolidatedInvoice({ invoice, order, items, subto
 
     // Sync single invoice dueDate to match consolidated (both are delivery date for Immediate)
     await Invoice.updateOne({ _id: invoice._id }, { dueDate: consolidated.dueDate });
+
+    // Audit: consolidated invoice created
+    logAudit({
+      customerId: hqId,
+      branchId: branchId || null,
+      actor: { id: generatedByUserId?.toString(), name: 'System', role: 'system' },
+      category: 'invoice',
+      action: 'invoice.consolidated',
+      description: `Consolidated invoice ${consolidated.invoiceNumber} created for 1 order — ₹${grandTotal.toLocaleString()} (immediate)`,
+      entityType: 'invoice',
+      entityId: consolidated._id,
+      entityRef: consolidated.invoiceNumber,
+      metadata: { orderNumber: order.orderNumber, grandTotal, paymentTerms }
+    });
 
     // Trigger payment immediately since dueDate <= now
     try {
@@ -269,6 +301,20 @@ async function upsertConsolidatedInvoice({ invoice, order, items, subtotal, tota
         };
         existing.notes = `Consolidated invoice · ${existing.orderIds.length} orders`;
         await existing.save();
+
+        // Audit: order added to existing consolidated invoice
+        logAudit({
+          customerId: hqId,
+          branchId: branchId || null,
+          actor: { id: generatedByUserId?.toString(), name: 'System', role: 'system' },
+          category: 'invoice',
+          action: 'invoice.consolidated',
+          description: `Order ${order.orderNumber} added to consolidated invoice ${existing.invoiceNumber} — new total ₹${existing.amount.toLocaleString()} (${existing.orderIds.length} orders)`,
+          entityType: 'invoice',
+          entityId: existing._id,
+          entityRef: existing.invoiceNumber,
+          metadata: { orderNumber: order.orderNumber, grandTotal, runningTotal: existing.amount, orderCount: existing.orderIds.length, paymentTerms }
+        });
       }
 
       // Always sync single invoice dueDate to the consolidated cycle's dueDate
@@ -325,6 +371,20 @@ async function upsertConsolidatedInvoice({ invoice, order, items, subtotal, tota
 
       // Sync single invoice dueDate to match this new consolidated cycle's dueDate
       await Invoice.updateOne({ _id: invoice._id }, { dueDate: consolidated.dueDate });
+
+      // Audit: new consolidated invoice created
+      logAudit({
+        customerId: hqId,
+        branchId: branchId || null,
+        actor: { id: generatedByUserId?.toString(), name: 'System', role: 'system' },
+        category: 'invoice',
+        action: 'invoice.consolidated',
+        description: `Consolidated invoice ${consolidated.invoiceNumber} created for order ${order.orderNumber} — ₹${grandTotal.toLocaleString()} (${paymentTerms}, due ${consolidated.dueDate?.toLocaleDateString('en-IN')})`,
+        entityType: 'invoice',
+        entityId: consolidated._id,
+        entityRef: consolidated.invoiceNumber,
+        metadata: { orderNumber: order.orderNumber, grandTotal, paymentTerms, dueDate: consolidated.dueDate }
+      });
 
       console.log(`Created consolidated invoice ${consolidated.invoiceNumber} for order ${order.orderNumber} (GSTIN: ${gstin || 'none'})`);
     }

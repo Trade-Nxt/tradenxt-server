@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
+const { logAudit } = require('../services/auditService');
 
 const getUsers = async (req, res) => {
   try {
@@ -142,6 +143,32 @@ const createUser = async (req, res) => {
 
     await user.save();
 
+    // Audit: user created
+    const userCustomerId = effectiveCustomerId;
+    if (userCustomerId) {
+      // Resolve root client if branch user
+      let rootCustomerId = userCustomerId;
+      if (effectiveBranchId) {
+        try {
+          const Customer = require('../models/Customer');
+          const branch = await Customer.findById(effectiveBranchId).select('parentCustomerId');
+          if (branch?.parentCustomerId) rootCustomerId = branch.parentCustomerId;
+        } catch { /* non-fatal */ }
+      }
+      logAudit({
+        customerId: rootCustomerId,
+        branchId: effectiveBranchId || null,
+        actor: req.user,
+        category: 'user',
+        action: 'user.created',
+        description: `User ${firstName} ${lastName} (${userRole.replace('_', ' ')}) created in ${effectiveBranchId ? 'branch' : 'client'}`,
+        entityType: 'user',
+        entityId: user._id,
+        entityRef: user.email,
+        metadata: { role: userRole, email, canApproveOrders: canApproveOrders || false, canCreateBranches: canCreateBranches || false }
+      });
+    }
+
     res.status(201).json({
       message: 'User created successfully',
       user: {
@@ -183,6 +210,37 @@ const updateUser = async (req, res) => {
 
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Audit: user updated
+    const updatedCustomerId = user.customerId?._id || user.customerId;
+    if (updatedCustomerId) {
+      let rootCustomerId = updatedCustomerId;
+      if (user.branchId) {
+        try {
+          const Customer = require('../models/Customer');
+          const branch = await Customer.findById(user.branchId).select('parentCustomerId');
+          if (branch?.parentCustomerId) rootCustomerId = branch.parentCustomerId;
+        } catch { /* non-fatal */ }
+      }
+      const changedFields = Object.keys(rest).filter(k => k !== 'password');
+      if (password) changedFields.push('password');
+      if (contactNo !== undefined) changedFields.push('phone');
+      if (status !== undefined) changedFields.push('isActive');
+      logAudit({
+        customerId: rootCustomerId,
+        branchId: user.branchId || null,
+        actor: req.user,
+        category: 'user',
+        action: password ? 'user.password_changed' : 'user.updated',
+        description: password
+          ? `Password changed for user ${user.firstName} ${user.lastName}`
+          : `User ${user.firstName} ${user.lastName} updated — fields: ${changedFields.join(', ')}`,
+        entityType: 'user',
+        entityId: user._id,
+        entityRef: user.email,
+        metadata: { changedFields }
+      });
     }
 
     res.json({
