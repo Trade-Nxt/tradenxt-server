@@ -76,6 +76,16 @@ router.get('/public-list', async (req, res) => {
 // All routes require authentication
 router.use(authenticate);
 
+// Self-service: branding status — must be before /:id to avoid ObjectId cast error
+router.get('/my-branding-status', (req, res) => {
+  // Delegate to the same controller used by /:customerId/challan-branding-status
+  // but resolve customerId from the authenticated user instead of URL params
+  const rawCid = req.user.customerId;
+  req.params.customerId = (rawCid?._id ?? rawCid)?.toString() || '';
+  if (!req.params.customerId) return res.json({ useCustomBranding: false });
+  return getChallanBrandingStatus(req, res);
+});
+
 // Customer CRUD
 router.post('/', 
   authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.OPS_ADMIN]),
