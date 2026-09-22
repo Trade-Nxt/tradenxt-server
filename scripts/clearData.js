@@ -13,7 +13,7 @@ const run = async () => {
       console.log(`🗑  Dropped: ${col.collectionName}`);
     }
   }
-  console.log('✅ All collections cleared');
+  console.log('✅ All Collections Cleared');
 
   await User.create({
     email: 'admin@tradenxt.com',
