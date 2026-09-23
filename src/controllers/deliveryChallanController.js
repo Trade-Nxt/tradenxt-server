@@ -33,18 +33,22 @@ async function assertClientAccess(challan, req) {
 // Helper: attach branding profile to challan response when useCustomBranding is true
 async function attachBranding(challan, req) {
   const obj = challan.toObject ? challan.toObject() : challan;
-  const order = await Order.findById(obj.orderId?._id || obj.orderId).select('customerId branchId').lean();
-  const customerId = order?.customerId || order?.branchId || null;
+  // orderId is already populated with customerId, branchId, deliveryRecipientName
+  const populatedOrder = obj.orderId;
+  const customerId = populatedOrder?.customerId || populatedOrder?.branchId || null;
   if (!customerId) return obj;
   const profile = await ChallanBrandingProfile.findOne({ customerId }).lean();
-  if (profile?.useCustomBranding) obj.brandingProfile = profile;
+  if (profile?.useCustomBranding) {
+    obj.brandingProfile = profile;
+    obj.deliveryRecipientName = populatedOrder?.deliveryRecipientName || null;
+  }
   return obj;
 }
 
 exports.getChallanByOrder = async (req, res) => {
   try {
     const challan = await DeliveryChallan.findOne({ orderId: req.params.orderId })
-      .populate('orderId', 'orderNumber orderType status')
+      .populate('orderId', 'orderNumber orderType status customerId branchId deliveryRecipientName')
       .populate('invoiceId', 'invoiceNumber');
     if (!challan) return res.status(404).json({ success: false, message: 'No delivery challan found for this order' });
     await assertClientAccess(challan, req);
@@ -58,7 +62,7 @@ exports.getChallanByOrder = async (req, res) => {
 exports.getChallanById = async (req, res) => {
   try {
     const challan = await DeliveryChallan.findById(req.params.id)
-      .populate('orderId', 'orderNumber orderType status')
+      .populate('orderId', 'orderNumber orderType status customerId branchId deliveryRecipientName')
       .populate('invoiceId', 'invoiceNumber');
     if (!challan) return res.status(404).json({ success: false, message: 'Challan not found' });
     await assertClientAccess(challan, req);
