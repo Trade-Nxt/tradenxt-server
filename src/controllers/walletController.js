@@ -136,9 +136,25 @@ exports.getPendingApprovals = async (req, res) => {
 exports.approveTransaction = async (req, res) => {
   try {
     const { action, rejectionReason } = req.body;
-    const txn = await WalletTransaction.findById(req.params.id);
+    const txn = await WalletTransaction.findById(req.params.id)
+      .populate('walletId', 'ownerType ownerId branchId ownerName');
     if (!txn) return res.status(404).json({ success: false, error: 'Transaction not found' });
     if (txn.approvalStatus !== 'pending') return res.status(400).json({ success: false, error: 'Transaction not pending approval' });
+
+    const { logAudit } = require('../services/auditService');
+    const walletOwnerId = txn.walletId?.ownerId || null;
+    const walletBranchId = txn.walletId?.branchId || null;
+
+    // Resolve root customerId (ownerId is already root for client wallets per setClientWalletContext)
+    let auditCustomerId = walletOwnerId;
+    let auditBranchId = walletBranchId || null;
+    if (walletBranchId) {
+      try {
+        const Customer = require('../models/Customer');
+        const branch = await Customer.findById(walletBranchId).select('parentCustomerId');
+        if (branch?.parentCustomerId) auditCustomerId = branch.parentCustomerId;
+      } catch { /* non-fatal */ }
+    }
 
     if (action === 'approve') {
       txn.approvalStatus = 'approved';
@@ -156,6 +172,22 @@ exports.approveTransaction = async (req, res) => {
       await wallet.save();
 
       res.json({ success: true, data: txn });
+
+      // Audit: fund addition approved + wallet credited
+      if (auditCustomerId) {
+        logAudit({
+          customerId: auditCustomerId,
+          branchId: auditBranchId,
+          actor: req.user,
+          category: 'transaction',
+          action: 'wallet.funds_approved',
+          description: `Fund addition of ₹${txn.amount.toLocaleString('en-IN')} approved — wallet balance updated to ₹${txn.balanceAfter?.toLocaleString('en-IN')}`,
+          entityType: 'wallet',
+          entityId: txn.walletId?._id || txn.walletId,
+          entityRef: txn._id.toString(),
+          metadata: { amount: txn.amount, balanceAfter: txn.balanceAfter, approvedBy: req.user?.email }
+        });
+      }
     } else if (action === 'reject') {
       txn.approvalStatus = 'rejected';
       txn.rejectionReason = rejectionReason || 'Rejected by admin';
@@ -163,6 +195,23 @@ exports.approveTransaction = async (req, res) => {
       txn.approvedAt = new Date();
       await txn.save();
       res.json({ success: true, data: txn });
+
+      // Audit: fund addition rejected
+      if (auditCustomerId) {
+        logAudit({
+          customerId: auditCustomerId,
+          branchId: auditBranchId,
+          actor: req.user,
+          category: 'transaction',
+          action: 'wallet.funds_rejected',
+          description: `Fund addition of ₹${txn.amount.toLocaleString('en-IN')} rejected — reason: ${txn.rejectionReason}`,
+          entityType: 'wallet',
+          entityId: txn.walletId?._id || txn.walletId,
+          entityRef: txn._id.toString(),
+          metadata: { amount: txn.amount, rejectionReason: txn.rejectionReason, rejectedBy: req.user?.email },
+          status: 'failed'
+        });
+      }
     } else {
       res.status(400).json({ success: false, error: 'action must be "approve" or "reject"' });
     }
@@ -235,6 +284,34 @@ exports.addFunds = async (req, res) => {
     });
 
     res.json({ success: true, message: 'Fund addition request submitted. Pending admin approval.', data: txn });
+
+    // Audit: fund addition requested
+    const { logAudit } = require('../services/auditService');
+    const addFundsCustomerId = req.walletContext.ownerId;
+    if (addFundsCustomerId) {
+      // Resolve root customerId for branch users
+      let rootCustomerId = addFundsCustomerId;
+      const addFundsBranchId = req.walletContext.branchId || null;
+      if (addFundsBranchId) {
+        try {
+          const Customer = require('../models/Customer');
+          const branch = await Customer.findById(addFundsBranchId).select('parentCustomerId');
+          if (branch?.parentCustomerId) rootCustomerId = branch.parentCustomerId;
+        } catch { /* non-fatal */ }
+      }
+      logAudit({
+        customerId: rootCustomerId,
+        branchId: addFundsBranchId,
+        actor: req.user,
+        category: 'transaction',
+        action: 'wallet.funds_requested',
+        description: `Fund addition of ₹${amount.toLocaleString('en-IN')} requested by ${req.user.firstName || ''} ${req.user.lastName || ''} — pending admin approval`,
+        entityType: 'wallet',
+        entityId: wallet._id,
+        entityRef: txn._id.toString(),
+        metadata: { amount, paymentMode: paymentMode || 'bank_transfer', paymentReference: paymentReference || null }
+      });
+    }
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -363,6 +440,31 @@ exports.adminAddFunds = async (req, res) => {
     });
 
     res.json({ success: true, data: { wallet, transaction: txn } });
+
+    // Audit: admin directly credited wallet
+    if (wallet.ownerType === 'client' && wallet.ownerId) {
+      const { logAudit } = require('../services/auditService');
+      let auditCustomerId = wallet.ownerId;
+      const auditBranchId = wallet.branchId || null;
+      if (auditBranchId) {
+        try {
+          const Customer = require('../models/Customer');
+          const branch = await Customer.findById(auditBranchId).select('parentCustomerId');
+          if (branch?.parentCustomerId) auditCustomerId = branch.parentCustomerId;
+        } catch { /* non-fatal */ }
+      }
+      logAudit({
+        customerId: auditCustomerId,
+        branchId: auditBranchId,
+        actor: req.user,
+        category: 'transaction',
+        action: 'wallet.funds_approved',
+        description: `₹${amount.toLocaleString('en-IN')} added directly to wallet by admin — new balance ₹${wallet.balance.toLocaleString('en-IN')}`,
+        entityType: 'wallet',
+        entityId: wallet._id,
+        metadata: { amount, balanceAfter: wallet.balance, paymentReference: paymentReference || null }
+      });
+    }
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

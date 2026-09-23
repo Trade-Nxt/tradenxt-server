@@ -2,7 +2,7 @@
 const transporter = require('../config/sesTransport');
 const { logger } = require('../middleware/errorHandler');
 
-const sendEmail = async (to, subject, html, text = null, cc = []) => {
+const sendEmail = async (to, subject, html, text = null, cc = [], attachments = []) => {
   try {
     const mailOptions = {
       from: `"${process.env.SES_FROM_NAME}" <${process.env.SES_FROM_EMAIL}>`,
@@ -12,6 +12,7 @@ const sendEmail = async (to, subject, html, text = null, cc = []) => {
       text: text || html.replace(/<[^>]*>/g, '')
     };
     if (cc.length > 0) mailOptions.cc = cc;
+    if (attachments.length > 0) mailOptions.attachments = attachments;
     const result = await transporter.sendMail(mailOptions);
     return result;
   } catch (error) {

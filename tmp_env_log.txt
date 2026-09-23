@@ -1,0 +1,1342 @@
+commit 9cda919b5738657b43b6b7f7bb2221c4cccc2033
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Fri Aug 7 14:00:32 2026 +0530
+
+    revert
+
+diff --git a/.env.development b/.env.development
+deleted file mode 100644
+index c67a40b..0000000
+--- a/.env.development
++++ /dev/null
+@@ -1,11 +0,0 @@
+-# Local Development Environment
+-NODE_ENV=development
+-
+-# AWS Credentials (for Bedrock and S3)
+-AWS_ACCESS_KEY_ID=AKIARPMMDPO6TA4PHJOZ
+-AWS_SECRET_ACCESS_KEY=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
+-AWS_REGION=ap-south-1
+-
+-# Bill Parser (AWS Bedrock)
+-BILL_PARSER_AWS_REGION=ap-south-1
+-BILL_PARSER_MODEL_ID=global.anthropic.claude-sonnet-4-5-20250929-v1:0
+\ No newline at end of file
+diff --git a/.env.uat b/.env.uat
+deleted file mode 100644
+index 2c16c47..0000000
+--- a/.env.uat
++++ /dev/null
+@@ -1,11 +0,0 @@
+-# Local Development Environment
+-NODE_ENV=uat
+-
+-# AWS Credentials (for Bedrock and S3)
+-AWS_ACCESS_KEY_ID=AKIARPMMDPO6TA4PHJOZ
+-AWS_SECRET_ACCESS_KEY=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
+-AWS_REGION=ap-south-1
+-
+-# Bill Parser (AWS Bedrock)
+-BILL_PARSER_AWS_REGION=ap-south-1
+-BILL_PARSER_MODEL_ID=global.anthropic.claude-sonnet-4-5-20250929-v1:0
+\ No newline at end of file
+
+commit a89df3b13693ed774fdd8381233b43db2e10f409
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Fri Aug 7 13:56:44 2026 +0530
+
+    fix
+
+diff --git a/.env.development b/.env.development
+index 7dd6502..c67a40b 100644
+--- a/.env.development
++++ b/.env.development
+@@ -6,10 +6,6 @@ AWS_ACCESS_KEY_ID=AKIARPMMDPO6TA4PHJOZ
+ AWS_SECRET_ACCESS_KEY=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
+ AWS_REGION=ap-south-1
+ 
+-# Chatbot (AWS Bedrock)
+-CHATBOT_AWS_REGION=us-east-1
+-BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
+-
+ # Bill Parser (AWS Bedrock)
+-BILL_PARSER_AWS_REGION=us-east-1
+-BILL_PARSER_MODEL_ID=us.anthropic.claude-sonnet-4-5-20250929-v1:0
+\ No newline at end of file
++BILL_PARSER_AWS_REGION=ap-south-1
++BILL_PARSER_MODEL_ID=global.anthropic.claude-sonnet-4-5-20250929-v1:0
+\ No newline at end of file
+diff --git a/.env.uat b/.env.uat
+index 7443e77..2c16c47 100644
+--- a/.env.uat
++++ b/.env.uat
+@@ -6,10 +6,6 @@ AWS_ACCESS_KEY_ID=AKIARPMMDPO6TA4PHJOZ
+ AWS_SECRET_ACCESS_KEY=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
+ AWS_REGION=ap-south-1
+ 
+-# Chatbot (AWS Bedrock)
+-CHATBOT_AWS_REGION=us-east-1
+-BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
+-
+ # Bill Parser (AWS Bedrock)
+-BILL_PARSER_AWS_REGION=us-east-1
+-BILL_PARSER_MODEL_ID=us.anthropic.claude-sonnet-4-5-20250929-v1:0
+\ No newline at end of file
++BILL_PARSER_AWS_REGION=ap-south-1
++BILL_PARSER_MODEL_ID=global.anthropic.claude-sonnet-4-5-20250929-v1:0
+\ No newline at end of file
+
+commit 083d167ec40ed00996f80d8891a3a21f65df79d2
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Fri Aug 7 13:49:54 2026 +0530
+
+    ai fix
+
+diff --git a/.env.development b/.env.development
+index e46eff6..7dd6502 100644
+--- a/.env.development
++++ b/.env.development
+@@ -4,4 +4,12 @@ NODE_ENV=development
+ # AWS Credentials (for Bedrock and S3)
+ AWS_ACCESS_KEY_ID=AKIARPMMDPO6TA4PHJOZ
+ AWS_SECRET_ACCESS_KEY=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
+-AWS_REGION=ap-south-1
+\ No newline at end of file
++AWS_REGION=ap-south-1
++
++# Chatbot (AWS Bedrock)
++CHATBOT_AWS_REGION=us-east-1
++BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
++
++# Bill Parser (AWS Bedrock)
++BILL_PARSER_AWS_REGION=us-east-1
++BILL_PARSER_MODEL_ID=us.anthropic.claude-sonnet-4-5-20250929-v1:0
+\ No newline at end of file
+diff --git a/.env.uat b/.env.uat
+index 7a78c40..7443e77 100644
+--- a/.env.uat
++++ b/.env.uat
+@@ -4,4 +4,12 @@ NODE_ENV=uat
+ # AWS Credentials (for Bedrock and S3)
+ AWS_ACCESS_KEY_ID=AKIARPMMDPO6TA4PHJOZ
+ AWS_SECRET_ACCESS_KEY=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
+-AWS_REGION=ap-south-1
+\ No newline at end of file
++AWS_REGION=ap-south-1
++
++# Chatbot (AWS Bedrock)
++CHATBOT_AWS_REGION=us-east-1
++BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
++
++# Bill Parser (AWS Bedrock)
++BILL_PARSER_AWS_REGION=us-east-1
++BILL_PARSER_MODEL_ID=us.anthropic.claude-sonnet-4-5-20250929-v1:0
+\ No newline at end of file
+
+commit e9c785c39af54a4bdb6f6c085e3189964900e03c
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Fri Aug 7 13:41:09 2026 +0530
+
+    3way bug
+
+diff --git a/.env.development b/.env.development
+new file mode 100644
+index 0000000..e46eff6
+--- /dev/null
++++ b/.env.development
+@@ -0,0 +1,7 @@
++# Local Development Environment
++NODE_ENV=development
++
++# AWS Credentials (for Bedrock and S3)
++AWS_ACCESS_KEY_ID=AKIARPMMDPO6TA4PHJOZ
++AWS_SECRET_ACCESS_KEY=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
++AWS_REGION=ap-south-1
+\ No newline at end of file
+diff --git a/.env.uat b/.env.uat
+new file mode 100644
+index 0000000..7a78c40
+--- /dev/null
++++ b/.env.uat
+@@ -0,0 +1,7 @@
++# Local Development Environment
++NODE_ENV=uat
++
++# AWS Credentials (for Bedrock and S3)
++AWS_ACCESS_KEY_ID=AKIARPMMDPO6TA4PHJOZ
++AWS_SECRET_ACCESS_KEY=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
++AWS_REGION=ap-south-1
+\ No newline at end of file
+
+commit 52e1e1963bda636c40ed05dbcc8f470f06a8bda2
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Wed Aug 5 16:30:23 2026 +0530
+
+    fix: remove hardcoded SES credentials from env files, untrack env files, fix test email recipient log
+
+diff --git a/.env.development b/.env.development
+deleted file mode 100644
+index 0d39e20..0000000
+--- a/.env.development
++++ /dev/null
+@@ -1,45 +0,0 @@
+-# Development Environment (dev branch → AWS Amplify)
+-NODE_ENV=development
+-PORT=5000
+-
+-# Database
+-MONGODB_URI=
+-
+-# JWT
+-JWT_SECRET=
+-JWT_REFRESH_SECRET=
+-JWT_EXPIRES_IN=7d
+-
+-# Auto Seed
+-DISABLE_AUTO_SEED=true
+-
+-# SMTP
+-SMTP_HOST=
+-SMTP_PORT=587
+-SMTP_USER=
+-SMTP_PASS=
+-
+-# Email
+-EMAIL_FROM=noreply@tradenxt.com
+-
+-# AWS S3 Storage
+-AWS_S3_BUCKET_NAME=tradenxt-dev-135330967302-ap-south-1-an
+-AWS_S3_REGION=ap-south-1
+-
+-# Server Base URL
+-SERVER_BASE_URL=https://api-dev.tradenxt.in
+-
+-# Rate Limiting
+-RATE_LIMIT_WINDOW_MS=900000
+-RATE_LIMIT_MAX_REQUESTS=1000
+-
+-# CORS
+-CORS_ORIGIN=https://login-dev.tradenxt.in,https://vendor-dev.tradenxt.in,https://web-dev.tradenxt.in,https://admin-dev.tradenxt.in
+-
+-# Chatbot (AWS Bedrock)
+-CHATBOT_AWS_REGION=us-east-1
+-BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
+-CHATBOT_API_BASE_URL=https://api-dev.tradenxt.in/api/v1
+-
+-# Swagger Dev Token
+-SWAGGER_DEV_TOKEN=
+diff --git a/.env.uat b/.env.uat
+deleted file mode 100644
+index f953e9d..0000000
+--- a/.env.uat
++++ /dev/null
+@@ -1,42 +0,0 @@
+-# UAT Environment (uat branch → AWS Amplify)
+-NODE_ENV=uat
+-PORT=5000
+-
+-# Database
+-MONGODB_URI=
+-
+-# JWT
+-JWT_SECRET=
+-JWT_REFRESH_SECRET=
+-JWT_EXPIRES_IN=7d
+-
+-# Auto Seed
+-DISABLE_AUTO_SEED=true
+-
+-# SMTP
+-SMTP_HOST=
+-SMTP_PORT=587
+-SMTP_USER=
+-SMTP_PASS=
+-
+-# Email
+-EMAIL_FROM=noreply@tradenxt.in
+-
+-# AWS S3 Storage
+-AWS_S3_BUCKET_NAME=trandenxt-uat-135330967302-ap-south-1-an
+-AWS_S3_REGION=ap-south-1
+-
+-# Server Base URL
+-SERVER_BASE_URL=https://api-uat.tradenxt.in
+-
+-# Rate Limiting
+-RATE_LIMIT_WINDOW_MS=900000
+-RATE_LIMIT_MAX_REQUESTS=1000
+-
+-# CORS
+-CORS_ORIGIN=https://login-uat.tradenxt.in,https://vendor-uat.tradenxt.in,https://web-uat.tradenxt.in,https://admin-uat.tradenxt.in
+-
+-# Chatbot (AWS Bedrock)
+-CHATBOT_AWS_REGION=us-east-1
+-BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
+-CHATBOT_API_BASE_URL=https://api-uat.tradenxt.in/api/v1
+
+commit 55bb6501339a85b668f1d9996535cebd027113a6
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Wed Jun 24 19:02:04 2026 +0530
+
+    Environments changes push
+
+diff --git a/.env.development b/.env.development
+index 267203f..0d39e20 100644
+--- a/.env.development
++++ b/.env.development
+@@ -1,6 +1,4 @@
+-# Development Deployment Environment
+-# Environment variables are provided by the hosting platform
+-# .env file values are only used as fallback defaults
++# Development Environment (dev branch → AWS Amplify)
+ NODE_ENV=development
+ PORT=5000
+ 
+@@ -8,14 +6,14 @@ PORT=5000
+ MONGODB_URI=
+ 
+ # JWT
+-JWT_SECRET=local-dev-jwt-secret-tradenxt-2024
+-JWT_REFRESH_SECRET=local-dev-jwt-refresh-secret-tradenxt-2024
++JWT_SECRET=
++JWT_REFRESH_SECRET=
+ JWT_EXPIRES_IN=7d
+ 
+ # Auto Seed
+ DISABLE_AUTO_SEED=true
+ 
+-# SMTP (AWS SES or any SMTP provider)
++# SMTP
+ SMTP_HOST=
+ SMTP_PORT=587
+ SMTP_USER=
+@@ -29,19 +27,19 @@ AWS_S3_BUCKET_NAME=tradenxt-dev-135330967302-ap-south-1-an
+ AWS_S3_REGION=ap-south-1
+ 
+ # Server Base URL
+-SERVER_BASE_URL=https://server.tradenxt.in
++SERVER_BASE_URL=https://api-dev.tradenxt.in
+ 
+ # Rate Limiting
+ RATE_LIMIT_WINDOW_MS=900000
+ RATE_LIMIT_MAX_REQUESTS=1000
+ 
+ # CORS
+-CORS_ORIGIN=*
++CORS_ORIGIN=https://login-dev.tradenxt.in,https://vendor-dev.tradenxt.in,https://web-dev.tradenxt.in,https://admin-dev.tradenxt.in
+ 
+-# Chatbot (AWS Bedrock) — credentials come from IAM role attached to compute
++# Chatbot (AWS Bedrock)
+ CHATBOT_AWS_REGION=us-east-1
+ BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
+-CHATBOT_API_BASE_URL=https://server.tradenxt.in/api/v1
++CHATBOT_API_BASE_URL=https://api-dev.tradenxt.in/api/v1
+ 
+-# Swagger auto-auth token (regenerate when expired: node -e "const jwt=require('jsonwebtoken'); console.log(jwt.sign({id:'admin',role:'super_admin'}, process.env.JWT_SECRET, {expiresIn:'30d'}))")
+-SWAGGER_DEV_TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFkbWluIiwicm9sZSI6InN1cGVyX2FkbWluIiwiaWF0IjoxNzgxOTU1NzY4LCJleHAiOjE3ODQ1NDc3Njh9.mTt7npczGQ_J_H2ItrjUbeJJTJdz4uU-Tv4tRhimdaU
++# Swagger Dev Token
++SWAGGER_DEV_TOKEN=
+diff --git a/.env.production b/.env.production
+deleted file mode 100644
+index 0320291..0000000
+--- a/.env.production
++++ /dev/null
+@@ -1,42 +0,0 @@
+-# Production Deployment Environment (tradenxt.in)
+-NODE_ENV=production
+-PORT=5000
+-
+-# Database
+-MONGODB_URI=
+-
+-# JWT
+-JWT_SECRET=
+-JWT_REFRESH_SECRET=
+-JWT_EXPIRES_IN=7d
+-
+-# Auto Seed - MUST be true in production
+-DISABLE_AUTO_SEED=true
+-
+-# SMTP (AWS SES or any SMTP provider)
+-SMTP_HOST=
+-SMTP_PORT=587
+-SMTP_USER=
+-SMTP_PASS=
+-
+-# Email
+-EMAIL_FROM=noreply@tradenxt.in
+-
+-# AWS S3 Storage
+-AWS_S3_BUCKET_NAME=tradenxt-dev-135330967302-ap-south-1-an
+-AWS_S3_REGION=ap-south-1
+-
+-# Server Base URL
+-SERVER_BASE_URL=https://server.tradenxt.in
+-
+-# Rate Limiting
+-RATE_LIMIT_WINDOW_MS=900000
+-RATE_LIMIT_MAX_REQUESTS=1000
+-
+-# CORS
+-CORS_ORIGIN=https://tradenxt.in,https://dashboard.tradenxt.in,https://vendor.tradenxt.in,https://login.tradenxt.in
+-
+-# Chatbot (AWS Bedrock) — credentials come from IAM role attached to compute
+-CHATBOT_AWS_REGION=us-east-1
+-BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
+-CHATBOT_API_BASE_URL=https://server.tradenxt.in/api/v1
+diff --git a/.env.uat b/.env.uat
+new file mode 100644
+index 0000000..f953e9d
+--- /dev/null
++++ b/.env.uat
+@@ -0,0 +1,42 @@
++# UAT Environment (uat branch → AWS Amplify)
++NODE_ENV=uat
++PORT=5000
++
++# Database
++MONGODB_URI=
++
++# JWT
++JWT_SECRET=
++JWT_REFRESH_SECRET=
++JWT_EXPIRES_IN=7d
++
++# Auto Seed
++DISABLE_AUTO_SEED=true
++
++# SMTP
++SMTP_HOST=
++SMTP_PORT=587
++SMTP_USER=
++SMTP_PASS=
++
++# Email
++EMAIL_FROM=noreply@tradenxt.in
++
++# AWS S3 Storage
++AWS_S3_BUCKET_NAME=trandenxt-uat-135330967302-ap-south-1-an
++AWS_S3_REGION=ap-south-1
++
++# Server Base URL
++SERVER_BASE_URL=https://api-uat.tradenxt.in
++
++# Rate Limiting
++RATE_LIMIT_WINDOW_MS=900000
++RATE_LIMIT_MAX_REQUESTS=1000
++
++# CORS
++CORS_ORIGIN=https://login-uat.tradenxt.in,https://vendor-uat.tradenxt.in,https://web-uat.tradenxt.in,https://admin-uat.tradenxt.in
++
++# Chatbot (AWS Bedrock)
++CHATBOT_AWS_REGION=us-east-1
++BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
++CHATBOT_API_BASE_URL=https://api-uat.tradenxt.in/api/v1
+
+commit e52c2e4888bc5358083bf6ca0fb0269eca4b7412
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Wed Jun 24 15:49:55 2026 +0530
+
+    Bug fix for bot
+
+diff --git a/.env.development b/.env.development
+index 73b4d28..267203f 100644
+--- a/.env.development
++++ b/.env.development
+@@ -38,10 +38,10 @@ RATE_LIMIT_MAX_REQUESTS=1000
+ # CORS
+ CORS_ORIGIN=*
+ 
+-# Chatbot (AWS Bedrock)
++# Chatbot (AWS Bedrock) — credentials come from IAM role attached to compute
+ CHATBOT_AWS_REGION=us-east-1
+ BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
+-CHATBOT_API_BASE_URL=http://localhost:5000/api/v1
++CHATBOT_API_BASE_URL=https://server.tradenxt.in/api/v1
+ 
+ # Swagger auto-auth token (regenerate when expired: node -e "const jwt=require('jsonwebtoken'); console.log(jwt.sign({id:'admin',role:'super_admin'}, process.env.JWT_SECRET, {expiresIn:'30d'}))")
+ SWAGGER_DEV_TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFkbWluIiwicm9sZSI6InN1cGVyX2FkbWluIiwiaWF0IjoxNzgxOTU1NzY4LCJleHAiOjE3ODQ1NDc3Njh9.mTt7npczGQ_J_H2ItrjUbeJJTJdz4uU-Tv4tRhimdaU
+diff --git a/.env.production b/.env.production
+index d2247ee..0320291 100644
+--- a/.env.production
++++ b/.env.production
+@@ -35,3 +35,8 @@ RATE_LIMIT_MAX_REQUESTS=1000
+ 
+ # CORS
+ CORS_ORIGIN=https://tradenxt.in,https://dashboard.tradenxt.in,https://vendor.tradenxt.in,https://login.tradenxt.in
++
++# Chatbot (AWS Bedrock) — credentials come from IAM role attached to compute
++CHATBOT_AWS_REGION=us-east-1
++BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
++CHATBOT_API_BASE_URL=https://server.tradenxt.in/api/v1
+
+commit 3832e0f0ba0c3c5f1a6ecf46c53b3b2ff1df0413
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Tue Jun 23 16:23:14 2026 +0530
+
+    bug fix
+
+diff --git a/.env.development b/.env.development
+index a7d5cc1..73b4d28 100644
+--- a/.env.development
++++ b/.env.development
+@@ -41,7 +41,7 @@ CORS_ORIGIN=*
+ # Chatbot (AWS Bedrock)
+ CHATBOT_AWS_REGION=us-east-1
+ BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
+-CHATBOT_API_BASE_URL=https://server.tradenxt.in/api/v1
++CHATBOT_API_BASE_URL=http://localhost:5000/api/v1
+ 
+ # Swagger auto-auth token (regenerate when expired: node -e "const jwt=require('jsonwebtoken'); console.log(jwt.sign({id:'admin',role:'super_admin'}, process.env.JWT_SECRET, {expiresIn:'30d'}))")
+ SWAGGER_DEV_TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFkbWluIiwicm9sZSI6InN1cGVyX2FkbWluIiwiaWF0IjoxNzgxOTU1NzY4LCJleHAiOjE3ODQ1NDc3Njh9.mTt7npczGQ_J_H2ItrjUbeJJTJdz4uU-Tv4tRhimdaU
+
+commit f45f4a3d658d1a86223a1ac941a08bac576aacb7
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Tue Jun 23 13:06:39 2026 +0530
+
+    Chatbot Integration with Mini Analytics
+
+diff --git a/.env.development b/.env.development
+index 7ef1e89..a7d5cc1 100644
+--- a/.env.development
++++ b/.env.development
+@@ -38,5 +38,10 @@ RATE_LIMIT_MAX_REQUESTS=1000
+ # CORS
+ CORS_ORIGIN=*
+ 
++# Chatbot (AWS Bedrock)
++CHATBOT_AWS_REGION=us-east-1
++BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-20250514-v1:0
++CHATBOT_API_BASE_URL=https://server.tradenxt.in/api/v1
++
+ # Swagger auto-auth token (regenerate when expired: node -e "const jwt=require('jsonwebtoken'); console.log(jwt.sign({id:'admin',role:'super_admin'}, process.env.JWT_SECRET, {expiresIn:'30d'}))")
+ SWAGGER_DEV_TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFkbWluIiwicm9sZSI6InN1cGVyX2FkbWluIiwiaWF0IjoxNzgxOTU1NzY4LCJleHAiOjE3ODQ1NDc3Njh9.mTt7npczGQ_J_H2ItrjUbeJJTJdz4uU-Tv4tRhimdaU
+
+commit ee8e7a62db29ae0a5593a2d3f0034fba694ed97d
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Tue Jun 23 10:35:48 2026 +0530
+
+    Azure removal
+
+diff --git a/.env.production b/.env.production
+index c5e2e91..d2247ee 100644
+--- a/.env.production
++++ b/.env.production
+@@ -1,13 +1,11 @@
+ # Production Deployment Environment (tradenxt.in)
+-# All values are provided by Azure App Settings
+-# These are fallback defaults only - Azure values always take priority
+ NODE_ENV=production
+ PORT=5000
+ 
+-# Database (provided by Azure App Settings)
++# Database
+ MONGODB_URI=
+ 
+-# JWT (provided by Azure App Settings)
++# JWT
+ JWT_SECRET=
+ JWT_REFRESH_SECRET=
+ JWT_EXPIRES_IN=7d
+
+commit b9e8b354a05bbbae08729a50f3c0bbd378c49466
+Author: Manvir <manvir@procurai.tech>
+Date:   Mon Jun 22 15:22:34 2026 +0530
+
+    feat: UI updates, AWS migration, CORS fix, auth/user controller fixes
+
+diff --git a/.env.development b/.env.development
+index 0845a28..7ef1e89 100644
+--- a/.env.development
++++ b/.env.development
+@@ -1,13 +1,13 @@
+-# Development Deployment Environment (Azure)
+-# All values are provided by Azure App Settings
+-# These are fallback defaults only - Azure values always take priority
++# Development Deployment Environment
++# Environment variables are provided by the hosting platform
++# .env file values are only used as fallback defaults
+ NODE_ENV=development
+ PORT=5000
+ 
+-# Database (provided by Azure App Settings)
++# Database
+ MONGODB_URI=
+ 
+-# JWT (provided by Azure App Settings)
++# JWT
+ JWT_SECRET=local-dev-jwt-secret-tradenxt-2024
+ JWT_REFRESH_SECRET=local-dev-jwt-refresh-secret-tradenxt-2024
+ JWT_EXPIRES_IN=7d
+@@ -29,7 +29,7 @@ AWS_S3_BUCKET_NAME=tradenxt-dev-135330967302-ap-south-1-an
+ AWS_S3_REGION=ap-south-1
+ 
+ # Server Base URL
+-SERVER_BASE_URL=https://tradenxt-server.azurewebsites.net
++SERVER_BASE_URL=https://server.tradenxt.in
+ 
+ # Rate Limiting
+ RATE_LIMIT_WINDOW_MS=900000
+
+commit d5af7fce63d0725c9993a1f130bf334d3b0f203e
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Sat Jun 20 17:14:52 2026 +0530
+
+    Swagger proxy fix
+
+diff --git a/.env.development b/.env.development
+index d236802..0845a28 100644
+--- a/.env.development
++++ b/.env.development
+@@ -37,3 +37,6 @@ RATE_LIMIT_MAX_REQUESTS=1000
+ 
+ # CORS
+ CORS_ORIGIN=*
++
++# Swagger auto-auth token (regenerate when expired: node -e "const jwt=require('jsonwebtoken'); console.log(jwt.sign({id:'admin',role:'super_admin'}, process.env.JWT_SECRET, {expiresIn:'30d'}))")
++SWAGGER_DEV_TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFkbWluIiwicm9sZSI6InN1cGVyX2FkbWluIiwiaWF0IjoxNzgxOTU1NzY4LCJleHAiOjE3ODQ1NDc3Njh9.mTt7npczGQ_J_H2ItrjUbeJJTJdz4uU-Tv4tRhimdaU
+
+commit f82a8814a8c2f7b51e4bef1179f51e42eda40870
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Sat Jun 20 16:39:00 2026 +0530
+
+    Bug fix for Images s3
+
+diff --git a/.env.development b/.env.development
+index 32604c6..d236802 100644
+--- a/.env.development
++++ b/.env.development
+@@ -27,8 +27,6 @@ EMAIL_FROM=noreply@tradenxt.com
+ # AWS S3 Storage
+ AWS_S3_BUCKET_NAME=tradenxt-dev-135330967302-ap-south-1-an
+ AWS_S3_REGION=ap-south-1
+-AWS_ACCESS_KEY_ID=
+-AWS_SECRET_ACCESS_KEY=
+ 
+ # Server Base URL
+ SERVER_BASE_URL=https://tradenxt-server.azurewebsites.net
+diff --git a/.env.production b/.env.production
+index 51277ed..c5e2e91 100644
+--- a/.env.production
++++ b/.env.production
+@@ -27,8 +27,6 @@ EMAIL_FROM=noreply@tradenxt.in
+ # AWS S3 Storage
+ AWS_S3_BUCKET_NAME=tradenxt-dev-135330967302-ap-south-1-an
+ AWS_S3_REGION=ap-south-1
+-AWS_ACCESS_KEY_ID=
+-AWS_SECRET_ACCESS_KEY=
+ 
+ # Server Base URL
+ SERVER_BASE_URL=https://server.tradenxt.in
+
+commit 22d987ef5eadb3d25693cf079f772072ca2db55b
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Sat Jun 20 16:24:24 2026 +0530
+
+    Azure email service replaced by aws
+
+diff --git a/.env.development b/.env.development
+index d046d62..32604c6 100644
+--- a/.env.development
++++ b/.env.development
+@@ -15,8 +15,11 @@ JWT_EXPIRES_IN=7d
+ # Auto Seed
+ DISABLE_AUTO_SEED=true
+ 
+-# Azure Communication Services (provided by Azure App Settings)
+-AZURE_COMMUNICATION_CONNECTION_STRING=
++# SMTP (AWS SES or any SMTP provider)
++SMTP_HOST=
++SMTP_PORT=587
++SMTP_USER=
++SMTP_PASS=
+ 
+ # Email
+ EMAIL_FROM=noreply@tradenxt.com
+diff --git a/.env.production b/.env.production
+index a757be0..51277ed 100644
+--- a/.env.production
++++ b/.env.production
+@@ -15,8 +15,11 @@ JWT_EXPIRES_IN=7d
+ # Auto Seed - MUST be true in production
+ DISABLE_AUTO_SEED=true
+ 
+-# Azure Communication Services (provided by Azure App Settings)
+-AZURE_COMMUNICATION_CONNECTION_STRING=
++# SMTP (AWS SES or any SMTP provider)
++SMTP_HOST=
++SMTP_PORT=587
++SMTP_USER=
++SMTP_PASS=
+ 
+ # Email
+ EMAIL_FROM=noreply@tradenxt.in
+
+commit 68c9ebfeed5c85468a510599f2ccc04d4264973e
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Sat Jun 20 16:10:05 2026 +0530
+
+    S3 Bucket configuration changes
+
+diff --git a/.env.development b/.env.development
+index 7b34c9c..d046d62 100644
+--- a/.env.development
++++ b/.env.development
+@@ -21,10 +21,11 @@ AZURE_COMMUNICATION_CONNECTION_STRING=
+ # Email
+ EMAIL_FROM=noreply@tradenxt.com
+ 
+-# Azure Blob Storage (provided by Azure App Settings)
+-AZURE_STORAGE_ACCOUNT_NAME=
+-AZURE_STORAGE_ACCOUNT_KEY=
+-AZURE_STORAGE_CONTAINER_NAME=
++# AWS S3 Storage
++AWS_S3_BUCKET_NAME=tradenxt-dev-135330967302-ap-south-1-an
++AWS_S3_REGION=ap-south-1
++AWS_ACCESS_KEY_ID=
++AWS_SECRET_ACCESS_KEY=
+ 
+ # Server Base URL
+ SERVER_BASE_URL=https://tradenxt-server.azurewebsites.net
+diff --git a/.env.production b/.env.production
+index 9bc614c..a757be0 100644
+--- a/.env.production
++++ b/.env.production
+@@ -21,10 +21,11 @@ AZURE_COMMUNICATION_CONNECTION_STRING=
+ # Email
+ EMAIL_FROM=noreply@tradenxt.in
+ 
+-# Azure Blob Storage (provided by Azure App Settings)
+-AZURE_STORAGE_ACCOUNT_NAME=
+-AZURE_STORAGE_ACCOUNT_KEY=
+-AZURE_STORAGE_CONTAINER_NAME=
++# AWS S3 Storage
++AWS_S3_BUCKET_NAME=tradenxt-dev-135330967302-ap-south-1-an
++AWS_S3_REGION=ap-south-1
++AWS_ACCESS_KEY_ID=
++AWS_SECRET_ACCESS_KEY=
+ 
+ # Server Base URL
+ SERVER_BASE_URL=https://server.tradenxt.in
+
+commit 63cb97ada7b2c7fb273c1b76402bad925f62c7e8
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Tue Jun 16 16:05:20 2026 +0530
+
+    dev
+
+diff --git a/.env.development b/.env.development
+index 3485cf7..7b34c9c 100644
+--- a/.env.development
++++ b/.env.development
+@@ -8,8 +8,8 @@ PORT=5000
+ MONGODB_URI=
+ 
+ # JWT (provided by Azure App Settings)
+-JWT_SECRET=
+-JWT_REFRESH_SECRET=
++JWT_SECRET=local-dev-jwt-secret-tradenxt-2024
++JWT_REFRESH_SECRET=local-dev-jwt-refresh-secret-tradenxt-2024
+ JWT_EXPIRES_IN=7d
+ 
+ # Auto Seed
+
+commit 4de66a0417f49d56c365e879309af868f3626fcc
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Fri Jun 12 13:03:12 2026 +0530
+
+    Production Commit
+
+diff --git a/.env.development b/.env.development
+new file mode 100644
+index 0000000..3485cf7
+--- /dev/null
++++ b/.env.development
+@@ -0,0 +1,37 @@
++# Development Deployment Environment (Azure)
++# All values are provided by Azure App Settings
++# These are fallback defaults only - Azure values always take priority
++NODE_ENV=development
++PORT=5000
++
++# Database (provided by Azure App Settings)
++MONGODB_URI=
++
++# JWT (provided by Azure App Settings)
++JWT_SECRET=
++JWT_REFRESH_SECRET=
++JWT_EXPIRES_IN=7d
++
++# Auto Seed
++DISABLE_AUTO_SEED=true
++
++# Azure Communication Services (provided by Azure App Settings)
++AZURE_COMMUNICATION_CONNECTION_STRING=
++
++# Email
++EMAIL_FROM=noreply@tradenxt.com
++
++# Azure Blob Storage (provided by Azure App Settings)
++AZURE_STORAGE_ACCOUNT_NAME=
++AZURE_STORAGE_ACCOUNT_KEY=
++AZURE_STORAGE_CONTAINER_NAME=
++
++# Server Base URL
++SERVER_BASE_URL=https://tradenxt-server.azurewebsites.net
++
++# Rate Limiting
++RATE_LIMIT_WINDOW_MS=900000
++RATE_LIMIT_MAX_REQUESTS=1000
++
++# CORS
++CORS_ORIGIN=*
+diff --git a/.env.example b/.env.example
+deleted file mode 100644
+index a80ec1c..0000000
+--- a/.env.example
++++ /dev/null
+@@ -1,26 +0,0 @@
+-# Server Configuration
+-PORT=5000
+-NODE_ENV=development
+-
+-# Database
+-MONGODB_URI=mongodb://localhost:27017/tradenxt
+-
+-# JWT
+-JWT_SECRET=your-super-secret-jwt-key-here
+-JWT_EXPIRES_IN=7d
+-
+-# Azure Communication Services
+-AZURE_COMMUNICATION_CONNECTION_STRING=endpoint=https://your-resource.communication.azure.com/;accesskey=your-access-key
+-EMAIL_FROM=noreply@yourdomain.com
+-
+-# Azure Blob Storage (for file uploads)
+-AZURE_STORAGE_ACCOUNT_NAME=tradenxtstorage
+-AZURE_STORAGE_ACCOUNT_KEY=CLfnW94AhUwzKwkHfcT8/0FWYvDL30o6G1yQIP6Rr3guDgMQp7Qfk+G03sxIjiJDv5xKKhkULNgP+ASt09RYBg==
+-AZURE_STORAGE_CONTAINER_NAME=tradenxtstorage
+-
+-# Redis (Optional)
+-REDIS_URL=redis://localhost:6379
+-
+-# File Upload
+-MAX_FILE_SIZE=5242880
+-UPLOAD_PATH=uploads/
+\ No newline at end of file
+diff --git a/.env.production b/.env.production
+new file mode 100644
+index 0000000..9bc614c
+--- /dev/null
++++ b/.env.production
+@@ -0,0 +1,37 @@
++# Production Deployment Environment (tradenxt.in)
++# All values are provided by Azure App Settings
++# These are fallback defaults only - Azure values always take priority
++NODE_ENV=production
++PORT=5000
++
++# Database (provided by Azure App Settings)
++MONGODB_URI=
++
++# JWT (provided by Azure App Settings)
++JWT_SECRET=
++JWT_REFRESH_SECRET=
++JWT_EXPIRES_IN=7d
++
++# Auto Seed - MUST be true in production
++DISABLE_AUTO_SEED=true
++
++# Azure Communication Services (provided by Azure App Settings)
++AZURE_COMMUNICATION_CONNECTION_STRING=
++
++# Email
++EMAIL_FROM=noreply@tradenxt.in
++
++# Azure Blob Storage (provided by Azure App Settings)
++AZURE_STORAGE_ACCOUNT_NAME=
++AZURE_STORAGE_ACCOUNT_KEY=
++AZURE_STORAGE_CONTAINER_NAME=
++
++# Server Base URL
++SERVER_BASE_URL=https://server.tradenxt.in
++
++# Rate Limiting
++RATE_LIMIT_WINDOW_MS=900000
++RATE_LIMIT_MAX_REQUESTS=1000
++
++# CORS
++CORS_ORIGIN=https://tradenxt.in,https://dashboard.tradenxt.in,https://vendor.tradenxt.in,https://login.tradenxt.in
+diff --git a/.env.production.template b/.env.production.template
+deleted file mode 100644
+index 40f5549..0000000
+--- a/.env.production.template
++++ /dev/null
+@@ -1,40 +0,0 @@
+-# Production Environment Variables Template
+-# Copy this to .env and fill in actual values
+-
+-# Server Configuration
+-NODE_ENV=production
+-PORT=5000
+-
+-# Database
+-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/tradenxt_prod?retryWrites=true&w=majority
+-
+-# JWT Configuration
+-JWT_SECRET=<generate-strong-secret-min-32-chars>
+-JWT_EXPIRES_IN=7d
+-
+-# CORS
+-CORS_ORIGIN=https://your-frontend-domain.com
+-
+-# Rate Limiting
+-RATE_LIMIT_WINDOW_MS=900000
+-RATE_LIMIT_MAX_REQUESTS=1000
+-
+-# Email Configuration (Optional)
+-SMTP_HOST=smtp.gmail.com
+-SMTP_PORT=587
+-SMTP_USER=your-email@gmail.com
+-SMTP_PASS=your-app-password
+-
+-# Azure Blob Storage (Optional - for file uploads)
+-AZURE_STORAGE_ACCOUNT_NAME=tradenxtstorage
+-AZURE_STORAGE_ACCOUNT_KEY=your-storage-account-key
+-AZURE_STORAGE_CONTAINER_NAME=uploads
+-
+-# Azure Redis Cache (Optional - for caching)
+-AZURE_REDIS_HOST=tradenxt-cache.redis.cache.windows.net
+-AZURE_REDIS_PORT=6380
+-AZURE_REDIS_KEY=your-redis-key
+-
+-# Application Insights (Azure Monitoring)
+-APPINSIGHTS_INSTRUMENTATIONKEY=your-instrumentation-key
+-APPINSIGHTS_CONNECTION_STRING=InstrumentationKey=your-key;IngestionEndpoint=https://eastus-8.in.applicationinsights.azure.com/
+
+commit 2daa9b987657fe26485bd60fcd1bb42c84670fed
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Tue Jun 9 09:17:26 2026 +0530
+
+    Changes for Deployment - New
+
+diff --git a/.env.development b/.env.development
+deleted file mode 100644
+index 8007a30..0000000
+--- a/.env.development
++++ /dev/null
+@@ -1,33 +0,0 @@
+-# Azure Dev Deployment - set these as App Service Application Settings in Azure portal
+-NODE_ENV=development
+-PORT=5000
+-
+-# Database
+-MONGODB_URI=<your-dev-mongodb-atlas-connection-string>
+-
+-# JWT
+-JWT_SECRET=<your-dev-jwt-secret-min-32-chars>
+-JWT_REFRESH_SECRET=<your-dev-jwt-refresh-secret-min-32-chars>
+-JWT_EXPIRES_IN=7d
+-
+-# CORS - Azure dev frontend URLs
+-ALLOWED_ORIGINS=https://tradenxt-server-tradenxt-web.azurewebsites.net,https://tradenxt-server-vendor.azurewebsites.net,https://tradenxt-server-tradenxt-dashboard.azurewebsites.net,https://tradenxt-server-login.azurewebsites.net
+-
+-# Admin seed credentials
+-ADMIN_EMAIL=admin@tradenxt.com
+-ADMIN_PASSWORD=<your-dev-admin-password>
+-DISABLE_AUTO_SEED=true
+-SERVER_BASE_URL=https://tradenxt-server.azurewebsites.net
+-
+-# Azure Blob Storage
+-AZURE_STORAGE_ACCOUNT_NAME=tradenxtstorage
+-AZURE_STORAGE_ACCOUNT_KEY=<your-storage-account-key>
+-AZURE_STORAGE_CONTAINER_NAME=tradenxtstorage
+-
+-# Azure Communication Services
+-AZURE_COMMUNICATION_CONNECTION_STRING=<your-communication-services-connection-string>
+-EMAIL_FROM=noreply@tradenxt.com
+-
+-# Rate Limiting
+-RATE_LIMIT_WINDOW_MS=900000
+-RATE_LIMIT_MAX_REQUESTS=1000
+
+commit 86041a029d2e380a19033934e9cce9b903a0568b
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Fri Jun 5 13:06:32 2026 +0530
+
+    Enviroment fixes for deployment
+
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..a80ec1c
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,26 @@
++# Server Configuration
++PORT=5000
++NODE_ENV=development
++
++# Database
++MONGODB_URI=mongodb://localhost:27017/tradenxt
++
++# JWT
++JWT_SECRET=your-super-secret-jwt-key-here
++JWT_EXPIRES_IN=7d
++
++# Azure Communication Services
++AZURE_COMMUNICATION_CONNECTION_STRING=endpoint=https://your-resource.communication.azure.com/;accesskey=your-access-key
++EMAIL_FROM=noreply@yourdomain.com
++
++# Azure Blob Storage (for file uploads)
++AZURE_STORAGE_ACCOUNT_NAME=tradenxtstorage
++AZURE_STORAGE_ACCOUNT_KEY=CLfnW94AhUwzKwkHfcT8/0FWYvDL30o6G1yQIP6Rr3guDgMQp7Qfk+G03sxIjiJDv5xKKhkULNgP+ASt09RYBg==
++AZURE_STORAGE_CONTAINER_NAME=tradenxtstorage
++
++# Redis (Optional)
++REDIS_URL=redis://localhost:6379
++
++# File Upload
++MAX_FILE_SIZE=5242880
++UPLOAD_PATH=uploads/
+\ No newline at end of file
+diff --git a/.env.production.template b/.env.production.template
+new file mode 100644
+index 0000000..40f5549
+--- /dev/null
++++ b/.env.production.template
+@@ -0,0 +1,40 @@
++# Production Environment Variables Template
++# Copy this to .env and fill in actual values
++
++# Server Configuration
++NODE_ENV=production
++PORT=5000
++
++# Database
++MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/tradenxt_prod?retryWrites=true&w=majority
++
++# JWT Configuration
++JWT_SECRET=<generate-strong-secret-min-32-chars>
++JWT_EXPIRES_IN=7d
++
++# CORS
++CORS_ORIGIN=https://your-frontend-domain.com
++
++# Rate Limiting
++RATE_LIMIT_WINDOW_MS=900000
++RATE_LIMIT_MAX_REQUESTS=1000
++
++# Email Configuration (Optional)
++SMTP_HOST=smtp.gmail.com
++SMTP_PORT=587
++SMTP_USER=your-email@gmail.com
++SMTP_PASS=your-app-password
++
++# Azure Blob Storage (Optional - for file uploads)
++AZURE_STORAGE_ACCOUNT_NAME=tradenxtstorage
++AZURE_STORAGE_ACCOUNT_KEY=your-storage-account-key
++AZURE_STORAGE_CONTAINER_NAME=uploads
++
++# Azure Redis Cache (Optional - for caching)
++AZURE_REDIS_HOST=tradenxt-cache.redis.cache.windows.net
++AZURE_REDIS_PORT=6380
++AZURE_REDIS_KEY=your-redis-key
++
++# Application Insights (Azure Monitoring)
++APPINSIGHTS_INSTRUMENTATIONKEY=your-instrumentation-key
++APPINSIGHTS_CONNECTION_STRING=InstrumentationKey=your-key;IngestionEndpoint=https://eastus-8.in.applicationinsights.azure.com/
+
+commit c0b6b4d8cb7fa1de0600749d8678b850a8ce744a
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Thu Jun 4 17:50:51 2026 +0530
+
+    Deployment fix
+
+diff --git a/.env.development b/.env.development
+new file mode 100644
+index 0000000..8007a30
+--- /dev/null
++++ b/.env.development
+@@ -0,0 +1,33 @@
++# Azure Dev Deployment - set these as App Service Application Settings in Azure portal
++NODE_ENV=development
++PORT=5000
++
++# Database
++MONGODB_URI=<your-dev-mongodb-atlas-connection-string>
++
++# JWT
++JWT_SECRET=<your-dev-jwt-secret-min-32-chars>
++JWT_REFRESH_SECRET=<your-dev-jwt-refresh-secret-min-32-chars>
++JWT_EXPIRES_IN=7d
++
++# CORS - Azure dev frontend URLs
++ALLOWED_ORIGINS=https://tradenxt-server-tradenxt-web.azurewebsites.net,https://tradenxt-server-vendor.azurewebsites.net,https://tradenxt-server-tradenxt-dashboard.azurewebsites.net,https://tradenxt-server-login.azurewebsites.net
++
++# Admin seed credentials
++ADMIN_EMAIL=admin@tradenxt.com
++ADMIN_PASSWORD=<your-dev-admin-password>
++DISABLE_AUTO_SEED=true
++SERVER_BASE_URL=https://tradenxt-server.azurewebsites.net
++
++# Azure Blob Storage
++AZURE_STORAGE_ACCOUNT_NAME=tradenxtstorage
++AZURE_STORAGE_ACCOUNT_KEY=<your-storage-account-key>
++AZURE_STORAGE_CONTAINER_NAME=tradenxtstorage
++
++# Azure Communication Services
++AZURE_COMMUNICATION_CONNECTION_STRING=<your-communication-services-connection-string>
++EMAIL_FROM=noreply@tradenxt.com
++
++# Rate Limiting
++RATE_LIMIT_WINDOW_MS=900000
++RATE_LIMIT_MAX_REQUESTS=1000
+diff --git a/.env.example b/.env.example
+deleted file mode 100644
+index b94710b..0000000
+--- a/.env.example
++++ /dev/null
+@@ -1,34 +0,0 @@
+-# Server Configuration
+-PORT=5000
+-NODE_ENV=development
+-
+-# Database
+-MONGODB_URI=mongodb://localhost:27017/tradenxt
+-
+-# JWT
+-JWT_SECRET=your-super-secret-jwt-key-here-min-32-chars
+-JWT_REFRESH_SECRET=your-refresh-secret-here-min-32-chars
+-JWT_EXPIRES_IN=7d
+-
+-# Super Admin credentials (replaces hardcoded defaults)
+-ADMIN_EMAIL=admin@tradenxt.com
+-ADMIN_PASSWORD=change-this-in-production
+-
+-# CORS allowed origins (comma-separated)
+-ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174,http://localhost:5175
+-
+-# Azure Communication Services
+-AZURE_COMMUNICATION_CONNECTION_STRING=endpoint=https://your-resource.communication.azure.com/;accesskey=your-access-key
+-EMAIL_FROM=noreply@yourdomain.com
+-
+-# Azure Blob Storage (for file uploads)
+-AZURE_STORAGE_ACCOUNT_NAME=tradenxtstorage
+-AZURE_STORAGE_ACCOUNT_KEY=CLfnW94AhUwzKwkHfcT8/0FWYvDL30o6G1yQIP6Rr3guDgMQp7Qfk+G03sxIjiJDv5xKKhkULNgP+ASt09RYBg==
+-AZURE_STORAGE_CONTAINER_NAME=tradenxtstorage
+-
+-# Redis (Optional)
+-REDIS_URL=redis://localhost:6379
+-
+-# File Upload
+-MAX_FILE_SIZE=5242880
+-UPLOAD_PATH=uploads/
+\ No newline at end of file
+diff --git a/.env.production.template b/.env.production.template
+deleted file mode 100644
+index 40f5549..0000000
+--- a/.env.production.template
++++ /dev/null
+@@ -1,40 +0,0 @@
+-# Production Environment Variables Template
+-# Copy this to .env and fill in actual values
+-
+-# Server Configuration
+-NODE_ENV=production
+-PORT=5000
+-
+-# Database
+-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/tradenxt_prod?retryWrites=true&w=majority
+-
+-# JWT Configuration
+-JWT_SECRET=<generate-strong-secret-min-32-chars>
+-JWT_EXPIRES_IN=7d
+-
+-# CORS
+-CORS_ORIGIN=https://your-frontend-domain.com
+-
+-# Rate Limiting
+-RATE_LIMIT_WINDOW_MS=900000
+-RATE_LIMIT_MAX_REQUESTS=1000
+-
+-# Email Configuration (Optional)
+-SMTP_HOST=smtp.gmail.com
+-SMTP_PORT=587
+-SMTP_USER=your-email@gmail.com
+-SMTP_PASS=your-app-password
+-
+-# Azure Blob Storage (Optional - for file uploads)
+-AZURE_STORAGE_ACCOUNT_NAME=tradenxtstorage
+-AZURE_STORAGE_ACCOUNT_KEY=your-storage-account-key
+-AZURE_STORAGE_CONTAINER_NAME=uploads
+-
+-# Azure Redis Cache (Optional - for caching)
+-AZURE_REDIS_HOST=tradenxt-cache.redis.cache.windows.net
+-AZURE_REDIS_PORT=6380
+-AZURE_REDIS_KEY=your-redis-key
+-
+-# Application Insights (Azure Monitoring)
+-APPINSIGHTS_INSTRUMENTATIONKEY=your-instrumentation-key
+-APPINSIGHTS_CONNECTION_STRING=InstrumentationKey=your-key;IngestionEndpoint=https://eastus-8.in.applicationinsights.azure.com/
+
+commit 5bded8ba39c736603b5b27c8b1fc515a809e61fb
+Author: Pranshu <pranshu@procurai.tech>
+Date:   Thu Jun 4 15:34:09 2026 +0530
+
+    Final Test Ready Codebase
+
+diff --git a/.env.example b/.env.example
+index a80ec1c..b94710b 100644
+--- a/.env.example
++++ b/.env.example
+@@ -6,9 +6,17 @@ NODE_ENV=development
+ MONGODB_URI=mongodb://localhost:27017/tradenxt
+ 
+ # JWT
+-JWT_SECRET=your-super-secret-jwt-key-here
++JWT_SECRET=your-super-secret-jwt-key-here-min-32-chars
++JWT_REFRESH_SECRET=your-refresh-secret-here-min-32-chars
+ JWT_EXPIRES_IN=7d
+ 
++# Super Admin credentials (replaces hardcoded defaults)
++ADMIN_EMAIL=admin@tradenxt.com
++ADMIN_PASSWORD=change-this-in-production
++
++# CORS allowed origins (comma-separated)
++ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174,http://localhost:5175
++
+ # Azure Communication Services
+ AZURE_COMMUNICATION_CONNECTION_STRING=endpoint=https://your-resource.communication.azure.com/;accesskey=your-access-key
+ EMAIL_FROM=noreply@yourdomain.com
+
+commit 089320ec011bdd7a9ff45b8af92a69d331bc7140
+Author: Soumyadip Chowdhury <soumyadipchowdhury@Soumyadips-MacBook-Air.local>
+Date:   Tue Dec 30 20:13:21 2025 +0530
+
+    chore: Azure Blob Storage integration and default admin seeding
+
+diff --git a/.env.example b/.env.example
+index fbfe842..a80ec1c 100644
+--- a/.env.example
++++ b/.env.example
+@@ -14,8 +14,9 @@ AZURE_COMMUNICATION_CONNECTION_STRING=endpoint=https://your-resource.communicati
+ EMAIL_FROM=noreply@yourdomain.com
+ 
+ # Azure Blob Storage (for file uploads)
+-AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=your-account;AccountKey=your-key;EndpointSuffix=core.windows.net
+-AZURE_STORAGE_CONTAINER=tradenxt
++AZURE_STORAGE_ACCOUNT_NAME=tradenxtstorage
++AZURE_STORAGE_ACCOUNT_KEY=CLfnW94AhUwzKwkHfcT8/0FWYvDL30o6G1yQIP6Rr3guDgMQp7Qfk+G03sxIjiJDv5xKKhkULNgP+ASt09RYBg==
++AZURE_STORAGE_CONTAINER_NAME=tradenxtstorage
+ 
+ # Redis (Optional)
+ REDIS_URL=redis://localhost:6379
+
+commit 8b9c34344411b358f8dbe2af4af6a8496bfdb773
+Author: Soumyadip Chowdhury <soumyadip.note@gmail.com>
+Date:   Tue Dec 30 11:40:37 2025 +0530
+
+    chore: upload photos and delivery proof
+
+diff --git a/.env.example b/.env.example
+index c3bf1a4..fbfe842 100644
+--- a/.env.example
++++ b/.env.example
+@@ -13,6 +13,10 @@ JWT_EXPIRES_IN=7d
+ AZURE_COMMUNICATION_CONNECTION_STRING=endpoint=https://your-resource.communication.azure.com/;accesskey=your-access-key
+ EMAIL_FROM=noreply@yourdomain.com
+ 
++# Azure Blob Storage (for file uploads)
++AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=your-account;AccountKey=your-key;EndpointSuffix=core.windows.net
++AZURE_STORAGE_CONTAINER=tradenxt
++
+ # Redis (Optional)
+ REDIS_URL=redis://localhost:6379
+ 
+
+commit 0bbe54d9596f143522da96ccc26cd5f47a3930ef
+Author: Soumyadip Chowdhury <soumyadip.note@gmail.com>
+Date:   Sun Dec 21 12:35:10 2025 +0530
+
+    chore: deployment file added for the server
+
+diff --git a/.env.production.template b/.env.production.template
+new file mode 100644
+index 0000000..40f5549
+--- /dev/null
++++ b/.env.production.template
+@@ -0,0 +1,40 @@
++# Production Environment Variables Template
++# Copy this to .env and fill in actual values
++
++# Server Configuration
++NODE_ENV=production
++PORT=5000
++
++# Database
++MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/tradenxt_prod?retryWrites=true&w=majority
++
++# JWT Configuration
++JWT_SECRET=<generate-strong-secret-min-32-chars>
++JWT_EXPIRES_IN=7d
++
++# CORS
++CORS_ORIGIN=https://your-frontend-domain.com
++
++# Rate Limiting
++RATE_LIMIT_WINDOW_MS=900000
++RATE_LIMIT_MAX_REQUESTS=1000
++
++# Email Configuration (Optional)
++SMTP_HOST=smtp.gmail.com
++SMTP_PORT=587
++SMTP_USER=your-email@gmail.com
++SMTP_PASS=your-app-password
++
++# Azure Blob Storage (Optional - for file uploads)
++AZURE_STORAGE_ACCOUNT_NAME=tradenxtstorage
++AZURE_STORAGE_ACCOUNT_KEY=your-storage-account-key
++AZURE_STORAGE_CONTAINER_NAME=uploads
++
++# Azure Redis Cache (Optional - for caching)
++AZURE_REDIS_HOST=tradenxt-cache.redis.cache.windows.net
++AZURE_REDIS_PORT=6380
++AZURE_REDIS_KEY=your-redis-key
++
++# Application Insights (Azure Monitoring)
++APPINSIGHTS_INSTRUMENTATIONKEY=your-instrumentation-key
++APPINSIGHTS_CONNECTION_STRING=InstrumentationKey=your-key;IngestionEndpoint=https://eastus-8.in.applicationinsights.azure.com/
+
+commit e3d9952779bcccebd41de61c7875fca371c7ef4e
+Author: Soumyadip Chowdhury <soumyadip.note@gmail.com>
+Date:   Fri Dec 19 23:08:57 2025 +0530
+
+    feat: server added
+
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..c3bf1a4
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,21 @@
++# Server Configuration
++PORT=5000
++NODE_ENV=development
++
++# Database
++MONGODB_URI=mongodb://localhost:27017/tradenxt
++
++# JWT
++JWT_SECRET=your-super-secret-jwt-key-here
++JWT_EXPIRES_IN=7d
++
++# Azure Communication Services
++AZURE_COMMUNICATION_CONNECTION_STRING=endpoint=https://your-resource.communication.azure.com/;accesskey=your-access-key
++EMAIL_FROM=noreply@yourdomain.com
++
++# Redis (Optional)
++REDIS_URL=redis://localhost:6379
++
++# File Upload
++MAX_FILE_SIZE=5242880
++UPLOAD_PATH=uploads/
+\ No newline at end of file

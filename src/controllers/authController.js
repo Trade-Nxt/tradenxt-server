@@ -1,10 +1,12 @@
 const User = require('../models/User');
+const TestUser = require('../models/TestUser');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const Customer = require('../models/Customer');
 const Vendor = require('../models/Vendor');
 const { generateTokens } = require('../config/auth');
+const { logAudit } = require('../services/auditService');
 
 const login = async (req, res) => {
   try {
@@ -63,9 +65,92 @@ const login = async (req, res) => {
       return res.status(500).json({ error: 'Database connection error. Please try again.' });
     }
 
+    // Fallback: check TestUser collection (internal test accounts, invisible to customers)
+    if (!user) {
+      const testUser = await TestUser.findOne({ email: identifier.toLowerCase().trim(), isActive: true }).populate('customerId');
+      if (testUser) {
+        const isMatch = await testUser.comparePassword(password);
+        if (!isMatch) return res.status(401).json({ success: false, message: 'Invalid credentials' });
+        // Validate loginType against test user's role — same behaviour as normal users
+        if (loginType && loginType !== 'vendor') {
+          const expectedRole = loginType === 'central' ? 'central_admin' : 'branch_admin';
+          if (testUser.role !== expectedRole) {
+            const label = loginType === 'central' ? 'Central Admin' : 'Branch Admin';
+            return res.status(401).json({ success: false, message: `This account is not a ${label}. Please use the correct login type.` });
+          }
+        }
+        testUser.lastLogin = new Date();
+        await testUser.save();
+        const { accessToken, refreshToken } = generateTokens(testUser._id);
+        const testUserResponse = {
+          id: testUser._id,
+          email: testUser.email,
+          firstName: testUser.firstName,
+          lastName: testUser.lastName,
+          name: `${testUser.firstName} ${testUser.lastName}`.trim(),
+          role: testUser.role,
+          userType: testUser.role,
+          displayRole: testUser.role === 'central_admin' ? 'Central Admin (Test)' : 'Branch Admin (Test)',
+          customerId: testUser.customerId?._id || testUser.customerId,
+          companyName: testUser.customerId?.companyName || null,
+          clientHandle: testUser.customerId?.clientHandle || null,
+          logoUrl: testUser.customerId?.logoUrl || null,
+          branchId: testUser.branchId || null,
+          branchName: null,
+          tag: 'test_user',
+          canApproveOrders: testUser.role === 'central_admin',
+          canCreateBranches: false,
+          mustChangePassword: false,
+          byvEnabled: testUser.customerId?.settings?.byvEnabled || false
+        };
+        // Resolve branch name + parent company details — same as normal branch users
+        if (testUser.branchId) {
+          try {
+            const branch = await Customer.findById(testUser.branchId).populate('parentCustomerId', 'companyName clientHandle logoUrl settings');
+            if (branch) {
+              testUserResponse.branchName = branch.branchName || branch.companyName || null;
+              if (branch.parentCustomerId) {
+                testUserResponse.companyName = branch.parentCustomerId.companyName || testUserResponse.companyName;
+                testUserResponse.clientHandle = branch.parentCustomerId.clientHandle || testUserResponse.clientHandle;
+                testUserResponse.logoUrl = branch.parentCustomerId.logoUrl || testUserResponse.logoUrl;
+                testUserResponse.byvEnabled = branch.parentCustomerId.settings?.byvEnabled || false;
+              }
+            }
+          } catch { /* non-fatal */ }
+        } else if (testUser.customerId) {
+          // customerId may itself be a branch document (no branchId set) — resolve parent
+          try {
+            const custId = testUser.customerId?._id || testUser.customerId;
+            const customer = await Customer.findById(custId)
+              .select('companyName branchName customerType parentCustomerId clientHandle logoUrl settings')
+              .populate('parentCustomerId', 'companyName clientHandle logoUrl settings');
+            if (customer && customer.customerType === 'branch' && customer.parentCustomerId) {
+              testUserResponse.branchName = customer.branchName || customer.companyName || null;
+              testUserResponse.companyName = customer.parentCustomerId.companyName || testUserResponse.companyName;
+              testUserResponse.clientHandle = customer.parentCustomerId.clientHandle || testUserResponse.clientHandle;
+              testUserResponse.logoUrl = customer.parentCustomerId.logoUrl || testUserResponse.logoUrl;
+              testUserResponse.byvEnabled = customer.parentCustomerId.settings?.byvEnabled || false;
+              testUserResponse.customerId = customer.parentCustomerId._id;
+              testUserResponse.branchId = customer._id;
+            }
+          } catch { /* non-fatal */ }
+        }
+        return res.json({
+          success: true,
+          message: 'Login successful',
+          token: accessToken,
+          isTestUser: true,
+          user: testUserResponse,
+          accessToken,
+          refreshToken
+        });
+      }
+    }
+
     console.log(`[Login] identifier=${identifier}, role=${user?.role}, isActive=${user?.isActive}`);
 
     if (!user || !user.isActive) {
+      // Can't log — no customerId resolvable for unknown identifier
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
@@ -91,12 +176,35 @@ const login = async (req, res) => {
 
     if (!isMatch) {
       user.loginAttempts += 1;
-      
       if (user.loginAttempts >= 5) {
-        user.lockUntil = Date.now() + 30 * 60 * 1000; // 30 minutes
+        user.lockUntil = Date.now() + 30 * 60 * 1000;
       }
-      
       await user.save();
+
+      // Resolve customerId for branch users
+      const failCustomerId = user.customerId?._id || user.customerId;
+      if (failCustomerId) {
+        // For branch users, resolve root client
+        let rootCustomerId = failCustomerId;
+        if (user.branchId) {
+          try {
+            const branch = await Customer.findById(user.branchId?._id || user.branchId).select('parentCustomerId');
+            if (branch?.parentCustomerId) rootCustomerId = branch.parentCustomerId;
+          } catch { /* non-fatal */ }
+        }
+        logAudit({
+          customerId: rootCustomerId,
+          branchId: user.branchId?._id || user.branchId || null,
+          actor: { id: user._id.toString(), name: `${user.firstName} ${user.lastName}`.trim(), role: user.role, email: user.email },
+          category: 'auth',
+          action: 'auth.login.failed',
+          description: `Login failed for ${user.email || user.username} — invalid password`,
+          entityType: null,
+          ipAddress: req.ip,
+          status: 'failed',
+          errorMessage: 'Invalid password'
+        });
+      }
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
@@ -197,6 +305,30 @@ const login = async (req, res) => {
       } catch { /* non-fatal */ }
     }
 
+    // Audit successful login (only for client users, not vendors)
+    if (user.role !== 'vendor') {
+      const loginCustomerId = user.customerId?._id || user.customerId;
+      if (loginCustomerId) {
+        let rootCustomerId = loginCustomerId;
+        if (user.branchId) {
+          try {
+            const branch = await Customer.findById(user.branchId?._id || user.branchId).select('parentCustomerId');
+            if (branch?.parentCustomerId) rootCustomerId = branch.parentCustomerId;
+          } catch { /* non-fatal */ }
+        }
+        logAudit({
+          customerId: rootCustomerId,
+          branchId: user.branchId?._id || user.branchId || null,
+          actor: { id: user._id.toString(), name: `${user.firstName} ${user.lastName}`.trim(), role: user.role, email: user.email },
+          category: 'auth',
+          action: 'auth.login.success',
+          description: `${user.firstName} ${user.lastName} (${user.role.replace('_', ' ')}) logged in`,
+          ipAddress: req.ip,
+          status: 'success'
+        });
+      }
+    }
+
     res.json(responseData);
   } catch (error) {
     console.error('Login error:', error);
@@ -231,7 +363,38 @@ const refreshToken = async (req, res) => {
 };
 
 const logout = async (req, res) => {
-  // In a production app, you'd blacklist the token in Redis
+  // Audit logout first (awaited — logout is not perf-sensitive and we need the write to complete
+  // before the response is sent, otherwise the page navigation aborts the fire-and-forget write)
+  if (req.user && req.user.role !== 'vendor') {
+    const logoutCustomerId = req.user.customerId?._id || req.user.customerId;
+    if (logoutCustomerId) {
+      try {
+        let rootCustomerId = logoutCustomerId;
+        const branchId = req.user.branchId?._id || req.user.branchId || null;
+        if (branchId) {
+          const branch = await Customer.findById(branchId).select('parentCustomerId');
+          if (branch?.parentCustomerId) rootCustomerId = branch.parentCustomerId;
+        }
+        const AuditLog = require('../models/AuditLog');
+        await AuditLog.create({
+          customerId: rootCustomerId,
+          branchId: branchId || null,
+          actorId: req.user._id?.toString() || null,
+          actorName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || 'User',
+          actorRole: req.user.role || 'system',
+          actorEmail: req.user.email || null,
+          category: 'auth',
+          action: 'auth.logout',
+          description: `${req.user.firstName || 'User'} ${req.user.lastName || ''} logged out`.trim(),
+          ipAddress: req.ip,
+          status: 'success'
+        });
+      } catch (err) {
+        console.error('[AuditLog] logout write failed:', err.message);
+      }
+    }
+  }
+
   res.json({ message: 'Logged out successfully' });
 };
 
@@ -362,6 +525,32 @@ const updateProfile = async (req, res) => {
 
     if (!user) return res.status(404).json({ error: 'User not found' });
 
+    // Audit: profile update
+    const profileCustomerId = user.customerId?._id || user.customerId;
+    if (profileCustomerId) {
+      let rootCustomerId = profileCustomerId;
+      const branchId = user.branchId?._id || user.branchId || null;
+      if (branchId) {
+        try {
+          const branch = await Customer.findById(branchId).select('parentCustomerId');
+          if (branch?.parentCustomerId) rootCustomerId = branch.parentCustomerId;
+        } catch { /* non-fatal */ }
+      }
+      const changedFields = Object.keys(updateData);
+      logAudit({
+        customerId: rootCustomerId,
+        branchId,
+        actor: { id: user._id.toString(), name: `${user.firstName} ${user.lastName}`.trim(), role: user.role, email: user.email },
+        category: 'user',
+        action: 'user.profile_updated',
+        description: `${user.firstName} ${user.lastName} updated their profile — fields: ${changedFields.join(', ')}`,
+        entityType: 'user',
+        entityId: user._id,
+        entityRef: user.email,
+        metadata: { changedFields }
+      });
+    }
+
     res.json({ success: true, message: 'Profile updated successfully', user: {
       id: user._id,
       email: user.email,
@@ -438,6 +627,31 @@ const confirmAvatar = async (req, res) => {
     ).select('-password');
 
     if (!user) return res.status(404).json({ error: 'User not found' });
+
+    // Audit: profile picture changed
+    const avatarCustomerId = user.customerId?._id || user.customerId;
+    if (avatarCustomerId) {
+      let rootCustomerId = avatarCustomerId;
+      const branchId = user.branchId?._id || user.branchId || null;
+      if (branchId) {
+        try {
+          const branch = await Customer.findById(branchId).select('parentCustomerId');
+          if (branch?.parentCustomerId) rootCustomerId = branch.parentCustomerId;
+        } catch { /* non-fatal */ }
+      }
+      logAudit({
+        customerId: rootCustomerId,
+        branchId,
+        actor: { id: user._id.toString(), name: `${user.firstName} ${user.lastName}`.trim(), role: user.role, email: user.email },
+        category: 'user',
+        action: 'user.profile_picture_changed',
+        description: `${user.firstName} ${user.lastName} updated their profile picture`,
+        entityType: 'user',
+        entityId: user._id,
+        entityRef: user.email
+      });
+    }
+
     res.json({ success: true, profileImage: user.profileImage });
   } catch (error) {
     res.status(500).json({ error: 'Failed to update avatar' });
@@ -466,6 +680,29 @@ const changePassword = async (req, res) => {
       userId,
       { $set: { password: newHash, mustChangePassword: false, passwordSetAt: new Date() } }
     );
+
+    // Audit: self password change
+    const pwCustomerId = user.customerId?._id || user.customerId;
+    if (pwCustomerId) {
+      let rootCustomerId = pwCustomerId;
+      if (user.branchId) {
+        try {
+          const branch = await Customer.findById(user.branchId?._id || user.branchId).select('parentCustomerId');
+          if (branch?.parentCustomerId) rootCustomerId = branch.parentCustomerId;
+        } catch { /* non-fatal */ }
+      }
+      logAudit({
+        customerId: rootCustomerId,
+        branchId: user.branchId?._id || user.branchId || null,
+        actor: { id: user._id.toString(), name: `${user.firstName} ${user.lastName}`.trim(), role: user.role, email: user.email },
+        category: 'user',
+        action: 'user.password_changed',
+        description: `${user.firstName} ${user.lastName} changed their own password`,
+        entityType: 'user',
+        entityId: user._id,
+        entityRef: user.email
+      });
+    }
 
     res.json({ success: true, message: 'Password changed successfully' });
   } catch (error) {

@@ -49,10 +49,6 @@ const deliveryChallanSchema = new mongoose.Schema({
 
   status: { type: String, enum: ['generated', 'cancelled'], default: 'generated' },
 
-  // QR Code for verification
-  qrCode: { type: String, default: null }, // base64 data URL
-  verificationUrl: { type: String, default: null },
-
   generatedBy: { type: mongoose.Schema.Types.Mixed, ref: 'User' },
 
   branchId:      { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', default: null },
@@ -63,15 +59,16 @@ const deliveryChallanSchema = new mongoose.Schema({
 
 deliveryChallanSchema.pre('save', async function (next) {
   if (this.isNew && !this.challanNumber) {
-    const year = new Date().getFullYear();
+    // New format: DC-XXXXXXXX (global sequence, never resets)
+    // Old format DC-YYYY-TNXT-XXXXXXXX records are left untouched
     for (let attempt = 0; attempt < 5; attempt++) {
       const count = await this.constructor.countDocuments();
-      const candidate = `DC-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
+      const candidate = `DC-${String(count + 1 + attempt).padStart(8, '0')}`;
       const exists = await this.constructor.exists({ challanNumber: candidate });
       if (!exists) { this.challanNumber = candidate; break; }
     }
     if (!this.challanNumber) {
-      this.challanNumber = `DC-${year}-TNXT-${Date.now()}`;
+      this.challanNumber = `DC-${Date.now()}`;
     }
   }
   next();

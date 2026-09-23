@@ -9,6 +9,7 @@ const Product = require('../models/Product');
 const Invoice = require('../models/Invoice');
 const VendorRateCard = require('../models/VendorRateCard');
 const VendorRateContract = require('../models/VendorRateContract');
+const { logAudit } = require('./auditService');
 
 // Default platform fee for vendors (can be made configurable per-vendor later)
 const DEFAULT_PLATFORM_FEE_PERCENT = 3;
@@ -213,6 +214,23 @@ async function createPaymentForConsolidatedInvoice(consolidatedInvoice) {
     });
 
     console.log(`[PaymentService] Created ClientPayment ${payment.paymentNumber} for consolidated invoice ${consolidatedInvoice.invoiceNumber}`);
+
+    // Audit: payment generated
+    if (payment.customerId) {
+      logAudit({
+        customerId: payment.customerId,
+        branchId: payment.branchId || null,
+        actor: { id: 'system', name: 'System', role: 'system' },
+        category: 'payment',
+        action: 'payment.generated',
+        description: `Payment ${payment.paymentNumber} generated for invoice ${consolidatedInvoice.invoiceNumber} — ₹${grandTotal.toLocaleString()} due ${consolidatedInvoice.dueDate?.toLocaleDateString('en-IN')}`,
+        entityType: 'payment',
+        entityId: payment._id,
+        entityRef: payment.paymentNumber,
+        metadata: { invoiceNumber: consolidatedInvoice.invoiceNumber, totalDue: grandTotal, dueDate: consolidatedInvoice.dueDate }
+      });
+    }
+
     return payment;
   } catch (err) {
     console.error('[PaymentService] createPaymentForConsolidatedInvoice failed:', err.message);

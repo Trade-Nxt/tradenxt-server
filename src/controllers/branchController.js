@@ -2,6 +2,7 @@ const Customer = require('../models/Customer');
 const User = require('../models/User');
 const Budget = require('../models/Budget');
 const bcrypt = require('bcryptjs');
+const { logAudit } = require('../services/auditService');
 
 // Create branch
 const createBranch = async (req, res) => {
@@ -113,6 +114,20 @@ const createBranch = async (req, res) => {
     res.status(201).json({ 
       message: 'Branch created successfully', 
       branch 
+    });
+
+    // Audit: branch created (after response so it's non-blocking)
+    logAudit({
+      customerId: targetCustomerId,
+      branchId: branch._id,
+      actor: req.user,
+      category: 'branch',
+      action: 'branch.created',
+      description: `Branch "${branchName}" created under client`,
+      entityType: 'branch',
+      entityId: branch._id,
+      entityRef: branch.branchCode,
+      metadata: { branchName, gstin: gstin || null, contactEmail: contactDetails?.email || null }
     });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -280,6 +295,21 @@ const updateBranch = async (req, res) => {
     }
 
     res.json({ message: 'Branch updated successfully', branch });
+
+    // Audit: branch updated
+    const changedFields = Object.keys(updates);
+    logAudit({
+      customerId: branch.parentCustomerId || branch.mainAdminId,
+      branchId: branch._id,
+      actor: req.user,
+      category: 'branch',
+      action: 'branch.updated',
+      description: `Branch "${branch.branchName}" updated — fields: ${changedFields.join(', ')}`,
+      entityType: 'branch',
+      entityId: branch._id,
+      entityRef: branch.branchCode,
+      metadata: { changedFields }
+    });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -319,6 +349,19 @@ const deleteBranch = async (req, res) => {
     );
 
     res.json({ message: 'Branch deleted successfully' });
+
+    // Audit: branch deleted
+    logAudit({
+      customerId: branch.parentCustomerId || branch.mainAdminId,
+      branchId: branch._id,
+      actor: req.user,
+      category: 'branch',
+      action: 'branch.deleted',
+      description: `Branch "${branch.branchName}" (${branch.branchCode}) deleted`,
+      entityType: 'branch',
+      entityId: branch._id,
+      entityRef: branch.branchCode
+    });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -399,6 +442,20 @@ const createBranchUser = async (req, res) => {
         isActive: user.isActive,
         createdAt: user.createdAt
       }
+    });
+
+    // Audit: branch user created
+    logAudit({
+      customerId: branch.mainAdminId,
+      branchId: branch._id,
+      actor: req.user,
+      category: 'user',
+      action: 'user.created',
+      description: `User ${firstName} ${lastName} (${userRole.replace('_', ' ')}) created for branch "${branch.branchName || branch.companyName}"`,
+      entityType: 'user',
+      entityId: user._id,
+      entityRef: user.email,
+      metadata: { role: userRole, email: userEmail }
     });
   } catch (error) {
     console.error('Error creating branch user:', error);
