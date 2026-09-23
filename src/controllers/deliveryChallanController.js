@@ -1,5 +1,6 @@
 const DeliveryChallan = require('../models/DeliveryChallan');
 const Order = require('../models/Order');
+const ChallanBrandingProfile = require('../models/ChallanBrandingProfile');
 const jwt = require('jsonwebtoken');
 const { logger } = require('../middleware/errorHandler');
 
@@ -29,6 +30,17 @@ async function assertClientAccess(challan, req) {
   }
 }
 
+// Helper: attach branding profile to challan response when useCustomBranding is true
+async function attachBranding(challan, req) {
+  const obj = challan.toObject ? challan.toObject() : challan;
+  const order = await Order.findById(obj.orderId?._id || obj.orderId).select('customerId branchId').lean();
+  const customerId = order?.customerId || order?.branchId || null;
+  if (!customerId) return obj;
+  const profile = await ChallanBrandingProfile.findOne({ customerId }).lean();
+  if (profile?.useCustomBranding) obj.brandingProfile = profile;
+  return obj;
+}
+
 exports.getChallanByOrder = async (req, res) => {
   try {
     const challan = await DeliveryChallan.findOne({ orderId: req.params.orderId })
@@ -36,7 +48,8 @@ exports.getChallanByOrder = async (req, res) => {
       .populate('invoiceId', 'invoiceNumber');
     if (!challan) return res.status(404).json({ success: false, message: 'No delivery challan found for this order' });
     await assertClientAccess(challan, req);
-    res.json({ success: true, data: challan });
+    const data = await attachBranding(challan, req);
+    res.json({ success: true, data });
   } catch (err) {
     res.status(err.status || 500).json({ success: false, message: err.message });
   }
@@ -49,7 +62,8 @@ exports.getChallanById = async (req, res) => {
       .populate('invoiceId', 'invoiceNumber');
     if (!challan) return res.status(404).json({ success: false, message: 'Challan not found' });
     await assertClientAccess(challan, req);
-    res.json({ success: true, data: challan });
+    const data = await attachBranding(challan, req);
+    res.json({ success: true, data });
   } catch (err) {
     res.status(err.status || 500).json({ success: false, message: err.message });
   }
