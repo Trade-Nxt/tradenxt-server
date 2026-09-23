@@ -214,7 +214,7 @@ router.post('/:id/approve-quote',
 
 // Order status management
 router.put('/:id/status', 
-  authorize([USER_ROLES.SUPER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   validate(orderStatusUpdateSchema),
   updateOrderStatus
 );
