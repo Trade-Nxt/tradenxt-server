@@ -1,6 +1,7 @@
 const { v4: uuidv4 } = require('uuid');
 const { chat, resetConversation } = require('./chatEngine');
 const { getUserConversations, getConversation, saveMessage, deleteConversation, renameConversation } = require('./conversationStore');
+const { logger } = require('../middleware/errorHandler');
 
 const CHAT_TIMEOUT_MS = 60000; // 60s max (matches typical ALB/nginx timeouts)
 
@@ -32,20 +33,19 @@ async function chatEndpoint(req, res) {
     // Save user message
     saveMessage(userId, convId, 'user', message);
 
-    console.log(`[Chatbot] Processing message for user=${userId} conv=${convId}`);
+    logger.info(`[Chatbot] Processing message for user=${userId} conv=${convId}`);
     const startTime = Date.now();
 
     const result = await chat(message, token, convId);
 
-    console.log(`[Chatbot] Response ready in ${Date.now() - startTime}ms for conv=${convId}`);
+    logger.info(`[Chatbot] Response ready in ${Date.now() - startTime}ms for conv=${convId}`);
 
     // Save assistant reply
     saveMessage(userId, convId, 'assistant', result.reply);
 
     res.json({ reply: result.reply, conversation_id: result.conversation_id });
   } catch (err) {
-    console.error('[Chatbot] Error:', err.name, err.message);
-    console.error('[Chatbot] Stack:', err.stack);
+    logger.error(`[Chatbot] Error: ${err.name} - ${err.message}`, { stack: err.stack, userId, convId });
 
     if (err.message?.includes('Could not load credentials') || err.name === 'CredentialsProviderError') {
       return res.status(503).json({

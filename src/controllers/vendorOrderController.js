@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const vendorOrderService = require('../services/vendorOrderService');
 const VendorOrder = require('../models/VendorOrder');
 const Vendor = require('../models/Vendor');
+const Invoice = require('../models/Invoice');
 const { uploadToS3 } = require('../services/s3Storage');
 
 /**
@@ -475,22 +476,13 @@ exports.getVendorInvoices = async (req, res) => {
       });
     }
 
-    const Invoice = require('../models/Invoice');
-
-    // Get all vendor orders for this vendor
+    // Get all vendor orders for this vendor (for vendorOrderNumber mapping)
     const vendorOrders = await VendorOrder.find({ vendorId })
       .select('orderId vendorOrderNumber')
       .lean();
 
-    const orderIds = vendorOrders.map(vo => vo.orderId);
-
-    // Build query — include both order-linked invoices AND vendor-created invoices
-    const query = {
-      $or: [
-        { orderId: { $in: orderIds } },
-        { vendorId, isVendorInvoice: true }
-      ]
-    };
+    // Only show vendor-created invoices — never expose client-side invoices
+    const query = { vendorId: new mongoose.Types.ObjectId(String(vendorId)), isVendorInvoice: true };
 
     if (req.query.status) {
       query.status = req.query.status;
@@ -504,22 +496,26 @@ exports.getVendorInvoices = async (req, res) => {
       .lean();
 
     // Map invoices to include vendor order number
-    const invoicesWithVendorOrder = await Promise.all(
-      invoices.map(async (invoice) => {
-        const vendorOrder = vendorOrders.find(
-          v => v.orderId?.toString() === invoice.orderId?._id?.toString()
-        );
+    // For vendor-created invoices, vendorOrderId is already stored on the invoice itself
+    const voById = {};
+    vendorOrders.forEach(vo => { voById[vo._id.toString()] = vo; });
 
-        return {
-          ...invoice,
-          vendorOrderId: {
-            vendorOrderNumber: vendorOrder?.vendorOrderNumber || 'N/A',
-            _id: vendorOrder?._id
-          },
-          isVendorInvoice: invoice.isVendorInvoice || false
-        };
-      })
-    );
+    const invoicesWithVendorOrder = invoices.map((invoice) => {
+      // Prefer the directly stored vendorOrderId, fall back to orderId match
+      const directVO = invoice.vendorOrderId ? voById[invoice.vendorOrderId.toString()] : null;
+      const matchedVO = directVO || vendorOrders.find(
+        v => v.orderId?.toString() === invoice.orderId?._id?.toString()
+      );
+
+      return {
+        ...invoice,
+        vendorOrderId: {
+          vendorOrderNumber: matchedVO?.vendorOrderNumber || 'N/A',
+          _id: matchedVO?._id || invoice.vendorOrderId
+        },
+        isVendorInvoice: invoice.isVendorInvoice || false
+      };
+    });
 
     res.json({
       success: true,

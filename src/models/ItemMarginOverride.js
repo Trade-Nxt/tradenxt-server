@@ -9,7 +9,7 @@ const itemMarginOverrideSchema = new mongoose.Schema({
   overrideMargin: {
     type: Number,
     required: true,
-    min: 0,
+    min: -100,
     max: 100
   },
   skipMrpCap: {

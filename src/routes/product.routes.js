@@ -2,7 +2,7 @@ const express = require('express');
 const { authenticate, authorize } = require('../middleware/auth');
 const upload = require('../middleware/multer');
 const { uploadToS3 } = require('../services/s3Storage');
-const { assignToAllCustomers } = require('../controllers/productController');
+
 const Product = require('../models/Product');
 
 const router = express.Router();
@@ -41,8 +41,6 @@ router.post(
         },
         images: imageUrls.map((url, i) => ({ url, alt: req.body.name, isPrimary: i === 0 }))
       });
-
-      await assignToAllCustomers(product._id, product.pricing.basePrice);
 
       res.status(201).json({ success: true, product });
     } catch (err) {

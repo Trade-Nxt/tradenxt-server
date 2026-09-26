@@ -11,24 +11,52 @@ const vendorSchema = new mongoose.Schema({
     trim: true
   },
 
+  vendorHandle: {
+    type: String,
+    trim: true,
+    lowercase: true,
+    sparse: true,
+    unique: true,
+    match: [/^[a-z0-9-]+$/, 'Vendor handle can only contain lowercase letters, numbers, and hyphens']
+  },
+  logoUrl: {
+    type: String,
+    trim: true,
+    default: null
+  },
   brandName: {
     type: String,
     trim: true,
     default: null
   },
-  
+
+  distributorBrands: {
+    type: [String],
+    required: true,
+    validate: {
+      validator: function(v) { return Array.isArray(v) && v.length > 0; },
+      message: 'At least one distributor brand is required'
+    }
+  },
+
   // Business Details
   gstin: {
     type: String,
+    required: true,
     unique: true,
-    sparse: true,
     trim: true,
     uppercase: true
   },
   pan: {
     type: String,
+    required: true,
     unique: true,
-    sparse: true,
+    trim: true,
+    uppercase: true
+  },
+  msmeNumber: {
+    type: String,
+    required: true,
     trim: true,
     uppercase: true
   },
@@ -162,7 +190,8 @@ const vendorSchema = new mongoose.Schema({
   },
   verifiedAt: Date,
   
-  // BYV: ownership fields
+  // BYV: ownership fields — only populated for client-owned (BYV) vendors
+  // TradeNXT-managed vendors always have ownerType: 'tradenxt' and ownerClientId: null
   ownerType: {
     type: String,
     enum: ['tradenxt', 'client'],
@@ -180,6 +209,14 @@ const vendorSchema = new mongoose.Schema({
   }
 }, {
   timestamps: true
+});
+
+// Enforce vendorHandle required on save
+vendorSchema.pre('validate', function(next) {
+  if (!this.vendorHandle?.trim()) {
+    this.invalidate('vendorHandle', 'Vendor handle is required');
+  }
+  next();
 });
 
 // Auto-generate vendor code with retry on duplicate

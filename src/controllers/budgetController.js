@@ -1,11 +1,20 @@
 const Budget = require('../models/Budget');
 const Customer = require('../models/Customer');
 const BudgetEnhancementRequest = require('../models/BudgetEnhancementRequest');
+const { logAudit } = require('../services/auditService');
 
 // Allocate budget to branch
 const allocateBranchBudget = async (req, res) => {
   try {
     const { branchId, allocatedAmount, period, startDate, endDate, notes } = req.body;
+
+    // Branch central admin cannot allocate budgets to other branches
+    if (isBranchCentralAdmin(req.user)) {
+      const userBranchId = (req.user.branchId?._id || req.user.branchId).toString();
+      if (branchId !== userBranchId) {
+        return res.status(403).json({ error: 'Access denied. You can only manage your own branch budget.' });
+      }
+    }
 
     // Verify branch exists
     const branch = await Customer.findOne({
@@ -40,16 +49,57 @@ const allocateBranchBudget = async (req, res) => {
       message: 'Budget allocated successfully',
       budget
     });
+
+    // Audit: budget created
+    logAudit({
+      customerId: branch.mainAdminId,
+      branchId: branch._id,
+      actor: req.user,
+      category: 'budget',
+      action: 'budget.created',
+      description: `Budget of ₹${allocatedAmount.toLocaleString()} allocated to branch "${branch.branchName || branch.companyName}"`,
+      entityType: 'budget',
+      entityId: budget._id,
+      metadata: { allocatedAmount, period: period || 'monthly' }
+    });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
 };
+
+// Helper: is this user a branch-level central admin (not HQ)?
+const isBranchCentralAdmin = (user) =>
+  (user.role === 'central_admin' || user.userType === 'central_admin') && !!user.branchId;
 
 // Get main customer budget overview
 const getMainBudget = async (req, res) => {
   try {
     const customerId = req.user.customerId?._id || req.user.customerId;
     const userRole = req.user.role;
+
+    // Branch central admin: only return their own branch budget
+    if (isBranchCentralAdmin(req.user)) {
+      const branchId = req.user.branchId?._id || req.user.branchId;
+      const Order = require('../models/Order');
+      const bb = await Budget.findOne({ branchId, isActive: true }).populate('branchId', 'branchName branchCode');
+      if (!bb) return res.json({ summary: null, branchBudgets: [] });
+      const brResult = await Order.aggregate([
+        { $match: { branchId, status: 'delivered' } },
+        { $group: { _id: null, total: { $sum: '$totals.grandTotal' } } }
+      ]);
+      bb.usedAmount = brResult[0]?.total || 0;
+      bb.availableAmount = bb.allocatedAmount - bb.usedAmount;
+      await bb.save();
+      return res.json({
+        summary: {
+          totalAllocated: bb.allocatedAmount,
+          totalUsed: bb.usedAmount,
+          totalAvailable: bb.availableAmount,
+          utilizationPercentage: bb.allocatedAmount > 0 ? (bb.usedAmount / bb.allocatedAmount * 100).toFixed(2) : 0
+        },
+        branchBudgets: [bb]
+      });
+    }
     
     // If admin user, show all budgets across all customers
     if (!customerId && (userRole === 'super_admin')) {
@@ -246,6 +296,14 @@ const updateBranchBudget = async (req, res) => {
     const { branchId } = req.params;
     const { allocatedAmount, period, startDate, endDate, notes } = req.body;
 
+    // Branch central admin cannot update other branches' budgets
+    if (isBranchCentralAdmin(req.user)) {
+      const userBranchId = (req.user.branchId?._id || req.user.branchId).toString();
+      if (branchId !== userBranchId) {
+        return res.status(403).json({ error: 'Access denied. You can only manage your own branch budget.' });
+      }
+    }
+
     const budget = await Budget.findOne({
       branchId,
       isActive: true
@@ -276,6 +334,19 @@ const updateBranchBudget = async (req, res) => {
     res.json({
       message: 'Budget updated successfully',
       budget
+    });
+
+    // Audit: budget updated
+    logAudit({
+      customerId: budget.customerId,
+      branchId: budget.branchId || null,
+      actor: req.user,
+      category: 'budget',
+      action: 'budget.updated',
+      description: `Budget updated for branch — new allocation: ₹${allocatedAmount.toLocaleString()}`,
+      entityType: 'budget',
+      entityId: budget._id,
+      metadata: { allocatedAmount, period: period || null }
     });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -438,6 +509,25 @@ const reviewBudgetEnhancementRequest = async (req, res) => {
       message: `Budget enhancement request ${status} successfully`,
       request: populatedRequest
     });
+
+    // Audit: budget enhancement request reviewed
+    const auditCustomerId = request.customerId?._id || request.customerId;
+    if (auditCustomerId) {
+      logAudit({
+        customerId: auditCustomerId,
+        branchId: request.branchId || null,
+        actor: req.user,
+        category: 'budget',
+        action: status === 'approved' ? 'budget.updated' : 'budget.rejected',
+        description: status === 'approved'
+          ? `Budget enhancement request approved — ₹${request.metadata?.approvedAmount?.toLocaleString() || request.requestedAmount?.toLocaleString()} added to branch budget`
+          : `Budget enhancement request rejected — reason: ${reviewComments || 'No reason provided'}`,
+        entityType: 'budget',
+        entityId: request._id,
+        metadata: { requestedAmount: request.requestedAmount, approvedAmount: request.metadata?.approvedAmount || null, reviewComments: reviewComments || null },
+        status: status === 'approved' ? 'success' : 'failed'
+      });
+    }
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -446,6 +536,11 @@ const reviewBudgetEnhancementRequest = async (req, res) => {
 // Allocate or update HQ budget
 const allocateHQBudget = async (req, res) => {
   try {
+    // Branch central admins cannot touch HQ budget
+    if (isBranchCentralAdmin(req.user)) {
+      return res.status(403).json({ error: 'Access denied. Only HQ admins can manage the HQ budget.' });
+    }
+
     const customerId = req.user.customerId?._id || req.user.customerId;
     if (!customerId) {
       return res.status(400).json({ error: 'Customer ID not found' });
@@ -474,6 +569,20 @@ const allocateHQBudget = async (req, res) => {
       if (endDate) budget.endDate = new Date(endDate);
       if (notes) budget.metadata.notes = notes;
       await budget.save();
+
+      // Audit: HQ budget updated
+      logAudit({
+        customerId,
+        branchId: null,
+        actor: req.user,
+        category: 'budget',
+        action: 'budget.updated',
+        description: `HQ budget updated — new allocation: ₹${allocatedAmount.toLocaleString()}`,
+        entityType: 'budget',
+        entityId: budget._id,
+        metadata: { allocatedAmount, period: period || null }
+      });
+
       return res.json({ message: 'HQ budget updated successfully', budget });
     }
 
@@ -494,6 +603,19 @@ const allocateHQBudget = async (req, res) => {
 
     await budget.save();
     res.status(201).json({ message: 'HQ budget allocated successfully', budget });
+
+    // Audit: HQ budget created
+    logAudit({
+      customerId,
+      branchId: null,
+      actor: req.user,
+      category: 'budget',
+      action: 'budget.created',
+      description: `HQ budget of ₹${allocatedAmount.toLocaleString()} allocated`,
+      entityType: 'budget',
+      entityId: budget._id,
+      metadata: { allocatedAmount, period: period || 'monthly' }
+    });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -502,6 +624,11 @@ const allocateHQBudget = async (req, res) => {
 // Get HQ budget
 const getHQBudget = async (req, res) => {
   try {
+    // Branch central admins cannot see HQ budget
+    if (isBranchCentralAdmin(req.user)) {
+      return res.status(403).json({ error: 'Access denied. Only HQ admins can view the HQ budget.' });
+    }
+
     const customerId = req.user.customerId?._id || req.user.customerId;
     if (!customerId) {
       return res.status(400).json({ error: 'Customer ID not found' });

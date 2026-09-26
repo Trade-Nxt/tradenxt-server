@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const PricingEngine = require('../services/pricingEngine');
@@ -7,6 +8,8 @@ const SavedAddress = require('../models/SavedAddress');
 const { uploadToS3 } = require('../services/s3Storage');
 const { sendEmail } = require('../services/emailService');
 const { ORDER_STATUS, APPROVAL_STATUS } = require('../config/constants');
+const { getEffectiveRateCard } = require('../services/rateCardResolver');
+const { logAudit } = require('../services/auditService');
 
 // Auto-save custom shipping address to SavedAddress collection (best-effort, non-fatal)
 const autoSaveShippingAddress = async (branchId, override, userId, customerId) => {
@@ -267,6 +270,23 @@ const createOrder = async (req, res) => {
       const populatedOrder = await Order.findById(order._id)
         .populate('placedBy', 'firstName lastName email');
 
+      // Audit: adhoc order placed
+      const adhocCustomerId = order.customerId;
+      if (adhocCustomerId) {
+        logAudit({
+          customerId: adhocCustomerId,
+          branchId: order.branchId || null,
+          actor: req.user,
+          category: 'order',
+          action: 'order.placed',
+          description: `Ad-hoc order ${order.orderNumber} placed by ${req.user.firstName || ''} ${req.user.lastName || ''} — "${adhocDetails.itemName}" x${adhocDetails.quantity}`,
+          entityType: 'order',
+          entityId: order._id,
+          entityRef: order.orderNumber,
+          metadata: { orderType: 'adhoc', itemName: adhocDetails.itemName, quantity: adhocDetails.quantity, urgency: adhocDetails.urgency }
+        });
+      }
+
       return res.status(201).json({
         message: 'Ad-hoc request created successfully',
         order:   populatedOrder
@@ -282,7 +302,19 @@ const createOrder = async (req, res) => {
     if (req.user.role === 'super_admin') {
       customerId = req.body.customerId || null; // Optional for admin users
     } else {
-      customerId = req.user.customerId;
+      customerId = req.user.customerId?._id || req.user.customerId || null;
+    }
+
+    // Branded-customer validation: deliveryRecipientName required when useCustomBranding === true
+    const ChallanBrandingProfile = require('../models/ChallanBrandingProfile');
+    const brandingCheck = customerId
+      ? await ChallanBrandingProfile.findOne({ customerId }).select('useCustomBranding').lean()
+      : null;
+    if (brandingCheck?.useCustomBranding === true) {
+      const recipientName = req.body.deliveryRecipientName;
+      if (!recipientName || !String(recipientName).trim()) {
+        return res.status(400).json({ error: 'deliveryRecipientName is required for branded customers' });
+      }
     }
 
     // Fetch products and calculate pricing
@@ -327,9 +359,9 @@ const createOrder = async (req, res) => {
       // Priority 1: Client Rate Card (branch-aware + quantity-aware)
       let unitPrice = null;
       let gstRate = product.pricing.gstRate;
-      const clientRateCard = customerId ? await ClientRateCard.getActiveRateCard(customerId, item.productId) : null;
+      const clientRateCard = customerId ? await getEffectiveRateCard(customerId, branchId, item.productId) : null;
       if (clientRateCard) {
-        unitPrice = clientRateCard.getEffectivePrice(branchId, item.quantity);
+        unitPrice = clientRateCard.basePrice;
         gstRate = clientRateCard.gstRate;
       }
 
@@ -427,7 +459,8 @@ const createOrder = async (req, res) => {
         grandTotal: grandTotal
       },
       budgetCheck,
-      status: ORDER_STATUS.DRAFT
+      status: ORDER_STATUS.DRAFT,
+      ...(req.body.deliveryRecipientName ? { deliveryRecipientName: String(req.body.deliveryRecipientName).trim() } : {})
     };
 
     if (purchaseOrderNumber) {
@@ -475,13 +508,53 @@ const createOrder = async (req, res) => {
 
     // Send approval notifications if needed
     if (requiredApprovals.length > 0) {
-      // Send emails to approvers (implement as needed)
-      // await sendApprovalNotifications(order, requiredApprovals);
+      try {
+        const { sendNotification } = require('../services/notificationService');
+        const placerRole = req.user.role || req.user.userType;
+        // Notify central_admin if branch_admin placed the order
+        if (placerRole === 'branch_admin') {
+          await sendNotification({
+            recipientRole: 'central_admin',
+            type: 'order_pending_approval',
+            title: 'New Order Awaiting Approval',
+            message: `Order #${order.orderNumber} placed by ${req.user.firstName || ''} ${req.user.lastName || ''} requires your approval. Total: ₹${grandTotal.toLocaleString()}`,
+            data: { orderId: order._id }
+          });
+        }
+        // Notify super_admin if central_admin placed the order
+        if (placerRole === 'central_admin') {
+          await sendNotification({
+            recipientRole: 'super_admin',
+            type: 'order_pending_approval',
+            title: 'New Order Awaiting Approval',
+            message: `Order #${order.orderNumber} placed by ${req.user.firstName || ''} ${req.user.lastName || ''} requires your approval. Total: ₹${grandTotal.toLocaleString()}`,
+            data: { orderId: order._id }
+          });
+        }
+      } catch (notifErr) {
+        console.error('Order placement notification failed (non-fatal):', notifErr.message);
+      }
     }
 
     const populatedOrder = await Order.findById(order._id)
       .populate('placedBy', 'firstName lastName email')
       .populate({ path: 'items.productId', populate: { path: 'categoryId' } });
+
+    // Audit: catalogue order placed
+    if (customerId) {
+      logAudit({
+        customerId,
+        branchId: order.branchId || null,
+        actor: req.user,
+        category: 'order',
+        action: 'order.placed',
+        description: `Order ${order.orderNumber} placed by ${req.user.firstName || ''} ${req.user.lastName || ''} — ${orderItems.length} item(s), ₹${grandTotal.toLocaleString()}`,
+        entityType: 'order',
+        entityId: order._id,
+        entityRef: order.orderNumber,
+        metadata: { itemCount: orderItems.length, grandTotal }
+      });
+    }
 
     res.status(201).json({
       message: 'Order created successfully',
@@ -490,6 +563,154 @@ const createOrder = async (req, res) => {
 
   } catch (error) {
     res.status(400).json({ error: error.message });
+  }
+};
+
+const exportOrdersExcel = async (req, res) => {
+  try {
+    const ExcelJS = require('exceljs');
+    const { status, customerId, startDate, endDate } = req.query;
+
+    const query = { parentOrderId: null };
+    if (status) query.status = status === 'pending' ? 'pending_approval' : status;
+    if (customerId) query.customerId = customerId;
+    if (startDate || endDate) {
+      query.createdAt = {};
+      if (startDate) query.createdAt.$gte = new Date(startDate);
+      if (endDate)   query.createdAt.$lte = new Date(endDate);
+    }
+
+    const orders = await Order.find(query)
+      .populate('customerId', 'companyName customerCode')
+      .populate('branchId',   'branchName branchCode')
+      .populate('items.productId', 'name sku')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Manually populate placedBy — skips invalid ObjectIds like the hardcoded 'admin' string
+    const User = require('../models/User');
+    const placedByIds = [...new Set(
+      orders.map(o => o.placedBy).filter(id => id && mongoose.isValidObjectId(id))
+    )];
+    const placedByUsers = placedByIds.length
+      ? await User.find({ _id: { $in: placedByIds } }).select('firstName lastName email role').lean()
+      : [];
+    const placedByMap = {};
+    placedByUsers.forEach(u => { placedByMap[u._id.toString()] = u; });
+    orders.forEach(o => {
+      if (o.placedBy && mongoose.isValidObjectId(o.placedBy)) {
+        o.placedBy = placedByMap[o.placedBy.toString()] || o.placedBy;
+      }
+    });
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'TradeNXT';
+    const ws = wb.addWorksheet('Orders');
+
+    ws.columns = [
+      { header: 'Order Number',        key: 'orderNumber',        width: 26 },
+      { header: 'Order Date',          key: 'orderDate',          width: 14 },
+      { header: 'Order Type',          key: 'orderType',          width: 12 },
+      { header: 'Status',              key: 'status',             width: 18 },
+      { header: 'Approval Status',     key: 'approvalStatus',     width: 16 },
+      { header: 'Company',             key: 'company',            width: 28 },
+      { header: 'Branch',              key: 'branch',             width: 20 },
+      { header: 'Placed By',           key: 'placedBy',           width: 22 },
+      { header: 'Placer Email',        key: 'placerEmail',        width: 28 },
+      { header: 'Placer Role',         key: 'placerRole',         width: 16 },
+      { header: 'Items Summary',       key: 'itemsSummary',       width: 48 },
+      { header: 'Item Count',          key: 'itemCount',          width: 12 },
+      { header: 'Subtotal (₹)',        key: 'subtotal',           width: 14 },
+      { header: 'Total Discount (₹)',  key: 'totalDiscount',      width: 16 },
+      { header: 'Taxable Amount (₹)',  key: 'taxableAmount',      width: 16 },
+      { header: 'GST Total (₹)',       key: 'gstTotal',           width: 14 },
+      { header: 'Grand Total (₹)',     key: 'grandTotal',         width: 14 },
+      { header: 'Shipping Address',    key: 'shippingAddress',    width: 40 },
+      { header: 'Shipping City',       key: 'shippingCity',       width: 16 },
+      { header: 'Shipping State',      key: 'shippingState',      width: 16 },
+      { header: 'Shipping Pincode',    key: 'shippingPincode',    width: 14 },
+      { header: 'GSTIN',               key: 'gstin',              width: 20 },
+      { header: 'Delivery Recipient',  key: 'deliveryRecipient',  width: 28 },
+      { header: 'Assigned Vendor',     key: 'assignedVendor',     width: 24 },
+      { header: 'Challan Number',      key: 'challanNumber',      width: 22 },
+      { header: 'Invoice Status',      key: 'invoiceStatus',      width: 16 },
+      { header: 'PO Number',           key: 'poNumber',           width: 18 },
+      { header: 'Created At',          key: 'createdAt',          width: 20 },
+      { header: 'Updated At',          key: 'updatedAt',          width: 20 },
+    ];
+
+    // Style header row
+    const headerRow = ws.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
+    headerRow.height = 20;
+
+    for (const order of orders) {
+      const sa = order.shippingAddress || {};
+      let itemsSummary;
+      if (order.orderType === 'adhoc') {
+        const ad = order.adhocDetails || {};
+        itemsSummary = `${ad.itemName || 'Ad-Hoc'} x${ad.quantity || 1} ${ad.unit || ''}`;
+      } else {
+        itemsSummary = (order.items || []).map(i => {
+          const name = i.productId?.name || i.name || 'Product';
+          return `${name} x${i.quantity}`;
+        }).join(', ');
+      }
+
+      ws.addRow({
+        orderNumber:       order.orderNumber || '',
+        orderDate:         order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN') : '',
+        orderType:         order.orderType === 'adhoc' ? 'Ad-Hoc' : 'Catalogue',
+        status:            order.status || '',
+        approvalStatus:    order.approvalStatus || '',
+        company:           order.customerId?.companyName || '',
+        branch:            order.branchId?.branchName   || 'HQ',
+        placedBy:          order.placedBy ? `${order.placedBy.firstName || ''} ${order.placedBy.lastName || ''}`.trim() : '',
+        placerEmail:       order.placedBy?.email || '',
+        placerRole:        order.placedBy?.role  || '',
+        itemsSummary,
+        itemCount:         order.orderType === 'adhoc' ? (order.adhocDetails?.quantity || 1) : (order.items?.length || 0),
+        subtotal:          order.totals?.subtotal      || 0,
+        totalDiscount:     order.totals?.totalDiscount || 0,
+        taxableAmount:     order.totals?.taxableAmount || 0,
+        gstTotal:          order.totals?.gstTotal      || 0,
+        grandTotal:        order.totals?.grandTotal    || 0,
+        shippingAddress:   [sa.addressLine1, sa.addressLine2].filter(Boolean).join(', '),
+        shippingCity:      sa.city    || '',
+        shippingState:     sa.state   || '',
+        shippingPincode:   sa.pincode || '',
+        gstin:             order.branchGstin || '',
+        deliveryRecipient: order.deliveryRecipientName || '',
+        assignedVendor:    order.assignedVendorName || (order.vendors?.[0]?.vendorName) || '',
+        challanNumber:     order.deliveryChallanNumber || '',
+        invoiceStatus:     order.invoiceStatus || '',
+        poNumber:          order.purchaseOrder?.number || '',
+        createdAt:         order.createdAt ? new Date(order.createdAt).toLocaleString('en-IN') : '',
+        updatedAt:         order.updatedAt ? new Date(order.updatedAt).toLocaleString('en-IN') : '',
+      });
+    }
+
+    // Zebra-stripe data rows
+    ws.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return;
+      if (rowNumber % 2 === 0) {
+        row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      }
+      row.alignment = { vertical: 'middle', wrapText: false };
+    });
+
+    // Freeze header row
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+
+    const fileName = `orders-${new Date().toISOString().split('T')[0]}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    await wb.xlsx.write(res);
+    res.end();
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 };
 
@@ -526,14 +747,15 @@ const getOrders = async (req, res) => {
       query.customerId = customerId;
     }
 
-    // Hide orders pending central admin approval from super admin and others
-    // Only central_admin (via pending approvals page) and the branch admin who placed it can see these
+    // Hide orders pending central admin approval from super admin
+    // Allow through if vendor already assigned (super_admin needs to approve after assigning)
     if (req.user.role === 'super_admin') {
       query.$and = query.$and || [];
       query.$and.push({
         $or: [
           { requiresApproval: false },
           { approvalStatus: { $ne: 'pending' } },
+          { routingStatus: 'assigned' },
           { 'approvals': { $not: { $elemMatch: { approverRole: 'central_admin', status: 'pending' } } } }
         ]
       });
@@ -622,7 +844,8 @@ const getOrder = async (req, res) => {
     }
 
     // Hide orders pending central admin approval from super admin
-    if (req.user.role === 'super_admin' && order.requiresApproval && order.approvalStatus === 'pending') {
+    // (but not if vendor has already been assigned — super_admin needs to approve after assigning)
+    if (req.user.role === 'super_admin' && order.requiresApproval && order.approvalStatus === 'pending' && order.routingStatus !== 'assigned') {
       const hasPendingCentralApproval = order.approvals.some(
         a => a.approverRole === 'central_admin' && a.status === 'pending'
       );
@@ -633,6 +856,26 @@ const getOrder = async (req, res) => {
 
     // Manually populate approvals and timeline, handling hardcoded admin
     const populatedOrder = order.toObject();
+
+    // Overlay current product images onto order items (images may have been added after order was placed)
+    const productIds = populatedOrder.items
+      .map(item => item.productId?._id || item.productId)
+      .filter(Boolean);
+    if (productIds.length > 0) {
+      const currentProducts = await Product.find(
+        { _id: { $in: productIds } },
+        { images: 1 }
+      ).lean();
+      const imageMap = {};
+      currentProducts.forEach(p => { imageMap[p._id.toString()] = p.images; });
+      populatedOrder.items = populatedOrder.items.map(item => {
+        const pid = (item.productId?._id || item.productId)?.toString();
+        if (pid && imageMap[pid]) {
+          item.productId = { ...(item.productId || {}), images: imageMap[pid] };
+        }
+        return item;
+      });
+    }
     
     // Populate approvals
     for (let i = 0; i < populatedOrder.approvals.length; i++) {
@@ -886,11 +1129,29 @@ const updateOrderStatus = async (req, res) => {
       });
     }
 
+    const prevStatus = order.status;
     order.status = status;
     order._updatedBy = req.user._id;
     order._statusComment = comments || `Status updated to ${status}`;
 
     await order.save();
+
+    // Audit: order status change
+    const statusCustomerId = order.customerId?._id || order.customerId;
+    if (statusCustomerId) {
+      logAudit({
+        customerId: statusCustomerId,
+        branchId: order.branchId || null,
+        actor: req.user,
+        category: 'order',
+        action: `order.${status}`,
+        description: `Order ${order.orderNumber} status changed from ${prevStatus} to ${status}`,
+        entityType: 'order',
+        entityId: order._id,
+        entityRef: order.orderNumber,
+        metadata: { from: prevStatus, to: status, comments: comments || null }
+      });
+    }
 
     // Sync parent order status if this is a child order
     if (order.parentOrderId) {
@@ -966,7 +1227,7 @@ const updateOrderStatus = async (req, res) => {
         const existingInvoice = await Invoice.findOne({ orderId: order._id });
         if (!existingInvoice) {
           const { generateInvoiceForOrder } = require('../services/autoInvoiceService');
-          await generateInvoiceForOrder(order, req.user._id);
+          await generateInvoiceForOrder(order, req.user._id, new Date());
         }
       } catch (invoiceError) {
         console.error('Auto invoice generation failed:', invoiceError.message);
@@ -1032,6 +1293,11 @@ const assignVendor = async (req, res) => {
       expectedDelivery: expectedDelivery ? new Date(expectedDelivery) : null
     });
 
+    // Mark as assigned so routeOrder skips the scoring engine on approval
+    order.routingStatus = 'assigned';
+    order.assignedVendorId = vendorId;
+    order.assignedVendorName = vendorName;
+
     // Add timeline entry
     order.timeline.push({
       status: 'vendor_assigned',
@@ -1042,6 +1308,17 @@ const assignVendor = async (req, res) => {
     });
 
     await order.save();
+
+    // If the order is already approved, immediately create the VendorOrder
+    // so it appears on the vendor portal without waiting for a re-approval
+    if (order.status === ORDER_STATUS.APPROVED) {
+      try {
+        const vendorOrderService = require('../services/vendorOrderService');
+        await vendorOrderService.createFromApprovedOrder(order);
+      } catch (voErr) {
+        console.error('VendorOrder creation after vendor assignment failed (non-fatal):', voErr.message);
+      }
+    }
 
     res.json({
       message: 'Vendor assigned successfully',
@@ -1109,11 +1386,29 @@ const cancelOrder = async (req, res) => {
       });
     }
 
+    const cancelPrevStatus = order.status;
     order.status = ORDER_STATUS.CANCELLED;
     order._updatedBy = req.user._id;
     order._statusComment = reason || 'Order cancelled';
 
     await order.save();
+
+    // Audit: order cancelled
+    const cancelCustomerId = order.customerId?._id || order.customerId;
+    if (cancelCustomerId) {
+      logAudit({
+        customerId: cancelCustomerId,
+        branchId: order.branchId || null,
+        actor: req.user,
+        category: 'order',
+        action: 'order.cancelled',
+        description: `Order ${order.orderNumber} cancelled (was: ${cancelPrevStatus})${reason ? ` — ${reason}` : ''}`,
+        entityType: 'order',
+        entityId: order._id,
+        entityRef: order.orderNumber,
+        metadata: { from: cancelPrevStatus, reason: reason || null }
+      });
+    }
 
     // Update budget usage only if locationId exists
     if (order.locationId) {
@@ -1185,8 +1480,29 @@ const validateCartItems = async (req, res) => {
     const validationResults = [];
     const CustomerProductCatalog = require('../models/CustomerProductCatalog');
     const ClientRateCard = require('../models/ClientRateCard');
-    const customerId = req.user.customerId;
+    const CategoryMargin = require('../models/CategoryMargin');
+    const ItemMarginOverride = require('../models/ItemMarginOverride');
+    const ClientMarginProfile = require('../models/ClientMarginProfile');
+    const customerId = req.user.customerId?._id || req.user.customerId || null;
     const branchId = req.user.branchId?._id || req.user.branchId || null;
+
+    // Pre-load margin data (mirrors createOrder pre-loop setup)
+    const allCatMargins = await CategoryMargin.find({ isActive: true }).lean();
+    const marginByName = {};
+    allCatMargins.forEach(m => { if (m.categoryName) marginByName[m.categoryName.toLowerCase()] = m; });
+
+    const productIds = items.map(i => i.productId);
+    const allItemOverrides = await ItemMarginOverride.find({ productId: { $in: productIds }, isActive: true }).lean();
+    const itemOverrideMap = {};
+    allItemOverrides.forEach(o => { itemOverrideMap[o.productId.toString()] = o; });
+
+    const clientProfile = customerId ? await ClientMarginProfile.findOne({ customerId, isActive: true }).lean() : null;
+    let clientProfileLevel1Set = null;
+    if (clientProfile && clientProfile.categories.length > 0) {
+      const Category = require('../models/Category');
+      const profileCats = await Category.find({ _id: { $in: clientProfile.categories } }).select('level1MainCategory').lean();
+      clientProfileLevel1Set = new Set(profileCats.map(c => c.level1MainCategory.toLowerCase()));
+    }
 
     for (const item of items) {
       const product = await Product.findById(item.productId);
@@ -1202,7 +1518,7 @@ const validateCartItems = async (req, res) => {
       }
 
       // Check if product is in customer's catalog or has a rate card
-      const clientRateCard = customerId ? await ClientRateCard.getActiveRateCard(customerId, item.productId) : null;
+      const clientRateCard = customerId ? await getEffectiveRateCard(customerId, branchId, item.productId) : null;
       const catalogEntry = await CustomerProductCatalog.findOne({
         customerId: customerId,
         productId: item.productId,
@@ -1219,12 +1535,41 @@ const validateCartItems = async (req, res) => {
         continue;
       }
 
-      // Resolve price: rate card > catalog > base
+      // Resolve price: rate card > margin engine > base
       let price = product.pricing.basePrice;
       if (clientRateCard) {
-        price = clientRateCard.getEffectivePrice(branchId, item.quantity || 1);
-      } else if (catalogEntry) {
-        price = catalogEntry.customPrice;
+        price = clientRateCard.basePrice;
+      } else {
+        const populatedProduct = await Product.findById(item.productId).populate('categoryId').lean();
+        const basePrice = product.pricing.basePrice;
+        const mrp = product.pricing.mrp || 0;
+        const level1 = populatedProduct?.categoryId?.level1MainCategory || '';
+        const catMargin = marginByName[level1.toLowerCase()];
+        const itemOverride = itemOverrideMap[product._id.toString()];
+
+        let marginPct = catMargin ? catMargin.marginDefault : 0;
+        if (itemOverride) marginPct = itemOverride.overrideMargin;
+        const skipMrpCap = itemOverride?.skipMrpCap || false;
+
+        if (clientProfile) {
+          const productLevel1 = level1.toLowerCase();
+          const appliesToCategory = !clientProfileLevel1Set || clientProfileLevel1Set.has(productLevel1);
+          if (appliesToCategory) {
+            marginPct = marginPct + clientProfile.marginAdjustment;
+            if (marginPct < 0) marginPct = 0;
+          }
+        }
+
+        if (marginPct > 0 || catMargin || itemOverride) {
+          let sellingPrice = basePrice * (1 + marginPct / 100);
+          sellingPrice = Math.round(sellingPrice * 100) / 100;
+          if (mrp > 0 && !skipMrpCap && sellingPrice > mrp * 0.95) {
+            sellingPrice = Math.round(mrp * 0.95 * 100) / 100;
+          }
+          price = Math.ceil(sellingPrice);
+        } else {
+          price = basePrice;
+        }
       }
 
       validationResults.push({
@@ -1459,5 +1804,6 @@ module.exports = {
   validateCartItems,
   quotePrice,
   uploadAdhocImage,
-  approveQuote
+  approveQuote,
+  exportOrdersExcel
 };

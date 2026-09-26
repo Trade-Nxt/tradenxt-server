@@ -1,42 +1,23 @@
-// Email client - supports AWS SES via nodemailer or logs if not configured
-const nodemailer = require('nodemailer');
+// Email client — AWS SES via SMTP (Nodemailer)
+const transporter = require('../config/sesTransport');
+const { logger } = require('../middleware/errorHandler');
 
-let transporter = null;
-try {
-  if (process.env.SMTP_HOST) {
-    transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: parseInt(process.env.SMTP_PORT || '587'),
-      secure: process.env.SMTP_SECURE === 'true',
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
-      }
-    });
-  }
-} catch (error) {
-  console.log('Email service not configured, emails will be logged instead');
-}
-
-const sendEmail = async (to, subject, html, text = null) => {
-  if (!transporter) {
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(`[Email] To: ${to} | Subject: ${subject}`);
-    }
-    return { status: 'logged' };
-  }
-
+const sendEmail = async (to, subject, html, text = null, cc = [], attachments = []) => {
   try {
-    const result = await transporter.sendMail({
-      from: process.env.EMAIL_FROM,
+    const mailOptions = {
+      from: `"${process.env.SES_FROM_NAME}" <${process.env.SES_FROM_EMAIL}>`,
       to,
       subject,
       html,
       text: text || html.replace(/<[^>]*>/g, '')
-    });
+    };
+    if (cc.length > 0) mailOptions.cc = cc;
+    if (attachments.length > 0) mailOptions.attachments = attachments;
+    const result = await transporter.sendMail(mailOptions);
     return result;
   } catch (error) {
-    throw new Error(`Email sending failed: ${error.message}`);
+    logger.error(`[EmailService] sendMail failed: ${error.message}`, { to, subject, cc, stack: error.stack });
+    throw error;
   }
 };
 

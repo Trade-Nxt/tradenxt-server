@@ -74,7 +74,6 @@ exports.onboardVendor = async (req, res) => {
     try {
       const client = await Customer.findById(ownerClientId).select('companyName');
       const prefix = (client?.companyName || 'vendor').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
-      // Use a loop to guarantee a unique username even if prior creations failed
       let count = await User.countDocuments({ vendorClientId: ownerClientId, userType: 'vendor' });
       let candidate = `${prefix}-ven${String(count + 1).padStart(4, '0')}`;
       while (await User.exists({ username: candidate })) {

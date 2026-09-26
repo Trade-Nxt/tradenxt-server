@@ -1,23 +1,32 @@
 const mongoose = require('mongoose');
 
+// Counter model for atomic sequence generation — registered once at module load
+const Counter = mongoose.models.Counter ||
+  mongoose.model('Counter', new mongoose.Schema({ _id: String, seq: { type: Number, default: 0 } }), 'counters');
+
 const clientPaymentSchema = new mongoose.Schema({
   paymentNumber: {
     type: String,
     unique: true
   },
-  orderId: {
+  // One payment per consolidated invoice — covers all orders in that cycle
+  consolidatedInvoiceId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Order',
+    ref: 'Invoice',
     required: true
   },
+  orderIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Order'
+  }],
   customerId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Customer',
     required: true
   },
-  invoiceId: {
+  branchId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Invoice',
+    ref: 'Customer',
     default: null
   },
   // Amounts
@@ -64,6 +73,12 @@ const clientPaymentSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  proofOfPayment: {
+    fileName: { type: String, default: null },
+    filePath: { type: String, default: null },
+    url:      { type: String, default: null },
+    uploadedAt: { type: Date, default: null }
+  },
   notes: {
     type: String,
     default: ''
@@ -73,22 +88,20 @@ const clientPaymentSchema = new mongoose.Schema({
 });
 
 clientPaymentSchema.index({ customerId: 1, status: 1 });
-clientPaymentSchema.index({ orderId: 1 });
+clientPaymentSchema.index({ consolidatedInvoiceId: 1 }, { unique: true });
+clientPaymentSchema.index({ orderIds: 1 });
 clientPaymentSchema.index({ status: 1, dueDate: 1 });
 
-// Auto-generate payment number with retry on duplicate
+// Auto-generate payment number atomically using a counter document
 clientPaymentSchema.pre('save', async function(next) {
   if (!this.paymentNumber) {
     const year = new Date().getFullYear();
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const count = await mongoose.model('ClientPayment').countDocuments();
-      const candidate = `PAY-${year}-TNXT-${String(count + 1 + attempt).padStart(8, '0')}`;
-      const exists = await mongoose.model('ClientPayment').exists({ paymentNumber: candidate });
-      if (!exists) { this.paymentNumber = candidate; break; }
-    }
-    if (!this.paymentNumber) {
-      this.paymentNumber = `PAY-${year}-TNXT-${Date.now()}`;
-    }
+    const counter = await Counter.findOneAndUpdate(
+      { _id: `clientPayment_${year}` },
+      { $inc: { seq: 1 } },
+      { new: true, upsert: true }
+    );
+    this.paymentNumber = `BILL-${year}-TNXT-${String(counter.seq).padStart(8, '0')}`;
   }
   next();
 });

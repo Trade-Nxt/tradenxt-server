@@ -33,8 +33,7 @@ const budgetSchema = new mongoose.Schema({
   },
   availableAmount: {
     type: Number,
-    default: 0,
-    min: 0
+    default: 0
   },
   period: {
     type: String,

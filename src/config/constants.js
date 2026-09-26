@@ -1,5 +1,6 @@
 const USER_ROLES = {
   SUPER_ADMIN: 'super_admin',     // Dashboard access only
+  OPS_ADMIN: 'super_admin',       // Alias — same role as super_admin
   CENTRAL_ADMIN: 'central_admin', // Full access for customer company, approve orders, all access
   BRANCH_ADMIN: 'branch_admin',   // View and buy products, see invoices and status
   VENDOR: 'vendor'                // Vendor portal access

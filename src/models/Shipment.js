@@ -185,7 +185,6 @@ shipmentSchema.pre('save', async function(next) {
 shipmentSchema.index({ vendorOrderId: 1 });
 shipmentSchema.index({ orderId: 1 });
 shipmentSchema.index({ vendorId: 1 });
-shipmentSchema.index({ shipmentNumber: 1 });
 shipmentSchema.index({ trackingNumber: 1 });
 shipmentSchema.index({ status: 1 });
 shipmentSchema.index({ dispatchDate: 1 });

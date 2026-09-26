@@ -112,8 +112,8 @@ const validateBulkUpload = async (req, res) => {
 
       // Category format check
       const categoryCode = productMap.get(sku).categoryId?.categoryId;
-      if (!categoryCode || !/^[A-Z]{2}-\d{4}$/.test(categoryCode)) {
-        errors.push({ row: rowNum, sku, filename, category: 'invalidCategory', error: `Product category is invalid or missing (expected XX-XXXX format, got "${categoryCode}")` });
+      if (!categoryCode || !/^[A-Z]{2}-\d{8}$/.test(categoryCode)) {
+        errors.push({ row: rowNum, sku, filename, category: 'invalidCategory', error: `Product category is invalid or missing (expected XX-XXXXXXXX format, got "${categoryCode}")` });
         continue;
       }
 

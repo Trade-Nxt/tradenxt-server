@@ -32,6 +32,12 @@ const escrowWalletSchema = new mongoose.Schema({
     type: String,
     trim: true
   },
+  // Branch isolation: null = HQ wallet, ObjectId = branch wallet
+  branchId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Customer',
+    default: null
+  },
 
   // Balance
   balance: {
@@ -57,7 +63,9 @@ const escrowWalletSchema = new mongoose.Schema({
   timestamps: true
 });
 
-escrowWalletSchema.index({ ownerType: 1, ownerId: 1 }, { unique: true, sparse: true });
+// Unique wallet per (ownerType, ownerId, branchId) — branchId null = HQ
+escrowWalletSchema.index({ ownerType: 1, ownerId: 1, branchId: 1 }, { unique: true, sparse: true });
 escrowWalletSchema.index({ ownerType: 1 });
+escrowWalletSchema.index({ ownerId: 1, branchId: 1 });
 
 module.exports = mongoose.model('EscrowWallet', escrowWalletSchema);

@@ -1,5 +1,5 @@
 const express = require('express');
-const { login, refreshToken, logout, getMe, changePassword, updateProfile, uploadAvatar, getAvatarUploadUrl, confirmAvatar } = require('../controllers/authController');
+const { login, refreshToken, logout, getMe, changePassword, updateProfile, uploadAvatar, getAvatarUploadUrl, confirmAvatar, cxoLogin } = require('../controllers/authController');
 const { authenticate } = require('../middleware/auth');
 const { validate, loginSchema } = require('../middleware/validation');
 const { upload } = require('../services/s3Storage');
@@ -13,6 +13,7 @@ const changePasswordSchema = z.object({
 });
 
 router.post('/login', validate(loginSchema), login);
+router.post('/cxo-login', cxoLogin);
 router.post('/admin/login', validate(loginSchema), require('../controllers/authController').adminLogin);
 router.post('/refresh', refreshToken);
 router.post('/logout', authenticate, logout);

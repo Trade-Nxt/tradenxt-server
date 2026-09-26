@@ -1,3 +1,5 @@
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
 const Customer = require('../models/Customer');
 const User = require('../models/User');
 const Product = require('../models/Product');
@@ -7,11 +9,25 @@ const { uploadToS3, getSignedUrl } = require('../services/s3Storage');
 const { sendWelcomeEmail, sendOnboardingStepEmail, sendUserCreatedEmail } = require('../services/emailService');
 const { generateSecurePassword } = require('../utils/generatePassword');
 const { USER_ROLES } = require('../config/constants');
+const { logAudit } = require('../services/auditService');
 
 const createCustomer = async (req, res) => {
   try {
     console.log('Request body:', JSON.stringify(req.body, null, 2));
-    const { users, ...customerData } = req.body;
+    const { users, cxoLogins, ...customerData } = req.body;
+
+    // Hash CXO passwords if provided
+    if (Array.isArray(cxoLogins)) {
+      customerData.cxoLogins = await Promise.all(
+        cxoLogins
+          .filter(l => l.email)
+          .map(async l => ({
+            email: l.email.trim().toLowerCase(),
+            passwordHash: l.password ? await bcrypt.hash(l.password, 12) : l.passwordHash || '',
+            label: l.label || ''
+          }))
+      );
+    }
     console.log('Users extracted:', users);
     console.log('Users length:', users?.length);
     
@@ -141,7 +157,8 @@ const getCustomers = async (req, res) => {
         const users = await User.find(userQuery).select('-password');
         return {
           ...customer.toObject(),
-          users
+          users,
+          cxoEnabled: !!(customer.cxoLogins?.length)
         };
       })
     );
@@ -185,7 +202,8 @@ const getCustomer = async (req, res) => {
     res.json({
       ...customer.toObject(),
       documents: documentsWithUrls,
-      users
+      users,
+      cxoLogins: (customer.cxoLogins || []).map(l => ({ _id: l._id, email: l.email, label: l.label, passwordHash: l.passwordHash }))
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -194,7 +212,22 @@ const getCustomer = async (req, res) => {
 
 const updateCustomer = async (req, res) => {
   try {
-    const { users, ...customerData } = req.body;
+    const { users, cxoLogins, ...customerData } = req.body;
+
+    // Hash CXO passwords if provided
+    if (Array.isArray(cxoLogins)) {
+      customerData.cxoLogins = await Promise.all(
+        cxoLogins
+          .filter(l => l.email)
+          .map(async l => ({
+            email: l.email.trim().toLowerCase(),
+            passwordHash: l.password ? await bcrypt.hash(l.password, 12) : l.passwordHash || '',
+            label: l.label || ''
+          }))
+      );
+    } else if (cxoLogins === null) {
+      customerData.cxoLogins = [];
+    }
     
     const customer = await Customer.findById(req.params.id);
 
@@ -221,6 +254,9 @@ const updateCustomer = async (req, res) => {
     }
 
     // Handle user updates if provided
+    const auditRootCustomerId = customer.customerType === 'branch' ? (customer.parentCustomerId || customer.mainAdminId) : customer._id;
+    const auditBranchId = customer.customerType === 'branch' ? customer._id : null;
+
     if (users && users.length > 0) {
       console.log('Processing users:', JSON.stringify(users, null, 2));
       for (const userData of users) {
@@ -291,9 +327,21 @@ const updateCustomer = async (req, res) => {
               } else {
                 userPayload.customerId = customer._id;
               }
-              const user = new User(userPayload);
-              await user.save();
-              console.log('New user created:', user._id);
+              const newUser = new User(userPayload);
+              await newUser.save();
+              console.log('New user created:', newUser._id);
+              logAudit({
+                customerId: auditRootCustomerId,
+                branchId: auditBranchId,
+                actor: req.user,
+                category: 'user',
+                action: 'user.created',
+                description: `User ${userData.firstName} ${userData.lastName} (${mappedRole.replace('_', ' ')}) created for ${customer.customerType === 'branch' ? 'branch' : 'client'} "${customer.companyName}"`,
+                entityType: 'user',
+                entityId: newUser._id,
+                entityRef: cleanEmail,
+                metadata: { role: mappedRole, email: cleanEmail }
+              });
             }
           }
         } catch (userError) {
@@ -307,6 +355,23 @@ const updateCustomer = async (req, res) => {
       message: 'Customer updated successfully',
       customer
     });
+
+    // Audit: customer profile updated (only if actual customer fields changed, not just users)
+    const changedFields = Object.keys(customerData).filter(k => !['cxoLogins'].includes(k));
+    if (changedFields.length > 0) {
+      logAudit({
+        customerId: auditRootCustomerId,
+        branchId: auditBranchId,
+        actor: req.user,
+        category: 'customer',
+        action: 'customer.updated',
+        description: `${customer.customerType === 'branch' ? 'Branch' : 'Client'} "${customer.companyName}" profile updated — fields: ${changedFields.join(', ')}`,
+        entityType: 'customer',
+        entityId: customer._id,
+        entityRef: customer.customerCode,
+        metadata: { changedFields, customerType: customer.customerType }
+      });
+    }
   } catch (error) {
     console.error('Error updating customer:', error);
     res.status(400).json({ error: error.message });
@@ -633,6 +698,21 @@ const toggleBYV = async (req, res) => {
   }
 };
 
+const uploadLogo = async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+    const customer = await Customer.findById(req.params.id);
+    if (!customer) return res.status(404).json({ error: 'Customer not found' });
+    const result = await uploadToS3(req.file, 'client-logos');
+    const logoUrl = result.url;
+    customer.logoUrl = logoUrl;
+    await customer.save();
+    res.json({ message: 'Logo uploaded successfully', logoUrl });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+};
+
 module.exports = {
   createCustomer,
   getCustomers,
@@ -648,5 +728,6 @@ module.exports = {
   getOnboardingStatus,
   completeOnboardingStep,
   uploadDocument,
-  toggleBYV
+  toggleBYV,
+  uploadLogo
 };

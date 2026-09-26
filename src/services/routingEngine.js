@@ -1,6 +1,5 @@
 const Vendor = require('../models/Vendor');
 const VendorMapping = require('../models/VendorMapping');
-const VendorRateContract = require('../models/VendorRateContract');
 const VendorRateCard = require('../models/VendorRateCard');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
@@ -24,29 +23,9 @@ async function findEligibleVendors(order) {
   const state = order.shippingAddress?.state || '';
   const pincode = order.shippingAddress?.pincode || '';
 
-  // Determine the main client ID (could be the order's customerId or its parent)
-  const Customer = require('../models/Customer');
-  let clientId = order.customerId;
-  if (order.branchId) {
-    const branch = await Customer.findById(order.branchId || order.customerId).select('parentCustomerId mainAdminId');
-    if (branch?.parentCustomerId) clientId = branch.parentCustomerId;
-    else if (branch?.mainAdminId) clientId = branch.mainAdminId;
-  }
-
-  // Only fetch vendors that belong to this client
-  const clientVendors = await Vendor.find({
-    ownerClientId: clientId,
-    isActive: true,
-    status: { $in: ['active', 'approved'] }
-  }).select('_id');
-  const clientVendorIds = clientVendors.map(v => v._id);
-
-  if (clientVendorIds.length === 0) return eligibleVendors;
-
-  const vendorMappings = await VendorMapping.find({
-    vendorId: { $in: clientVendorIds },
-    isActive: true
-  }).populate('vendorId');
+  // Fetch ALL active vendors (not just client-owned BYV vendors)
+  // BYV vendors have ownerClientId set; TradeNXT vendors do not — both are eligible
+  const vendorMappings = await VendorMapping.find({ isActive: true }).populate('vendorId');
 
   const orderCategories = await getOrderCategories(order.items);
 
@@ -97,23 +76,11 @@ async function scoreVendors(eligibleVendors, order) {
       const pid = item.productId?._id || item.productId;
       let itemPrice = null;
 
-      // Priority 1: Rate Contract
-      const contract = await VendorRateContract.getActiveContract(vendor._id, pid);
-      if (contract) {
-        const locked = contract.getLockedPrice(pid, city);
-        if (locked) {
-          itemPrice = locked.price;
-          if (!priceSource) priceSource = 'contract';
-        }
-      }
-
-      // Priority 2: Rate Card
-      if (!itemPrice) {
-        const rateCard = await VendorRateCard.getActiveRateCard(vendor._id, pid);
-        if (rateCard) {
-          itemPrice = rateCard.getEffectivePrice(city, item.quantity || 1);
-          if (!priceSource) priceSource = 'rate_card';
-        }
+      // Priority 1: Rate Card
+      const rateCard = await VendorRateCard.getActiveRateCard(vendor._id, pid);
+      if (rateCard) {
+        itemPrice = rateCard.basePrice;
+        if (!priceSource) priceSource = 'rate_card';
       }
 
       if (itemPrice) {
@@ -236,6 +203,9 @@ async function assignVendorToOrder(order, vendorAssignment) {
   });
 
   order.routingStatus = 'assigned';
+  order.assignedVendorId = vendor._id;
+  order.assignedVendorName = vendor.companyName;
+
   order.routingLog = order.routingLog || [];
   order.routingLog.push({
     timestamp: new Date(),
@@ -287,13 +257,25 @@ async function routeOrder(orderId) {
     const order = await Order.findById(orderId);
     if (!order) throw new Error('Order not found');
 
-    // If vendor(s) were manually assigned, skip auto-routing
-    if (order.vendors && order.vendors.length > 0) {
-      return { success: false, message: 'Vendor already manually assigned — skipping auto-routing' };
+    // If vendor(s) were already manually assigned, skip scoring and create VendorOrders directly
+    if (order.vendors && order.vendors.length > 0 && order.routingStatus === 'assigned') {
+      const vendorOrderService = require('./vendorOrderService');
+      await vendorOrderService.createFromApprovedOrder(order);
+      return {
+        success: true,
+        message: 'Vendor already assigned',
+        eligibleCount: 1,
+        assignments: order.vendors.map(v => ({
+          vendorId: v.vendorId,
+          vendorName: v.vendorName,
+          score: null,
+          pricing: null
+        }))
+      };
     }
 
-  order.routingStatus = 'pending';
-  order.routingAttempts = (order.routingAttempts || 0) + 1;
+    order.routingStatus = 'pending';
+    order.routingAttempts = (order.routingAttempts || 0) + 1;
 
     const eligibleVendors = await findEligibleVendors(order);
 

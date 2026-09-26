@@ -124,8 +124,13 @@ const productSchema = new mongoose.Schema({
 // Auto-generate SKU if not provided
 productSchema.pre('save', async function(next) {
   if (!this.sku) {
-    const count = await mongoose.model('Product').countDocuments();
-    this.sku = `PRD${String(count + 1).padStart(4, '0')}`;
+    const last = await mongoose.model('Product')
+      .findOne({ sku: /^PRD\d+$/ })
+      .sort({ sku: -1 })
+      .select('sku')
+      .lean();
+    const lastNum = last ? parseInt(last.sku.replace('PRD', ''), 10) : 0;
+    this.sku = `PRD${String(lastNum + 1).padStart(8, '0')}`;
   }
   next();
 });

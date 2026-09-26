@@ -80,6 +80,9 @@ exports.manualAssignVendor = async (req, res) => {
     }
     
     order.routingStatus = 'assigned';
+    order.assignedVendorId = vendor._id;
+    order.assignedVendorName = vendor.companyName;
+
     order.routingLog = order.routingLog || [];
     order.routingLog.push({
       timestamp: new Date(),

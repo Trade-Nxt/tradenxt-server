@@ -148,6 +148,17 @@ const vendorOrderSchema = new mongoose.Schema({
     onTimeDelivery: Boolean
   },
   
+  // GRN confirmation — formal timestamp used by the 3-way match INVOICE_BEFORE_GRN check
+  grnConfirmedAt: {
+    type: Date,
+    default: null
+  },
+  grnConfirmedBy: {
+    type: mongoose.Schema.Types.Mixed, // ObjectId or 'system'
+    ref: 'User',
+    default: null
+  },
+
   // Flags
   isActive: {
     type: Boolean,
@@ -198,7 +209,6 @@ vendorOrderSchema.pre('save', function(next) {
 // Indexes for performance
 vendorOrderSchema.index({ vendorId: 1, vendorStatus: 1 });
 vendorOrderSchema.index({ orderId: 1 });
-vendorOrderSchema.index({ vendorOrderNumber: 1 });
 vendorOrderSchema.index({ assignedAt: 1 });
 vendorOrderSchema.index({ slaStatus: 1 });
 

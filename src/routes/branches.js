@@ -82,21 +82,41 @@ router.put('/:id/users/:userId',
     try {
       const { id, userId } = req.params;
       const User = require('../models/User');
+      const { logAudit } = require('../services/auditService');
 
       const user = await User.findOne({ _id: userId, branchId: id });
       if (!user) return res.status(404).json({ error: 'User not found' });
 
       const { firstName, lastName, phone, password } = req.body;
-      if (firstName) user.firstName = firstName;
-      if (lastName) user.lastName = lastName;
-      if (phone) user.phone = phone;
-      // Assign plain password — pre-save hook handles hashing
-      if (password) user.password = password;
+      const changedFields = [];
+      if (firstName) { user.firstName = firstName; changedFields.push('firstName'); }
+      if (lastName)  { user.lastName  = lastName;  changedFields.push('lastName'); }
+      if (phone)     { user.phone     = phone;     changedFields.push('phone'); }
+      if (password)  { user.password  = password;  changedFields.push('password'); }
 
       await user.save();
       const u = user.toObject();
       delete u.password;
       res.json({ message: 'User updated successfully', user: u });
+
+      // Audit
+      const rootCustomerId = user.customerId?._id || user.customerId;
+      if (rootCustomerId) {
+        logAudit({
+          customerId: rootCustomerId,
+          branchId: id,
+          actor: req.user,
+          category: 'user',
+          action: changedFields.includes('password') ? 'user.password_changed' : 'user.updated',
+          description: changedFields.includes('password')
+            ? `Password changed for user ${user.firstName} ${user.lastName}`
+            : `User ${user.firstName} ${user.lastName} updated — fields: ${changedFields.join(', ')}`,
+          entityType: 'user',
+          entityId: user._id,
+          entityRef: user.email,
+          metadata: { changedFields }
+        });
+      }
     } catch (error) {
       res.status(400).json({ error: error.message });
     }
@@ -110,14 +130,28 @@ router.delete('/:id/users/:userId',
     try {
       const { id, userId } = req.params;
       const User = require('../models/User');
+      const { logAudit } = require('../services/auditService');
       
       const user = await User.findOneAndDelete({ _id: userId, branchId: id });
-      
-      if (!user) {
-        return res.status(404).json({ error: 'User not found' });
-      }
+      if (!user) return res.status(404).json({ error: 'User not found' });
       
       res.json({ message: 'User deleted successfully' });
+
+      // Audit
+      const rootCustomerId = user.customerId?._id || user.customerId;
+      if (rootCustomerId) {
+        logAudit({
+          customerId: rootCustomerId,
+          branchId: id,
+          actor: req.user,
+          category: 'user',
+          action: 'user.deleted',
+          description: `User ${user.firstName} ${user.lastName} (${user.email}) deleted from branch`,
+          entityType: 'user',
+          entityId: user._id,
+          entityRef: user.email
+        });
+      }
     } catch (error) {
       res.status(500).json({ error: error.message });
     }

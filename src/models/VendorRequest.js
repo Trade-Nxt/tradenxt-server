@@ -6,8 +6,9 @@ const vendorRequestSchema = new mongoose.Schema({
   companyInfo: {
     companyName:     { type: String, required: true, trim: true },
     brandName:       { type: String, trim: true, default: null },
-    gstNumber:       { type: String, trim: true, uppercase: true },
-    panNumber:       { type: String, trim: true, uppercase: true },
+    gstNumber:       { type: String, required: true, trim: true, uppercase: true },
+    panNumber:       { type: String, required: true, trim: true, uppercase: true },
+    msmeNumber:      { type: String, required: true, trim: true, uppercase: true },
     businessType:    { type: String, enum: ['manufacturer', 'trader', 'distributor', 'service_provider'], required: true },
     yearEstablished: { type: Number },
     website:         { type: String, trim: true },

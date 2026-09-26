@@ -1,6 +1,5 @@
 const Vendor = require('../models/Vendor');
 const VendorMapping = require('../models/VendorMapping');
-const VendorRateContract = require('../models/VendorRateContract');
 const VendorRateCard = require('../models/VendorRateCard');
 const Product = require('../models/Product');
 const User = require('../models/User');
@@ -69,31 +68,14 @@ async function compareVendors({ productId, city, state, pincode, quantity = 1 })
     let unit = 'pcs';
     let moq = 1;
 
-    // Try rate contract first (highest priority)
-    const contract = await VendorRateContract.getActiveContract(vendor._id, productId);
-    if (contract) {
-      const locked = contract.getLockedPrice(productId, city);
-      if (locked) {
-        effectivePrice = locked.price;
-        gstRate = locked.gstRate;
-        hsnCode = locked.hsnCode || '';
-        unit = locked.unit;
-        moq = locked.moq;
-        priceSource = { type: 'contract', contractNumber: contract.contractNumber, contractId: contract._id, version: contract.version };
-      }
-    }
-
-    // Fallback to rate card
-    if (!effectivePrice) {
-      const rateCard = await VendorRateCard.getActiveRateCard(vendor._id, productId);
-      if (rateCard) {
-        effectivePrice = rateCard.getEffectivePrice(city, quantity);
-        gstRate = rateCard.gstRate;
-        hsnCode = rateCard.hsnCode || '';
-        unit = rateCard.unit;
-        moq = rateCard.moq;
-        priceSource = { type: 'rate_card', rateCardId: rateCard._id };
-      }
+    const rateCard = await VendorRateCard.getActiveRateCard(vendor._id, productId);
+    if (rateCard) {
+      effectivePrice = rateCard.basePrice;
+      gstRate = rateCard.gstRate;
+      hsnCode = rateCard.hsnCode || '';
+      unit = rateCard.unit;
+      moq = rateCard.moq;
+      priceSource = { type: 'rate_card', rateCardId: rateCard._id };
     }
 
     // Read persisted performance metrics (calculated by vendorScoringService)

@@ -2,6 +2,7 @@ const Customer = require('../models/Customer');
 const User = require('../models/User');
 const Product = require('../models/Product');
 const CustomerProductCatalog = require('../models/CustomerProductCatalog');
+const Budget = require('../models/Budget');
 
 const bulkCreateCustomers = async (req, res) => {
   const { customers } = req.body;
@@ -43,6 +44,15 @@ const bulkCreateCustomers = async (req, res) => {
         approvalRequired: true
       };
 
+      // Extract primary GSTIN from gstNumbers array into the dedicated gstin field
+      if (!customerData.gstin && customerData.gstNumbers?.length > 0) {
+        customerData.gstin = customerData.gstNumbers[0].number || undefined;
+      }
+      // Also set legacy gstNumber field
+      if (!customerData.gstNumber && customerData.gstNumbers?.length > 0) {
+        customerData.gstNumber = customerData.gstNumbers[0].number || undefined;
+      }
+
       // Resolve parent for branches
       if (customerData.customerType === 'branch' && parentCompanyName) {
         const parentId = parentMap[parentCompanyName];
@@ -73,6 +83,27 @@ const bulkCreateCustomers = async (req, res) => {
         await CustomerProductCatalog.bulkWrite(ops);
       }
 
+      // Create Budget records for any location that has a monthlyBudget set
+      const now = new Date();
+      const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      for (const loc of customer.locations) {
+        if (loc.monthlyBudget && loc.monthlyBudget > 0) {
+          const isHQ = customerData.customerType !== 'branch';
+          await Budget.create({
+            customerId: isHQ ? customer._id : (customerData.parentCustomerId || customer._id),
+            branchId: isHQ ? null : customer._id,
+            budgetType: isHQ ? 'main' : 'branch',
+            allocatedAmount: loc.monthlyBudget,
+            usedAmount: 0,
+            period: loc.budgetPeriod || 'monthly',
+            startDate: new Date(now.getFullYear(), now.getMonth(), 1),
+            endDate: monthEnd,
+            isActive: true,
+            metadata: { notes: `Auto-created from bulk upload for location: ${loc.name}`, autoRenew: true }
+          });
+        }
+      }
+
       // Register this customer in parentMap so later branch rows in same batch can find it
       parentMap[customer.companyName] = customer._id;
 
@@ -96,6 +127,7 @@ const bulkCreateCustomers = async (req, res) => {
               password,
               firstName: userData.firstName,
               lastName: userData.lastName,
+              phone: userData.phone || undefined,
               role: userData.role,
               userType: userData.role,
               isActive: true,

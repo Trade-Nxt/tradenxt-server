@@ -80,9 +80,38 @@ const startSLAMonitoring = () => {
     }
   });
 
+  // Run daily at 00:10 — close expired Net-term billing cycles by creating ClientPayment records
+  cron.schedule('10 0 * * *', async () => {
+    try {
+      const Invoice = require('../models/Invoice');
+      const ClientPayment = require('../models/ClientPayment');
+      const { createPaymentForConsolidatedInvoice } = require('../services/paymentService');
+
+      // Find all consolidated invoices whose dueDate has passed and have no ClientPayment yet
+      const expiredInvoices = await Invoice.find({
+        invoiceType: 'consolidated',
+        isVendorInvoice: { $ne: true },
+        status: { $in: ['sent', 'overdue'] },
+        dueDate: { $lte: new Date() }
+      }).select('_id invoiceNumber customerId branchId dueDate amount totals items orderIds paymentTerms');
+
+      let created = 0, skipped = 0;
+      for (const inv of expiredInvoices) {
+        const exists = await ClientPayment.exists({ consolidatedInvoiceId: inv._id });
+        if (exists) { skipped++; continue; }
+        await createPaymentForConsolidatedInvoice(inv);
+        created++;
+      }
+      logger.info(`Billing cycle close: ${created} ClientPayments created, ${skipped} already existed`);
+    } catch (error) {
+      logger.error(`Billing cycle close cron failed: ${error.message}`);
+    }
+  });
+
   logger.info('SLA monitoring cron job started (runs every 5 minutes)');
   logger.info('Contract expiry check cron job started (runs daily at midnight)');
   logger.info('Consolidated invoicing cron job started (runs daily at 00:05)');
+  logger.info('Billing cycle close cron job started (runs daily at 00:10)');
 };
 
 module.exports = { startSLAMonitoring };

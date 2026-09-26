@@ -13,7 +13,8 @@ const {
   validateCartItems,
   quotePrice,
   uploadAdhocImage,
-  approveQuote
+  approveQuote,
+  exportOrdersExcel
 } = require('../controllers/orderController');
 const { authenticate, authorize, hidePricingForBranchAdmin, filterBranchData, preventCrossBranchAccess } = require('../middleware/auth');
 const { upload } = require('../services/s3Storage');
@@ -100,6 +101,12 @@ router.post('/:id/adhoc-image',
 );
 
 router.get('/', getOrders);
+
+// Excel export — super_admin only, must be before /:id
+router.get('/export-excel',
+  authorize([USER_ROLES.SUPER_ADMIN]),
+  exportOrdersExcel
+);
 
 // Pending approval orders (must be before /:id route)
 router.get('/pending-approval',
@@ -207,7 +214,7 @@ router.post('/:id/approve-quote',
 
 // Order status management
 router.put('/:id/status', 
-  authorize([USER_ROLES.SUPER_ADMIN]),
+  authorize([USER_ROLES.SUPER_ADMIN, USER_ROLES.CENTRAL_ADMIN]),
   validate(orderStatusUpdateSchema),
   updateOrderStatus
 );

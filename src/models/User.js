@@ -9,7 +9,7 @@ const userSchema = new mongoose.Schema({
     lowercase: true,
     trim: true
   },
-  // Vendor-specific username login (client-scoped)
+  // Vendor-specific username login
   username: {
     type: String,
     unique: true,
@@ -17,7 +17,7 @@ const userSchema = new mongoose.Schema({
     lowercase: true,
     trim: true
   },
-  // Which client this vendor login belongs to (for client-scoped vendor logins)
+  // Only set for BYV vendors — links vendor login to a specific client
   vendorClientId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Customer',
@@ -141,9 +141,9 @@ userSchema.methods.isLocked = function() {
 userSchema.index({ customerId: 1 });
 userSchema.index({ branchId: 1 });
 userSchema.index({ userType: 1 });
-userSchema.index({ username: 1 });
 userSchema.index({ vendorClientId: 1 });
-// Same email allowed under different clients; unique within same client
+// TradeNXT vendors (vendorClientId: null): email must be globally unique among them
+// BYV vendors (vendorClientId set): same email allowed under different clients
 userSchema.index({ email: 1, vendorClientId: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model('User', userSchema);

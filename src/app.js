@@ -53,6 +53,10 @@ const paymentsRoutes = require('./routes/payments');
 const walletRoutes = require('./routes/wallet');
 const imageRoutes = require('./routes/images');
 const chatbotRoutes = require('./chatbot/routes');
+const billParserRoutes = require('./routes/billParser');
+const cxoDashboardRoutes = require('./routes/cxoDashboard');
+const auditLogRoutes = require('./routes/auditLogs');
+const testUserRoutes = require('./routes/testUsers');
 const priceDiscoveryRoutes = require('./routes/priceDiscovery');
 const app = express();
 // Swagger API docs — only loaded and served in local/development (reduces production memory & startup)
@@ -85,6 +89,14 @@ connectDB().then(async () => {
   // Migrate InvoiceSetting: remove vendorId, deduplicate
   const migrateInvoiceSettings = require('./migrations/migrateInvoiceSettings');
   await migrateInvoiceSettings();
+
+  // Fix wallet transactions: invoice payments recorded as order_payment → invoice_payment
+  const migrateInvoicePaymentTransactions = require('./migrations/migrateInvoicePaymentTransactions');
+  await migrateInvoicePaymentTransactions();
+
+  const dropContractNumberIndex = require('./migrations/dropContractNumberIndex');
+  await dropContractNumberIndex();
+
   const { autoSeedDatabase } = require('./utils/autoSeed');
   await autoSeedDatabase();
   // Start SLA monitoring cron job
@@ -125,8 +137,14 @@ app.use(limiter);
 // Body parsing middleware
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
-// Serve static files
-app.use('/uploads', express.static('uploads'));
+
+// Serve static files with CORS headers so canvas can read pixels for color extraction
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+  next()
+}, express.static('uploads'));
+
 // Logging
 app.use(morgan('combined', { stream: { write: message => logger.info(message.trim()) } }));
 // Health check
@@ -160,6 +178,7 @@ app.use('/api/v1/branches', branchRoutes);
 app.use('/api/v1/branches/:branchId/saved-addresses', savedAddressRoutes);
 app.use('/api/v1/customers/:branchId/saved-addresses', savedAddressRoutes); // central_admin uses customerId as branchId key
 app.use('/api/v1/vendor-requests', vendorRequestRoutes);
+app.use('/api/v1/cxo-dashboard', cxoDashboardRoutes);
 app.use('/api/v1', orderApprovalRoutes);
 app.use('/api/v1', budgetRoutes);
 app.use('/api/v1/invoices', invoiceRoutes);
@@ -186,6 +205,10 @@ app.use('/api/v1/payments', paymentsRoutes);
 app.use('/api/v1/wallet', walletRoutes);
 app.use('/api/v1/images', imageRoutes);
 app.use('/api/v1/chatbot', chatbotRoutes);
+app.use('/api/v1/bill-parser', billParserRoutes);
+app.use('/api/v1/audit-logs', auditLogRoutes);
+app.use('/api/v1/customers/:customerId/test-users', testUserRoutes);
+
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');
 const { getChallanByOrder, generateChallanManually } = require('./controllers/deliveryChallanController');

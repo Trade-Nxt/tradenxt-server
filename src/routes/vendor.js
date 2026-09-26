@@ -4,10 +4,13 @@ const { authenticate, authorize } = require('../middleware/auth');
 const { USER_ROLES } = require('../config/constants');
 const VendorOrder = require('../models/VendorOrder');
 const Vendor = require('../models/Vendor');
+const Invoice = require('../models/Invoice');
+const Order = require('../models/Order');
 const vendorOrderService = require('../services/vendorOrderService');
 const vendorOrderController = require('../controllers/vendorOrderController');
 const shipmentController = require('../controllers/shipmentController');
 const { upload, uploadToS3 } = require('../services/s3Storage');
+const { performThreeWayMatch } = require('../services/threeWayMatchService');
 
 const router = express.Router();
 
@@ -347,14 +350,13 @@ router.post('/orders/:id/invoice', async (req, res) => {
     }
 
     // Check if vendor invoice already exists for this vendor order
-    const Invoice = require('../models/Invoice');
     const existing = await Invoice.findOne({ vendorOrderId: vendorOrder._id, isVendorInvoice: true });
     if (existing) {
       return res.status(400).json({ success: false, error: 'Invoice already exists for this order', invoiceId: existing._id });
     }
 
     const { paymentTerms = 'Net 30', notes = '' } = req.body;
-    const days = parseInt(paymentTerms.split(' ')[1]) || 30;
+    const days = paymentTerms === 'Immediate' ? 0 : (parseInt(paymentTerms.split(' ')[1]) || 30);
     const invoiceDate = new Date();
     const dueDate = new Date();
     dueDate.setDate(dueDate.getDate() + days);
@@ -381,7 +383,6 @@ router.post('/orders/:id/invoice', async (req, res) => {
     const grandTotal = parseFloat((subtotal + gstTotal).toFixed(2));
 
     // Fetch billing address from the parent order (snapshotted from customer onboarding)
-    const Order = require('../models/Order');
     const parentOrder = await Order.findById(vendorOrder.orderId?._id || vendorOrder.orderId)
       .select('billingAddress branchGstin gstTradeName');
 
@@ -416,6 +417,11 @@ router.post('/orders/:id/invoice', async (req, res) => {
       totals: { subtotal, totalDiscount: 0, taxableAmount: subtotal, gstTotal, grandTotal }
     });
 
+    // Auto-trigger 3-way match after invoice creation (fire-and-forget)
+    performThreeWayMatch(invoice._id).catch(err =>
+      console.error(`[3WM] Auto-match failed for invoice ${invoice._id}:`, err.message)
+    );
+
     res.status(201).json({ success: true, data: invoice });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
@@ -432,13 +438,21 @@ router.get('/invoices', vendorOrderController.getVendorInvoices);
  */
 router.get('/invoices/:id', async (req, res) => {
   try {
-    const Invoice = require('../models/Invoice');
     const invoice = await Invoice.findById(req.params.id)
       .populate('orderId', 'orderNumber')
+      .populate('vendorOrderId', 'vendorOrderNumber')
       .populate('customerId', 'companyName');
 
     if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });
-    res.json({ success: true, data: invoice });
+
+    // Shape vendorOrderId to match frontend expectation
+    const plain = invoice.toObject();
+    if (plain.vendorOrderId && typeof plain.vendorOrderId === 'object' && plain.vendorOrderId.vendorOrderNumber) {
+      // already populated — keep as-is
+    } else {
+      plain.vendorOrderId = { vendorOrderNumber: 'N/A', _id: plain.vendorOrderId || null };
+    }
+    res.json({ success: true, data: plain });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -452,8 +466,6 @@ router.get('/payments', async (req, res) => {
   try {
     const vendorId = req.user.vendorId;
     if (!vendorId) return res.status(400).json({ success: false, error: 'Vendor ID not found in user profile' });
-
-    const Invoice = require('../models/Invoice');
 
     const vendorOrders = await VendorOrder.find({ vendorId }).select('orderId vendorOrderNumber').lean();
     const orderIds = vendorOrders.map(vo => vo.orderId);

@@ -3,15 +3,57 @@ const WalletTransaction = require('../models/WalletTransaction');
 
 // ─── Get or Create Wallet ─────────────────────────────────────────────────────
 
-async function getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName) {
-  let wallet = await EscrowWallet.findOne({ ownerType, ownerId });
+async function getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName, branchId = null) {
+  // For platform wallet, ownerId is null — query only by ownerType to avoid sparse index issues
+  const query = ownerType === 'platform'
+    ? { ownerType: 'platform' }
+    : { ownerType, ownerId, branchId: branchId || null };
+  let wallet = await EscrowWallet.findOne(query);
   if (!wallet) {
-    wallet = await EscrowWallet.create({ ownerType, ownerId, ownerRef, ownerName, balance: 0, holdAmount: 0 });
+    wallet = await EscrowWallet.create({ ownerType, ownerId, ownerRef, ownerName, branchId: branchId || null, balance: 0, holdAmount: 0 });
   }
   return wallet;
 }
 
-// ─── Admin: Get all transactions (across all wallets) ─────────────────────────
+// ─── Populate transactions: Orders for order_payment, Invoices for invoice_payment ──
+
+async function populateTransactions(transactions) {
+  const Order = require('../models/Order');
+  const Invoice = require('../models/Invoice');
+
+  const invoiceTxns = transactions.filter(t => t.referenceType === 'invoice_payment' && t.referenceId);
+  const orderTxns = transactions.filter(t => t.referenceType !== 'invoice_payment' && t.referenceId);
+
+  const orderIds = [...new Set(orderTxns.map(t => t.referenceId.toString()))];
+  const invoiceIds = [...new Set(invoiceTxns.map(t => t.referenceId.toString()))];
+
+  const [orders, invoices] = await Promise.all([
+    orderIds.length ? Order.find({ _id: { $in: orderIds } }).select('orderNumber placedBy')
+      .populate({
+        path: 'placedBy',
+        select: 'firstName lastName userType customerId branchId',
+        populate: [
+          { path: 'customerId', select: 'companyName' },
+          { path: 'branchId', select: 'companyName branchName' }
+        ]
+      }) : [],
+    invoiceIds.length ? Invoice.find({ _id: { $in: invoiceIds } }).select('invoiceNumber') : []
+  ]);
+
+  const orderMap = Object.fromEntries(orders.map(o => [o._id.toString(), o]));
+  const invoiceMap = Object.fromEntries(invoices.map(i => [i._id.toString(), i]));
+
+  return transactions.map(t => {
+    const obj = t.toObject ? t.toObject() : { ...t };
+    if (t.referenceId) {
+      obj.referenceId = t.referenceType === 'invoice_payment'
+        ? (invoiceMap[t.referenceId.toString()] || null)
+        : (orderMap[t.referenceId.toString()] || null);
+    }
+    return obj;
+  });
+}
+
 
 exports.getAllTransactions = async (req, res) => {
   try {
@@ -28,16 +70,17 @@ exports.getAllTransactions = async (req, res) => {
 
     const transactions = await WalletTransaction.find(filter)
       .populate('walletId', 'ownerType ownerName ownerId')
-      .populate({ path: 'referenceId', select: 'orderNumber placedBy', populate: { path: 'placedBy', select: 'firstName lastName userType' } })
       .sort({ createdAt: -1 })
       .limit(parseInt(limit));
 
+    const populated = await populateTransactions(transactions);
+
     // Flatten wallet info into each transaction for easy frontend consumption
-    const data = transactions.map(t => ({
-      ...t.toObject(),
-      walletOwnerType: t.walletId?.ownerType || 'unknown',
-      walletOwnerName: t.walletId?.ownerName || '—',
-      walletId: t.walletId?._id || t.walletId
+    const data = populated.map((t, i) => ({
+      ...t,
+      walletOwnerType: transactions[i].walletId?.ownerType || 'unknown',
+      walletOwnerName: transactions[i].walletId?.ownerName || '—',
+      walletId: transactions[i].walletId?._id || transactions[i].walletId
     }));
 
     res.json({ success: true, data });
@@ -53,7 +96,9 @@ exports.getAllWallets = async (req, res) => {
     const { ownerType } = req.query;
     const filter = {};
     if (ownerType) filter.ownerType = ownerType;
-    const wallets = await EscrowWallet.find(filter).sort({ balance: -1 });
+    const wallets = await EscrowWallet.find(filter)
+      .populate('branchId', 'branchName branchCode')
+      .sort({ balance: -1 });
     res.json({ success: true, data: wallets });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -91,9 +136,25 @@ exports.getPendingApprovals = async (req, res) => {
 exports.approveTransaction = async (req, res) => {
   try {
     const { action, rejectionReason } = req.body;
-    const txn = await WalletTransaction.findById(req.params.id);
+    const txn = await WalletTransaction.findById(req.params.id)
+      .populate('walletId', 'ownerType ownerId branchId ownerName');
     if (!txn) return res.status(404).json({ success: false, error: 'Transaction not found' });
     if (txn.approvalStatus !== 'pending') return res.status(400).json({ success: false, error: 'Transaction not pending approval' });
+
+    const { logAudit } = require('../services/auditService');
+    const walletOwnerId = txn.walletId?.ownerId || null;
+    const walletBranchId = txn.walletId?.branchId || null;
+
+    // Resolve root customerId (ownerId is already root for client wallets per setClientWalletContext)
+    let auditCustomerId = walletOwnerId;
+    let auditBranchId = walletBranchId || null;
+    if (walletBranchId) {
+      try {
+        const Customer = require('../models/Customer');
+        const branch = await Customer.findById(walletBranchId).select('parentCustomerId');
+        if (branch?.parentCustomerId) auditCustomerId = branch.parentCustomerId;
+      } catch { /* non-fatal */ }
+    }
 
     if (action === 'approve') {
       txn.approvalStatus = 'approved';
@@ -111,6 +172,22 @@ exports.approveTransaction = async (req, res) => {
       await wallet.save();
 
       res.json({ success: true, data: txn });
+
+      // Audit: fund addition approved + wallet credited
+      if (auditCustomerId) {
+        logAudit({
+          customerId: auditCustomerId,
+          branchId: auditBranchId,
+          actor: req.user,
+          category: 'transaction',
+          action: 'wallet.funds_approved',
+          description: `Fund addition of ₹${txn.amount.toLocaleString('en-IN')} approved — wallet balance updated to ₹${txn.balanceAfter?.toLocaleString('en-IN')}`,
+          entityType: 'wallet',
+          entityId: txn.walletId?._id || txn.walletId,
+          entityRef: txn._id.toString(),
+          metadata: { amount: txn.amount, balanceAfter: txn.balanceAfter, approvedBy: req.user?.email }
+        });
+      }
     } else if (action === 'reject') {
       txn.approvalStatus = 'rejected';
       txn.rejectionReason = rejectionReason || 'Rejected by admin';
@@ -118,6 +195,23 @@ exports.approveTransaction = async (req, res) => {
       txn.approvedAt = new Date();
       await txn.save();
       res.json({ success: true, data: txn });
+
+      // Audit: fund addition rejected
+      if (auditCustomerId) {
+        logAudit({
+          customerId: auditCustomerId,
+          branchId: auditBranchId,
+          actor: req.user,
+          category: 'transaction',
+          action: 'wallet.funds_rejected',
+          description: `Fund addition of ₹${txn.amount.toLocaleString('en-IN')} rejected — reason: ${txn.rejectionReason}`,
+          entityType: 'wallet',
+          entityId: txn.walletId?._id || txn.walletId,
+          entityRef: txn._id.toString(),
+          metadata: { amount: txn.amount, rejectionReason: txn.rejectionReason, rejectedBy: req.user?.email },
+          status: 'failed'
+        });
+      }
     } else {
       res.status(400).json({ success: false, error: 'action must be "approve" or "reject"' });
     }
@@ -130,8 +224,8 @@ exports.approveTransaction = async (req, res) => {
 
 exports.getMyWallet = async (req, res) => {
   try {
-    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
-    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+    const { ownerType, ownerId, ownerRef, ownerName, branchId } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName, branchId);
 
     // Auto-import bank details from vendor profile if wallet has no bank accounts
     if (ownerType === 'vendor' && wallet.bankAccounts.length === 0 && ownerId) {
@@ -155,31 +249,12 @@ exports.getMyWallet = async (req, res) => {
     }
 
     const limit = parseInt(req.query.limit) || 50;
-    let txnFilter = { walletId: wallet._id, approvalStatus: { $ne: 'rejected' } };
-
-    // Branch-level scoping for central_admin
-    const role = req.user.role || req.user.userType;
-    if (role === 'central_admin' && ownerType === 'client') {
-      const Order = require('../models/Order');
-      const userBranchId = req.user.branchId?._id || req.user.branchId || null;
-      const branchFilter = { customerId: ownerId };
-      if (userBranchId) {
-        branchFilter.branchId = userBranchId;
-      } else {
-        branchFilter.branchId = null;
-      }
-      const scopedOrderIds = await Order.find(branchFilter).distinct('_id');
-      // Show: order-related txns for scoped orders + non-order txns (add_funds, withdrawal)
-      txnFilter.$or = [
-        { referenceType: { $in: ['order_payment', 'vendor_settlement'] }, referenceId: { $in: scopedOrderIds } },
-        { referenceType: { $in: ['add_funds', 'withdrawal', 'refund', 'manual'] } }
-      ];
-    }
+    const txnFilter = { walletId: wallet._id, approvalStatus: { $ne: 'rejected' } };
 
     const transactions = await WalletTransaction.find(txnFilter)
-      .populate({ path: 'referenceId', select: 'orderNumber placedBy', populate: { path: 'placedBy', select: 'firstName lastName userType' } })
       .sort({ createdAt: -1 }).limit(limit);
-    res.json({ success: true, data: { wallet, transactions } });
+    const populated = await populateTransactions(transactions);
+    res.json({ success: true, data: { wallet, transactions: populated } });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -192,8 +267,8 @@ exports.addFunds = async (req, res) => {
     const { amount, paymentReference, paymentMode, description } = req.body;
     if (!amount || amount <= 0) return res.status(400).json({ success: false, error: 'Amount must be positive' });
 
-    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
-    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+    const { ownerType, ownerId, ownerRef, ownerName, branchId } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName, branchId);
 
     const txn = await WalletTransaction.create({
       walletId: wallet._id,
@@ -209,6 +284,34 @@ exports.addFunds = async (req, res) => {
     });
 
     res.json({ success: true, message: 'Fund addition request submitted. Pending admin approval.', data: txn });
+
+    // Audit: fund addition requested
+    const { logAudit } = require('../services/auditService');
+    const addFundsCustomerId = req.walletContext.ownerId;
+    if (addFundsCustomerId) {
+      // Resolve root customerId for branch users
+      let rootCustomerId = addFundsCustomerId;
+      const addFundsBranchId = req.walletContext.branchId || null;
+      if (addFundsBranchId) {
+        try {
+          const Customer = require('../models/Customer');
+          const branch = await Customer.findById(addFundsBranchId).select('parentCustomerId');
+          if (branch?.parentCustomerId) rootCustomerId = branch.parentCustomerId;
+        } catch { /* non-fatal */ }
+      }
+      logAudit({
+        customerId: rootCustomerId,
+        branchId: addFundsBranchId,
+        actor: req.user,
+        category: 'transaction',
+        action: 'wallet.funds_requested',
+        description: `Fund addition of ₹${amount.toLocaleString('en-IN')} requested by ${req.user.firstName || ''} ${req.user.lastName || ''} — pending admin approval`,
+        entityType: 'wallet',
+        entityId: wallet._id,
+        entityRef: txn._id.toString(),
+        metadata: { amount, paymentMode: paymentMode || 'bank_transfer', paymentReference: paymentReference || null }
+      });
+    }
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -221,8 +324,8 @@ exports.withdrawFunds = async (req, res) => {
     const { amount, bankAccountId, description } = req.body;
     if (!amount || amount <= 0) return res.status(400).json({ success: false, error: 'Amount must be positive' });
 
-    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
-    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+    const { ownerType, ownerId, ownerRef, ownerName, branchId } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName, branchId);
 
     const available = wallet.balance - wallet.holdAmount;
     if (amount > available) return res.status(400).json({ success: false, error: `Insufficient balance. Available: ₹${available.toFixed(2)}` });
@@ -270,8 +373,8 @@ exports.addBankAccount = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Invalid IFSC format (e.g. SBIN0001234)' });
     }
 
-    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
-    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+    const { ownerType, ownerId, ownerRef, ownerName, branchId } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName, branchId);
 
     const isPrimary = wallet.bankAccounts.length === 0;
     wallet.bankAccounts.push({ accountName, accountNumber, ifscCode, bankName, branch, accountType: accountType || 'current', isPrimary });
@@ -285,8 +388,8 @@ exports.addBankAccount = async (req, res) => {
 
 exports.removeBankAccount = async (req, res) => {
   try {
-    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
-    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+    const { ownerType, ownerId, ownerRef, ownerName, branchId } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName, branchId);
 
     wallet.bankAccounts.pull({ _id: req.params.bankId });
     await wallet.save();
@@ -299,8 +402,8 @@ exports.removeBankAccount = async (req, res) => {
 
 exports.setPrimaryBank = async (req, res) => {
   try {
-    const { ownerType, ownerId, ownerRef, ownerName } = req.walletContext;
-    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName);
+    const { ownerType, ownerId, ownerRef, ownerName, branchId } = req.walletContext;
+    const wallet = await getOrCreateWallet(ownerType, ownerId, ownerRef, ownerName, branchId);
 
     wallet.bankAccounts.forEach(acc => { acc.isPrimary = acc._id.toString() === req.params.bankId; });
     await wallet.save();
@@ -337,6 +440,31 @@ exports.adminAddFunds = async (req, res) => {
     });
 
     res.json({ success: true, data: { wallet, transaction: txn } });
+
+    // Audit: admin directly credited wallet
+    if (wallet.ownerType === 'client' && wallet.ownerId) {
+      const { logAudit } = require('../services/auditService');
+      let auditCustomerId = wallet.ownerId;
+      const auditBranchId = wallet.branchId || null;
+      if (auditBranchId) {
+        try {
+          const Customer = require('../models/Customer');
+          const branch = await Customer.findById(auditBranchId).select('parentCustomerId');
+          if (branch?.parentCustomerId) auditCustomerId = branch.parentCustomerId;
+        } catch { /* non-fatal */ }
+      }
+      logAudit({
+        customerId: auditCustomerId,
+        branchId: auditBranchId,
+        actor: req.user,
+        category: 'transaction',
+        action: 'wallet.funds_approved',
+        description: `₹${amount.toLocaleString('en-IN')} added directly to wallet by admin — new balance ₹${wallet.balance.toLocaleString('en-IN')}`,
+        entityType: 'wallet',
+        entityId: wallet._id,
+        metadata: { amount, balanceAfter: wallet.balance, paymentReference: paymentReference || null }
+      });
+    }
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

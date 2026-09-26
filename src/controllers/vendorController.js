@@ -6,42 +6,45 @@ const { uploadToS3 } = require('../services/s3Storage');
 const { USER_ROLES } = require('../config/constants');
 const { createDefaultVendorMapping } = require('../services/vendorMappingService');
 
-// Generate client-scoped vendor username: clientFirstName-Ven000N
-const generateVendorUsername = async (clientId) => {
+// Generate client-scoped vendor username: clientFirstName-ven0001
+const generateBYVUsername = async (clientId) => {
   const client = await Customer.findById(clientId).select('companyName');
   const prefix = (client?.companyName || 'vendor').split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
-  const count = await User.countDocuments({ vendorClientId: clientId, userType: 'vendor' });
-  return `${prefix}-Ven000${count + 1}`;
+  let count = await User.countDocuments({ vendorClientId: clientId, userType: 'vendor' });
+  let candidate = `${prefix}-ven${String(count + 1).padStart(4, '0')}`;
+  while (await User.exists({ username: candidate })) {
+    count++;
+    candidate = `${prefix}-ven${String(count + 1).padStart(4, '0')}`;
+  }
+  return candidate;
 };
 
-// Create new vendor (onboarding) — no password created here
+// Generate global TradeNXT vendor username: tradenxt-ven-00000001
+const generateTradeNXTUsername = async () => {
+  let count = await User.countDocuments({ vendorClientId: null, userType: 'vendor' });
+  let candidate = `tradenxt-ven-${String(count + 1).padStart(8, '0')}`;
+  while (await User.exists({ username: candidate })) {
+    count++;
+    candidate = `tradenxt-ven-${String(count + 1).padStart(8, '0')}`;
+  }
+  return candidate;
+};
+
+// Create new vendor (onboarding) — admin only, always TradeNXT-managed
 exports.createVendor = async (req, res) => {
   try {
-    const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, settings, ownerType, ownerClientId } = req.body;
+    const { companyName, gstNumber, panNumber, contactDetails, bankDetails, addresses, settings } = req.body;
 
-    // Determine ownerType based on client's BYV status
-    let resolvedOwnerType = 'tradenxt';
-    if (ownerClientId) {
-      const client = await Customer.findById(ownerClientId).select('settings.byvEnabled');
-      resolvedOwnerType = client?.settings?.byvEnabled ? 'client' : 'tradenxt';
-    }
-
-    // Duplicate check: same email + same client = reject
-    if (contactDetails?.email && ownerClientId) {
-      const existingVendor = await Vendor.findOne({
-        'contactPerson.email': contactDetails.email.toLowerCase().trim(),
-        ownerClientId,
-      });
-      if (existingVendor) {
-        return res.status(409).json({ success: false, error: `A vendor with email ${contactDetails.email} already exists for this client (${existingVendor.companyName} - ${existingVendor.vendorCode})` });
-      }
-    }
-
+    // Admin-created vendors are always TradeNXT-managed — BYV vendors are created by clients via /client-vendor/onboard
     const vendorPayload = {
       companyName,
+      vendorHandle: req.body.vendorHandle || undefined,
+      logoUrl: req.body.logoUrl || undefined,
       brandName: req.body.brandName || null,
       gstin: gstNumber || undefined,
       pan: panNumber || undefined,
+      msmeNumber: req.body.msmeNumber || null,
+      distributorBrands: req.body.distributorBrands || [],
       contactPerson: {
         name: contactDetails?.primaryContact || '',
         email: contactDetails?.email || '',
@@ -80,8 +83,8 @@ exports.createVendor = async (req, res) => {
       status: settings?.isActive !== false ? 'active' : 'created',
       portalAccess: settings?.portalAccess || false,
       leadTimeDays: 7,
-      ownerType: resolvedOwnerType,
-      ownerClientId: ownerClientId || null,
+      ownerType: 'tradenxt',
+      ownerClientId: null,
     };
 
     const vendor = new Vendor(vendorPayload);
@@ -99,18 +102,7 @@ exports.createVendor = async (req, res) => {
     // Create vendor User record (no password yet — pending credential setup)
     let username = null;
     try {
-      const resolvedClientId = ownerClientId || null;
-      if (resolvedClientId) {
-        username = await generateVendorUsername(resolvedClientId);
-      } else {
-        let count = await User.countDocuments({ vendorClientId: null, userType: 'vendor' });
-        let candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
-        while (await User.exists({ username: candidate })) {
-          count++;
-          candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
-        }
-        username = candidate;
-      }
+      username = await generateTradeNXTUsername();
       const nameParts = (contactDetails?.primaryContact || 'Vendor User').split(' ');
       const user = new User({
         username,
@@ -121,7 +113,7 @@ exports.createVendor = async (req, res) => {
         role: USER_ROLES.VENDOR,
         userType: 'vendor',
         vendorId: vendor._id,
-        vendorClientId: resolvedClientId,
+        vendorClientId: null,
         isActive: true,
       });
       await user.save();
@@ -232,15 +224,9 @@ exports.retryCreateVendorUser = async (req, res) => {
     const clientId = vendor.ownerClientId || null;
     let username;
     if (clientId) {
-      username = await generateVendorUsername(clientId);
+      username = await generateBYVUsername(clientId);
     } else {
-      let count = await User.countDocuments({ vendorClientId: null, userType: 'vendor' });
-      let candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
-      while (await User.exists({ username: candidate })) {
-        count++;
-        candidate = `tradenxt-ven${String(count + 1).padStart(4, '0')}`;
-      }
-      username = candidate;
+      username = await generateTradeNXTUsername();
     }
 
     const email = vendor.contactPerson?.email || undefined;
@@ -269,15 +255,15 @@ exports.retryCreateVendorUser = async (req, res) => {
 exports.getVendors = async (req, res) => {
   try {
     const { status, category, city, state, search, ownerType, page = 1, limit = 20 } = req.query;
-    
+
     const filter = {};
-    
     if (status) filter.status = status;
     if (category) filter.categories = category;
     if (city) filter.serviceableCities = city;
     if (state) filter.serviceableStates = state;
+    // ownerType filter kept for admin use (All / TradeNXT-Managed / Client-Owned BYV)
     if (ownerType) filter.ownerType = ownerType;
-    
+
     if (search) {
       filter.$or = [
         { companyName: { $regex: search, $options: 'i' } },
@@ -285,16 +271,15 @@ exports.getVendors = async (req, res) => {
         { 'contactPerson.name': { $regex: search, $options: 'i' } }
       ];
     }
-    
+
     const skip = (parseInt(page) - 1) * parseInt(limit);
-    
+
     const vendors = await Vendor.find(filter)
       .populate('categories', 'name')
-      .populate('ownerClientId', 'companyName')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(parseInt(limit));
-    
+
     const total = await Vendor.countDocuments(filter);
 
     // Attach vendor usernames and profile images
@@ -303,10 +288,15 @@ exports.getVendors = async (req, res) => {
     const usernameMap = {};
     const profileImageMap = {};
     vendorUsers.forEach(u => { usernameMap[u.vendorId.toString()] = u.username; profileImageMap[u.vendorId.toString()] = u.profileImage || null; });
+
     const vendorsWithUsername = vendors.map(v => {
       const obj = v.toObject();
       obj.username = usernameMap[v._id.toString()] || null;
       obj.profileImage = profileImageMap[v._id.toString()] || null;
+      // Strip client linkage fields from TradeNXT-managed vendors in the response
+      if (obj.ownerType !== 'client') {
+        delete obj.ownerClientId;
+      }
       return obj;
     });
 
@@ -322,10 +312,7 @@ exports.getVendors = async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching vendors:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 };
 
@@ -364,8 +351,13 @@ exports.updateVendor = async (req, res) => {
     // Build update payload, mapping frontend shape to model shape
     const update = {};
     if (companyName) update.companyName = companyName;
+    if (req.body.vendorHandle !== undefined) update.vendorHandle = req.body.vendorHandle || undefined;
+    if (req.body.logoUrl !== undefined) update.logoUrl = req.body.logoUrl || undefined;
+    if (req.body.brandName !== undefined) update.brandName = req.body.brandName || null;
     if (gstNumber !== undefined) update.gstin = gstNumber || undefined;
     if (panNumber !== undefined) update.pan = panNumber || undefined;
+    if (req.body.msmeNumber !== undefined) update.msmeNumber = req.body.msmeNumber || null;
+    if (req.body.distributorBrands !== undefined) update.distributorBrands = req.body.distributorBrands;
     if (contactDetails) {
       update.contactPerson = {
         name: contactDetails.primaryContact || '',
@@ -571,19 +563,16 @@ exports.uploadVendorDocument = async (req, res) => {
       });
     }
     
-    vendor.documents.push({
-      type,
-      fileName: req.file.originalname,
-      filePath: fileUrl,
-      url: fileUrl
-    });
-    
-    await vendor.save();
-    
+    await Vendor.updateOne(
+      { _id: req.params.id },
+      { $push: { documents: { type, fileName: req.file.originalname, filePath: fileUrl, url: fileUrl } } }
+    );
+
+    const updatedVendor = await Vendor.findById(req.params.id);
     res.json({
       success: true,
       message: 'Document uploaded successfully',
-      data: vendor
+      data: updatedVendor
     });
   } catch (error) {
     console.error('Error uploading document:', error);
@@ -591,6 +580,20 @@ exports.uploadVendorDocument = async (req, res) => {
       success: false,
       error: error.message
     });
+  }
+};
+
+// Upload vendor logo
+exports.uploadVendorLogo = async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, error: 'No file uploaded' });
+    const vendor = await Vendor.findById(req.params.id);
+    if (!vendor) return res.status(404).json({ success: false, error: 'Vendor not found' });
+    const result = await uploadToS3(req.file, 'vendor-logos');
+    await Vendor.updateOne({ _id: req.params.id }, { $set: { logoUrl: result.url } });
+    res.json({ success: true, message: 'Logo uploaded successfully', logoUrl: result.url });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
   }
 };
 
@@ -651,7 +654,6 @@ exports.getVendorScoreboard = async (req, res) => {
 
     const vendors = await Vendor.find({ isActive: true })
       .select('vendorCode companyName status performance leadTimeDays address ownerType ownerClientId')
-      .populate('ownerClientId', 'companyName')
       .lean();
 
     const vendorIds = vendors.map(v => v._id);
@@ -703,7 +705,6 @@ exports.getVendorScoreboard = async (req, res) => {
         status: vendor.status,
         city: vendor.address?.city || '',
         state: vendor.address?.state || '',
-        client: vendor.ownerClientId?.companyName || 'TradeNXT',
         leadTimeDays,
         totalOrders: meaningfulOrders.length,
         completedOrders,

@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const Customer = require('../models/Customer');
 const { APPROVAL_STATUS, ORDER_STATUS } = require('../config/constants');
+const { logAudit } = require('./auditService');
 
 class ApprovalService {
   static async determineApprovals(order, placedByUser = null) {
@@ -207,6 +208,58 @@ class ApprovalService {
       }
 
       await order.save({ validateModifiedOnly: true });
+
+      // Audit: order approval/rejection
+      const auditCustomerId = order.customerId?._id || order.customerId;
+      if (auditCustomerId) {
+        const isApproved = action === APPROVAL_STATUS.APPROVED;
+        const isFullyApproved = isApproved && order.status === ORDER_STATUS.APPROVED;
+        logAudit({
+          customerId: auditCustomerId,
+          branchId: order.branchId || null,
+          actor: { id: approverId?.toString(), name: approver.firstName ? `${approver.firstName} ${approver.lastName || ''}`.trim() : 'Admin', role: approverRole, email: approver.email || null },
+          category: 'approval',
+          action: isApproved ? 'order.approved' : 'order.rejected',
+          description: isApproved
+            ? (isFullyApproved ? `Order ${order.orderNumber} fully approved by ${approverRole.replace('_', ' ')}` : `Order ${order.orderNumber} approved at level ${order.approvals[approvalIndex]?.level} by ${approverRole.replace('_', ' ')} — awaiting further approval`)
+            : `Order ${order.orderNumber} rejected by ${approverRole.replace('_', ' ')}${comments ? ` — ${comments}` : ''}`,
+          entityType: 'order',
+          entityId: order._id,
+          entityRef: order.orderNumber,
+          metadata: { approverRole, level: order.approvals[approvalIndex]?.level, comments: comments || null, fullyApproved: isFullyApproved }
+        });
+      }
+
+      // Send notification to order placer on approval/rejection
+      try {
+        const { sendNotification } = require('./notificationService');
+        const placedByUser = order.placedBy ? await User.findById(order.placedBy).select('role userType') : null;
+        const notifRole = placedByUser?.role || placedByUser?.userType || null;
+
+        if (notifRole && notifRole !== 'super_admin') {
+          if (action === APPROVAL_STATUS.APPROVED && order.status === ORDER_STATUS.APPROVED) {
+            await sendNotification({
+              recipientRole: notifRole,
+              recipientUserId: order.placedBy,
+              type: 'order_approved',
+              title: 'Order Approved',
+              message: `Your order #${order.orderNumber} has been fully approved and is now being processed.`,
+              data: { orderId: order._id }
+            });
+          } else if (action === APPROVAL_STATUS.REJECTED) {
+            await sendNotification({
+              recipientRole: notifRole,
+              recipientUserId: order.placedBy,
+              type: 'order_rejected',
+              title: 'Order Rejected',
+              message: `Your order #${order.orderNumber} has been rejected. Reason: ${comments || 'No reason provided'}`,
+              data: { orderId: order._id }
+            });
+          }
+        }
+      } catch (notifErr) {
+        console.error('Approval notification failed (non-fatal):', notifErr.message);
+      }
 
       // Auto-route and create VendorOrder when fully approved
       if (order.status === ORDER_STATUS.APPROVED) {

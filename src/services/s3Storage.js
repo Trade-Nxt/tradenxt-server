@@ -25,7 +25,7 @@ if (useS3) {
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = ['.jpg', '.jpeg', '.png', '.pdf', '.xlsx', '.xls', '.csv', '.doc', '.docx'];
+  const allowedTypes = ['.jpg', '.jpeg', '.png', '.svg', '.webp', '.pdf', '.xlsx', '.xls', '.csv', '.doc', '.docx'];
   const fileExt = path.extname(file.originalname).toLowerCase();
   if (allowedTypes.includes(fileExt)) {
     cb(null, true);
@@ -41,7 +41,7 @@ const upload = multer({
 });
 
 const uploadToS3 = async (file, folder = 'documents') => {
-  const isImage = ['.jpg', '.jpeg', '.png'].includes(path.extname(file.originalname).toLowerCase());
+  const isImage = ['.jpg', '.jpeg', '.png', '.webp'].includes(path.extname(file.originalname).toLowerCase());
   if (isImage) {
     file = await compressImage(file, 1024 * 1024);
   }
@@ -71,7 +71,7 @@ const uploadToS3 = async (file, folder = 'documents') => {
     };
   } catch (s3Err) {
     // If credentials fail, fall back to local storage
-    if (s3Err.name === 'CredentialsProviderError' || s3Err.message?.includes('credentials')) {
+    if (s3Err.name === 'CredentialsProviderError' || s3Err.message?.toLowerCase().includes('credentials') || s3Err.message?.toLowerCase().includes('could not load')) {
       console.warn('[S3] Credentials not available, falling back to local storage');
       useS3 = false;
       return saveLocally(file, folder);

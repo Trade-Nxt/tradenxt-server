@@ -26,6 +26,19 @@ const customerSchema = new mongoose.Schema({
     ref: 'Customer',
     default: null
   },
+  clientHandle: {
+    type: String,
+    trim: true,
+    lowercase: true,
+    sparse: true,
+    unique: true,
+    match: [/^[a-z0-9-]+$/, 'Client handle can only contain lowercase letters, numbers, and hyphens']
+  },
+  logoUrl: {
+    type: String,
+    trim: true,
+    default: null
+  },
   branchCode: {
     type: String,
     sparse: true,
@@ -210,6 +223,13 @@ const customerSchema = new mongoose.Schema({
       default: Date.now
     }
   }],
+  // CXO login credentials (multiple allowed per customer)
+  // main_admin → opens cxoclientdashboard, branch → opens customerdashboardcxo
+  cxoLogins: [{
+    email: { type: String, trim: true, lowercase: true },
+    passwordHash: { type: String },
+    label: { type: String, trim: true, default: '' }
+  }],
   isActive: {
     type: Boolean,
     default: true
@@ -223,6 +243,14 @@ customerSchema.virtual('branches', {
   ref: 'Customer',
   localField: '_id',
   foreignField: 'parentCustomerId'
+});
+
+// Enforce clientHandle required for main_admin on save
+customerSchema.pre('validate', function(next) {
+  if (this.customerType === 'main_admin' && !this.clientHandle?.trim()) {
+    this.invalidate('clientHandle', 'Client handle is required for main clients');
+  }
+  next();
 });
 
 // Auto-extract gstStateCode from GSTIN
