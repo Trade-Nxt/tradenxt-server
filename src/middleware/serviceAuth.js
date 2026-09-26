@@ -3,16 +3,11 @@
  *
  * The price-discovery service (a separate TypeScript app) calls the
  * /api/v1/price-discovery/* routes machine-to-machine, with no human user.
- * It presents a long-lived bearer JWT signed with a DEDICATED secret.
+ * It presents a bearer JWT signed with JWT_SECRET.
  *
- * Two deliberate hardening choices (flagged in the handoff security review):
- *   1. jwt.verify is pinned to algorithms: ['HS256']. An unpinned verifier
- *      will accept whatever `alg` the token header claims — including 'none'
- *      or an RS/HS confusion — so it must be named explicitly.
- *   2. The secret is PD_SERVICE_JWT_SECRET and does NOT fall back to
- *      JWT_SECRET. Sharing the human-session secret with the service token
- *      means a misconfiguration silently reuses another system's key, and a
- *      leak of one becomes a leak of both. Missing secret = fail closed.
+ * jwt.verify is pinned to algorithms: ['HS256']. An unpinned verifier
+ * will accept whatever `alg` the token header claims — including 'none'
+ * or an RS/HS confusion — so it must be named explicitly.
  *
  * This middleware is self-contained and does not modify or depend on the
  * existing `authenticate` middleware.
@@ -21,12 +16,12 @@
 const jwt = require('jsonwebtoken');
 
 function serviceAuth(req, res, next) {
-  const secret = process.env.PD_SERVICE_JWT_SECRET;
+  const secret = process.env.JWT_SECRET;
 
-  // Fail closed: without a dedicated secret we cannot safely verify anything.
+  // Fail closed: without a secret we cannot safely verify anything.
   if (!secret) {
     // eslint-disable-next-line no-console
-    console.error('[price-discovery] PD_SERVICE_JWT_SECRET is not set — refusing all service requests');
+    console.error('[price-discovery] JWT_SECRET is not set — refusing all service requests');
     return res.status(503).json({ error: 'Service auth not configured' });
   }
 
