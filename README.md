@@ -10,6 +10,7 @@ Complete B2B e-commerce platform backend with enterprise features.
 - **Dynamic Pricing** - Multi-tier pricing with volume discounts
 - **Order Processing** - Complete workflow with approval system
 - **Admin Panel** - Comprehensive dashboard and analytics
+- **Price Discovery (eShop)** - Public storefront API for RFQ flow
 
 ## Quick Start
 
@@ -28,9 +29,13 @@ cd tradenxt-server
 # Install dependencies
 npm install
 
+# Build price-discovery module (required for eShop API)
+cd price-discovery && npm install && npm run build && cd ..
+
 # Setup environment
 cp .env.example .env
-# Edit .env with your configuration
+cp price-discovery/.env.example price-discovery/.env
+# Edit both .env files with your configuration
 
 # Seed demo data
 npm run seed
@@ -95,6 +100,14 @@ Base URL: `http://localhost:3000/api/v1`
 - `GET /reports/customers` - Customer report
 - `GET /reports/inventory` - Inventory report
 
+### eShop API (Price Discovery)
+Mounted at `/eshop-api` - Public storefront for RFQ flow
+- `GET /eshop-api/health` - Health check
+- `GET /eshop-api/catalogue` - Product catalogue (price-less)
+- `POST /eshop-api/rfq/start` - Start RFQ (sends OTP)
+- `POST /eshop-api/rfq/verify` - Verify OTP & submit quote
+- `GET /eshop-api/admin/*` - Admin panel for quote review
+
 ## Architecture
 
 ### Database Models
@@ -142,7 +155,43 @@ EMAIL_FROM=noreply@tradenxt.com
 2. Configure AWS S3 for file storage
 3. Setup AWS SES for emails
 4. Configure environment variables
-5. Deploy with PM2 or Docker
+5. Build price-discovery: `cd price-discovery && npm ci && npm run build`
+6. Deploy with PM2 or Docker
+
+### Docker Deployment
+```bash
+# Build image
+docker build -t tradenxt-server .
+
+# Run container
+docker run -p 3000:3000 \
+  -e NODE_ENV=production \
+  -e MONGODB_URI=mongodb://... \
+  -e JWT_SECRET=... \
+  tradenxt-server
+```
+
+### Price Discovery Environment Variables
+In production, add these to the main server's environment (or price-discovery/.env):
+```env
+# Required for eShop API
+ADMIN_JWT_SECRET=your-admin-jwt-secret
+MONGO_URI=mongodb://your-mongo-host:27017
+MONGO_DB=tradenxt_pd
+TRADENXT_SERVER_URL=http://localhost:3000/api/v1/price-discovery
+TRADENXT_SERVICE_TOKEN=your-service-jwt-token
+
+# Mail configuration
+MAIL_TRANSPORT=nodemailer
+SMTP_HOST=smtp.zoho.in
+SMTP_PORT=587
+SMTP_USER=your-smtp-user
+SMTP_PASS=your-smtp-password
+MAIL_FROM=noreply@tradenxt.com
+
+# Optional: Cloudflare Turnstile
+TURNSTILE_SECRET=your-turnstile-secret
+```
 
 ## License
 

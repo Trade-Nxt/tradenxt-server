@@ -1,0 +1,61 @@
+# Dependencies
+# Intentionally NOT anchored — nested installs (packages/*/node_modules)
+# must stay ignored too.
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+# Root-only (leading slash) — an unanchored rule matches at ANY depth,
+# so src/dist/ etc. stays tracked. Do not remove the slash.
+/dist/
+# Root-only (leading slash) — an unanchored rule matches at ANY depth,
+# so src/build/ etc. stays tracked. Do not remove the slash.
+/build/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+# Root-only (leading slash) — an unanchored rule matches at ANY depth,
+# so src/logs/ etc. stays tracked. Do not remove the slash.
+/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Coverage
+# Root-only (leading slash) — an unanchored rule matches at ANY depth,
+# so src/coverage/ etc. stays tracked. Do not remove the slash.
+/coverage/
+*.lcov
+
+# Runtime
+# Root-only (leading slash) — an unanchored rule matches at ANY depth,
+# so src/pids/ etc. stays tracked. Do not remove the slash.
+/pids/
+*.pid
+*.seed
+*.pid.lock
+
+# Local docker state
+# Root-only (leading slash) — an unanchored rule matches at ANY depth,
+# so src/data/ etc. stays tracked. Do not remove the slash.
+/data/
