@@ -53,6 +53,17 @@ function toPublicProduct(p) {
         .filter(Boolean)
         .join(' > ')
     : '';
+
+  // Pick the primary image URL, or the first image if none is marked primary.
+  let imageUrl = null;
+  if (Array.isArray(p.images) && p.images.length > 0) {
+    const primary = p.images.find((img) => img.isPrimary);
+    const chosen = primary || p.images[0];
+    if (chosen && chosen.url) {
+      imageUrl = asString(chosen.url);
+    }
+  }
+
   return {
     itemCode: asString(p.sku),
     name: asString(p.name),
@@ -66,6 +77,7 @@ function toPublicProduct(p) {
     stock: asString(inv.stockStatus) || 'in_stock',
     specs,
     accent: accentFor(asString(p.sku) || asString(p.name)),
+    imageUrl,
   };
 }
 
