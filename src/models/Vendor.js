@@ -206,6 +206,17 @@ const vendorSchema = new mongoose.Schema({
   isActive: {
     type: Boolean,
     default: true
+  },
+
+  // Zoho Books ERP sync
+  zohoSyncStatus: {
+    type: String,
+    enum: ['pending', 'synced', 'failed', 'not_applicable'],
+    default: 'not_applicable'
+  },
+  zohoContactId: {
+    type: String,
+    default: null
   }
 }, {
   timestamps: true

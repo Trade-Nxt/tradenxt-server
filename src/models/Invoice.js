@@ -150,6 +150,17 @@ const invoiceSchema = new mongoose.Schema({
     default: false
   },
 
+  // Zoho Books ERP sync
+  zohoSyncStatus: {
+    type: String,
+    enum: ['pending', 'synced', 'failed', 'not_applicable'],
+    default: 'not_applicable'
+  },
+  zohoInvoiceId: {
+    type: String,
+    default: null
+  },
+
   // ── Supplier Invoice (OCR) ──────────────────────────────────────────────────
   // Raw structured output from billParserService after vendor uploads their invoice
   supplierInvoiceRaw: {

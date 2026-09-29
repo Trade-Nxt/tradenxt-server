@@ -217,6 +217,9 @@ async function createImmediateConsolidatedInvoice({ invoice, order, items, subto
     const consolidated = new Invoice(consolidatedData);
     await consolidated.save();
 
+    // Mark for Zoho nightly sync
+    await Invoice.updateOne({ _id: consolidated._id }, { zohoSyncStatus: 'pending' });
+
     // Sync single invoice dueDate to match consolidated (both are delivery date for Immediate)
     await Invoice.updateOne({ _id: invoice._id }, { dueDate: consolidated.dueDate });
 
@@ -368,6 +371,9 @@ async function upsertConsolidatedInvoice({ invoice, order, items, subtotal, tota
 
       const consolidated = new Invoice(consolidatedData);
       await consolidated.save();
+
+      // Mark for Zoho nightly sync
+      await Invoice.updateOne({ _id: consolidated._id }, { zohoSyncStatus: 'pending' });
 
       // Sync single invoice dueDate to match this new consolidated cycle's dueDate
       await Invoice.updateOne({ _id: invoice._id }, { dueDate: consolidated.dueDate });

@@ -36,6 +36,10 @@ const createCustomer = async (req, res) => {
     if (customer.contactDetails?.email === '') {
       customer.contactDetails.email = null;
     }
+    // Only main_admin customers get their own Zoho contact; branches share the parent's
+    if (!customerData.customerType || customerData.customerType === 'main_admin') {
+      customer.zohoSyncStatus = 'pending';
+    }
     await customer.save();
     console.log('Customer saved:', customer._id);
 

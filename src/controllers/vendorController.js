@@ -90,6 +90,9 @@ exports.createVendor = async (req, res) => {
     const vendor = new Vendor(vendorPayload);
     await vendor.save();
 
+    // Mark for Zoho nightly sync
+    await vendor.updateOne({ zohoSyncStatus: 'pending' });
+
     // Auto-create VendorMapping with all categories + all India
     try {
       await createDefaultVendorMapping(vendor._id, vendorPayload.leadTimeDays || 7);

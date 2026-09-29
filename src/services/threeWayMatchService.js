@@ -490,6 +490,11 @@ async function performThreeWayMatch(invoiceId) {
   invoice.threeWayMatch.lineResults = lineResults;
   invoice.threeWayMatch.discrepancies = discrepancies; // backward compat
 
+  // If match is approved or auto-matched, mark for Zoho nightly sync as a vendor bill
+  if (status === 'approved' || status === 'matched') {
+    invoice.zohoSyncStatus = 'pending';
+  }
+
   // Audit log entry
   invoice.threeWayMatch.auditLog.push({
     action:      'match_run',
