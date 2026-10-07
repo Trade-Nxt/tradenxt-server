@@ -31,7 +31,7 @@ const createTestUser = async () => {
       return;
     }
 
-    // Find an existing customer or create one
+    // Find an existing customer / create one
     let customer = await Customer.findOne({ customerType: 'main_admin' });
     
     if (!customer) {
