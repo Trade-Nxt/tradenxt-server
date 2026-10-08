@@ -136,9 +136,10 @@ async function generateChallanForOrder(order, generatedByUserId) {
         to,
         `Your Order Has Been Dispatched — ${order.orderNumber} | Challan ${challan.challanNumber}`,
         buildDispatchedChallanEmailHtml(order, challan),
-        undefined,
+        null,
         cc,
-        attachments
+        attachments,
+        process.env.SMTP_REPLY_TO
       );
     } else {
       logger.warn('[deliveryChallanService] Dispatch email skipped — no recipient resolved', { orderId: order._id });

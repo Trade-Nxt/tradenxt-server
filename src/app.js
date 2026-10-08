@@ -11,6 +11,7 @@ const rateLimit = require('express-rate-limit');
 const connectDB = require('./config/database');
 const { errorHandler, notFound, logger } = require('./middleware/errorHandler');
 const { startSLAMonitoring } = require('./jobs/slaMonitor');
+const { startMarketAlertJob } = require('./jobs/marketAlertJob');
 // Route imports
 const authRoutes = require('./routes/auth');
 const roleVerifyRoutes = require('./routes/roleVerifyRoutes');
@@ -58,6 +59,8 @@ const cxoDashboardRoutes = require('./routes/cxoDashboard');
 const auditLogRoutes = require('./routes/auditLogs');
 const testUserRoutes = require('./routes/testUsers');
 const priceDiscoveryRoutes = require('./routes/priceDiscovery');
+const priceIntelligenceRoutes = require('./routes/priceIntelligence');
+const phase3Routes = require('./routes/phase3');
 const app = express();
 // Swagger API docs — only loaded and served in local/development (reduces production memory & startup)
 if (env === 'local' || env === 'development') {
@@ -101,6 +104,7 @@ connectDB().then(async () => {
   await autoSeedDatabase();
   // Start SLA monitoring cron job
   startSLAMonitoring();
+  startMarketAlertJob();
 });
 // Security middleware — relax CSP only in dev for Swagger UI
 const cspDirectives = {
@@ -208,6 +212,8 @@ app.use('/api/v1/chatbot', chatbotRoutes);
 app.use('/api/v1/bill-parser', billParserRoutes);
 app.use('/api/v1/audit-logs', auditLogRoutes);
 app.use('/api/v1/customers/:customerId/test-users', testUserRoutes);
+app.use('/api/v1/price-intelligence', priceIntelligenceRoutes);
+app.use('/api/v1', phase3Routes);
 
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');

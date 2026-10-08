@@ -191,6 +191,7 @@ const invoiceSchema = new mongoose.Schema({
         enum: [
           // Header flags
           'LOW_OCR_CONFIDENCE',
+          'NO_SUPPLIER_INVOICE',
           'DUPLICATE_INVOICE',
           'NO_VALID_PO',
           'SUPPLIER_MISMATCH',
