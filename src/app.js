@@ -8,11 +8,9 @@ const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
-
 const connectDB = require('./config/database');
 const { errorHandler, notFound, logger } = require('./middleware/errorHandler');
 const { startSLAMonitoring } = require('./jobs/slaMonitor');
-
 // Route imports
 const authRoutes = require('./routes/auth');
 const roleVerifyRoutes = require('./routes/roleVerifyRoutes');
@@ -59,20 +57,17 @@ const billParserRoutes = require('./routes/billParser');
 const cxoDashboardRoutes = require('./routes/cxoDashboard');
 const auditLogRoutes = require('./routes/auditLogs');
 const testUserRoutes = require('./routes/testUsers');
-
+const priceDiscoveryRoutes = require('./routes/priceDiscovery');
 const app = express();
-
 // Swagger API docs — only loaded and served in local/development (reduces production memory & startup)
 if (env === 'local' || env === 'development') {
   const swaggerUi = require('swagger-ui-express');
   const swaggerSpec = require('./config/swagger');
-
   app.get('/swagger-token', (req, res) => {
     const token = process.env.SWAGGER_DEV_TOKEN;
     if (!token) return res.status(404).json({ error: 'SWAGGER_DEV_TOKEN not set in env' });
     res.json({ token });
   });
-
   app.use('/swagger', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
     swaggerOptions: { persistAuthorization: true },
     customJsStr: `
@@ -86,13 +81,11 @@ if (env === 'local' || env === 'development') {
   }));
   app.get('/swagger.json', (req, res) => res.json(swaggerSpec));
 }
-
 // Connect to database
 connectDB().then(async () => {
   // Drop old global unique email index (replaced by compound email+vendorClientId)
   const dropOldEmailIndex = require('./migrations/dropOldEmailIndex');
   await dropOldEmailIndex();
-
   // Migrate InvoiceSetting: remove vendorId, deduplicate
   const migrateInvoiceSettings = require('./migrations/migrateInvoiceSettings');
   await migrateInvoiceSettings();
@@ -106,11 +99,9 @@ connectDB().then(async () => {
 
   const { autoSeedDatabase } = require('./utils/autoSeed');
   await autoSeedDatabase();
-
   // Start SLA monitoring cron job
   startSLAMonitoring();
 });
-
 // Security middleware — relax CSP only in dev for Swagger UI
 const cspDirectives = {
   ...helmet.contentSecurityPolicy.getDefaultDirectives(),
@@ -134,9 +125,8 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key']
 }));
-
 // Rate limiting
 const limiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
@@ -144,7 +134,6 @@ const limiter = rateLimit({
   message: 'Too many requests from this IP'
 });
 app.use(limiter);
-
 // Body parsing middleware
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -158,7 +147,6 @@ app.use('/uploads', (req, res, next) => {
 
 // Logging
 app.use(morgan('combined', { stream: { write: message => logger.info(message.trim()) } }));
-
 // Health check
 app.get('/health', (req, res) => {
   res.json({ 
@@ -167,8 +155,13 @@ app.get('/health', (req, res) => {
     uptime: process.uptime()
   });
 });
-
 // API routes
+// Price Discovery integration (service-to-service; additive module).
+// Mounted BEFORE the bare `/api/v1` routers (orderApprovals/budgets/tat),
+// each of which applies human `authenticate` at the router root and would
+// otherwise intercept `/api/v1/price-discovery/*` since app.use('/api/v1', …)
+// matches any sub-path. Its own serviceAuth guards these routes.
+app.use('/api/v1/price-discovery', priceDiscoveryRoutes);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/auth', roleVerifyRoutes);
 app.use('/api/v1/customers', bulkCustomerRoutes);
@@ -223,15 +216,40 @@ const { USER_ROLES } = require('./config/constants');
 app.get('/api/v1/orders/:orderId/challan', authenticate, getChallanByOrder);
 app.post('/api/v1/orders/:orderId/challan/generate', authenticate, authorize([USER_ROLES.SUPER_ADMIN]), generateChallanManually);
 
-// Error handling
-app.use(notFound);
-app.use(errorHandler);
+const PORT = process.env.PORT || 3000;
 
-const PORT = process.env.PORT || 5000;
+// Mount PD and start server
+async function startServer() {
+  try {
+    // Load PD's .env into process.env before importing (PD config reads from there).
+    // In production, these vars should be set in the main server's environment.
+    // This dotenv call is a fallback for local dev where PD has its own .env file.
+    const pdEnvPath = path.resolve(__dirname, '..', 'price-discovery', '.env');
+    if (require('fs').existsSync(pdEnvPath)) {
+      require('dotenv').config({ path: pdEnvPath });
+    }
+    
+    const { default: priceDiscoveryRouter } = await import('../price-discovery/dist/src/index.js');
+    app.use('/eshop-api', priceDiscoveryRouter);
+    console.log('Price Discovery mounted at /eshop-api');
+  } catch (err) {
+    console.warn('Price Discovery mount failed:', err.message);
+    // Don't crash the main server if PD can't load — log and continue.
+  }
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-  logger.info(`Server started on port ${PORT}`);
+  // Error handling (MUST be AFTER all routes including PD)
+  app.use(notFound);
+  app.use(errorHandler);
+
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+    logger.info(`Server started on port ${PORT}`);
+  });
+}
+
+startServer().catch(err => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
 });
 
 module.exports = app;
