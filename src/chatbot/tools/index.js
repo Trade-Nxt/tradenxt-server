@@ -84,10 +84,6 @@ const ALL_TOOLS = [
   { name: 'get_vendor_rate_cards', description: 'Get rate cards from vendors for comparison.', inputSchema: { json: { type: 'object', properties: { status: { type: 'string', enum: ['active', 'inactive', 'pending'] } }, required: [] } } },
   { name: 'compare_vendors', description: 'Get vendor comparison data.', inputSchema: { json: { type: 'object', properties: { productId: { type: 'string' }, category: { type: 'string' } }, required: [] } } },
   { name: 'get_client_rate_cards', description: "Get the client's current rate cards.", inputSchema: { json: { type: 'object', properties: {}, required: [] } } },
-  // Price Intelligence & Negotiation
-  { name: 'get_price_intelligence', description: 'Get market price intelligence for a product — estimated price, historical range, trend, volatility and confidence score. Use this when buyer asks about market price or wants to know what a product should cost.', inputSchema: { json: { type: 'object', properties: { product_id: { type: 'string', description: 'MongoDB product ID' }, lookback_days: { type: 'integer', description: 'How many days of history to analyze (default 180)' } }, required: ['product_id'] } } },
-  { name: 'benchmark_vendor_quote', description: 'Benchmark a vendor quoted price against market intelligence. Returns deviation %, assessment (below_market/at_market/above_market/significantly_above_market) and negotiation range. Use when buyer shares a vendor quote and asks if it is reasonable.', inputSchema: { json: { type: 'object', properties: { product_id: { type: 'string', description: 'MongoDB product ID' }, vendor_quote: { type: 'number', description: 'The price quoted by the vendor' }, vendor_name: { type: 'string', description: 'Vendor name (optional, for context)' } }, required: ['product_id', 'vendor_quote'] } } },
-  { name: 'normalize_product', description: 'Match a raw or variant product description to a catalog product. Use when buyer mentions a product by a non-standard name like "MS Rod 10mm" or "SS Bolt M8".', inputSchema: { json: { type: 'object', properties: { description: { type: 'string', description: 'Raw product description to match' } }, required: ['description'] } } },
   // Alerts
   { name: 'get_alerts', description: 'Get all pending alerts/notifications.', inputSchema: { json: { type: 'object', properties: {}, required: [] } } },
   { name: 'check_reorder_alerts', description: 'Check if any products are due for reorder based on ordering patterns.', inputSchema: { json: { type: 'object', properties: {}, required: [] } } },
@@ -288,56 +284,6 @@ async function executeTool(toolName, toolInput, token, baseUrl) {
     }
     case 'get_client_rate_cards':
       return JSON.stringify(await apiGet(baseUrl, token, '/client-rate-cards'));
-
-    // Price Intelligence & Negotiation
-    case 'get_price_intelligence': {
-      const params = {};
-      if (toolInput.lookback_days) params.lookbackDays = toolInput.lookback_days;
-      params.withInsight = 'false';
-      const res = await apiGet(baseUrl, token, `/price-intelligence/${toolInput.product_id}`, params);
-      if (res.status !== 200) return JSON.stringify(res.data);
-      const d = res.data.data;
-      if (d.status === 'no_data') return 'No price history available for this product yet.';
-      return JSON.stringify({
-        product: d.productName, unit: d.unit,
-        estimatedCurrentPrice: d.statistics.estimatedCurrentPrice,
-        average: d.statistics.average,
-        min: d.statistics.min, max: d.statistics.max,
-        trend: d.trend,
-        volatilityPercent: d.statistics.volatilityPercent,
-        priceChangePercent: d.statistics.priceChangePercent,
-        confidence: d.confidence,
-        dataPoints: d.statistics.dataPoints
-      });
-    }
-    case 'benchmark_vendor_quote': {
-      const body = { productId: toolInput.product_id, vendorQuote: toolInput.vendor_quote };
-      const res = await apiPost(baseUrl, token, '/price-intelligence/benchmark', body);
-      if (res.status !== 200) return JSON.stringify(res.data);
-      const d = res.data.data;
-      if (d.status === 'no_data') return 'No price history available to benchmark this quote.';
-      const b = d.benchmark;
-      return JSON.stringify({
-        product: d.productName,
-        vendorQuote: b.vendorQuote,
-        vendorName: toolInput.vendor_name || 'Vendor',
-        estimatedMarketPrice: b.estimatedMarketPrice,
-        deviationFromMarketPercent: b.deviationFromEstimatePercent,
-        assessment: b.assessment,
-        percentilePosition: b.percentilePosition,
-        negotiationRange: b.negotiationRange,
-        trend: d.trend,
-        historicalAverage: d.statistics.average,
-        historicalMin: d.statistics.min,
-        historicalMax: d.statistics.max,
-        confidence: d.confidence
-      });
-    }
-    case 'normalize_product': {
-      const res = await apiPost(baseUrl, token, '/price-intelligence/normalize', { description: toolInput.description });
-      if (res.status !== 200) return JSON.stringify(res.data);
-      return JSON.stringify(res.data.data);
-    }
 
     // Alerts
     case 'get_alerts': {
