@@ -66,6 +66,8 @@ const getAuditLogs = async ({
   endDate,
   status,
   search,
+  excludeActorIds,
+  excludeActorRoles,
   page = 1,
   limit = 50
 } = {}) => {
@@ -76,6 +78,8 @@ const getAuditLogs = async ({
   if (category)   filter.category   = category;
   if (action)     filter.action     = action;
   if (status)     filter.status     = status;
+  if (excludeActorIds?.length)   filter.actorId   = { $nin: excludeActorIds };
+  if (excludeActorRoles?.length) filter.actorRole = { $nin: excludeActorRoles };
 
   // Full-text search across description, actorName, entityRef, action
   if (search && search.trim()) {

@@ -1,0 +1,33 @@
+services:
+  price-discovery:
+    build:
+      context: .
+      args:
+        NODE_ENV: development
+    ports:
+      - "3001:3001"
+    env_file:
+      - .env.local
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017
+      - MONGO_DB=tradenxt-pd
+      - TRADENXT_SERVER_URL=http://host.docker.internal:5000/api/v1
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27018:27017"
+    volumes:
+      - pd_mongodb_data:/data/db
+    restart: unless-stopped
+
+volumes:
+  pd_mongodb_data:

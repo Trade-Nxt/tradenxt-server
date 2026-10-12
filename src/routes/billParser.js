@@ -18,7 +18,7 @@ const upload = multer({
 // POST /api/v1/bill-parser/parse
 router.post('/parse', authenticate, upload.single('file'), parseBill);
 
-// POST /api/v1/bill-parser/parse-and-attach/:invoiceId
+// POST /api/v1/bill-parser/parse-and-attach/:invoiceId  (body: { language: 'en'|'hi' })
 router.post('/parse-and-attach/:invoiceId', authenticate, upload.single('file'), parseAndAttach);
 
 // Multer error handler — catches file type/size rejections and returns 400 instead of 500

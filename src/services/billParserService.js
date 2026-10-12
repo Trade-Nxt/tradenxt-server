@@ -1,6 +1,8 @@
 const { BedrockRuntimeClient, InvokeModelCommand } = require('@aws-sdk/client-bedrock-runtime');
 const { uploadToS3 } = require('./s3Storage');
 const Invoice = require('../models/Invoice');
+const FormData = require('form-data');
+const fetch = require('node-fetch');
 
 function getClient() {
   const region = process.env.BILL_PARSER_AWS_REGION || process.env.CHATBOT_AWS_REGION || process.env.AWS_REGION || 'us-east-1';
@@ -103,13 +105,74 @@ async function invokeModel(imageBase64, mediaType) {
   }
 }
 
+// ── OCR Microservice (PaddleOCR + Claude Haiku) ──────────────────────────────
+
+async function callOcrService(fileBuffer, filename, mimetype) {
+  const ocrUrl = process.env.OCR_SERVICE_URL;
+  if (!ocrUrl) throw new Error('OCR_SERVICE_URL not set');
+
+  const endpoint = `${ocrUrl}/ocr/english`;
+
+  const form = new FormData();
+  form.append('file', fileBuffer, { filename, contentType: mimetype });
+
+  const res = await fetch(endpoint, { method: 'POST', body: form, headers: form.getHeaders(), timeout: 120000 });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`OCR service error ${res.status}: ${err}`);
+  }
+  return res.json(); // { raw_text, confidence }
+}
+
+async function structureWithClaude(rawText) {
+  const body = {
+    anthropic_version: 'bedrock-2023-05-31',
+    max_tokens: 3000,
+    temperature: 0,
+    messages: [{ role: 'user', content: [{ type: 'text', text: `${BILL_PROMPT}\n\nOCR TEXT:\n${rawText}` }] }]
+  };
+  const response = await getClient().send(new InvokeModelCommand({
+    modelId: 'global.anthropic.claude-haiku-4-5-20251001-v1:0',
+    body: JSON.stringify(body),
+    contentType: 'application/json',
+    accept: 'application/json'
+  }));
+  const responseText = JSON.parse(Buffer.from(response.body).toString('utf-8'));
+  const raw = responseText?.content?.[0]?.text;
+  if (!raw) throw new Error('Empty response from Claude');
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}') + 1;
+  return JSON.parse(raw.slice(start, end));
+}
+
 async function parseBillImage(fileBuffer, mimetype) {
+  const ocrUrl = process.env.OCR_SERVICE_URL;
+  if (ocrUrl) {
+    try {
+      const ext = mimetype === 'image/png' ? 'png' : mimetype === 'image/webp' ? 'webp' : 'jpg';
+      const { raw_text } = await callOcrService(fileBuffer, `bill.${ext}`, mimetype);
+      return structureWithClaude(raw_text);
+    } catch (err) {
+      console.warn('[BillParser] OCR microservice failed, falling back to Claude Sonnet Vision:', err.message);
+    }
+  }
+  // Fallback: Claude Sonnet Vision
   const mediaTypeMap = { 'image/png': 'image/png', 'image/webp': 'image/webp', 'image/jpeg': 'image/jpeg' };
   const mediaType = mediaTypeMap[mimetype] || 'image/jpeg';
   return invokeModel(fileBuffer.toString('base64'), mediaType);
 }
 
 async function parseBillPdf(fileBuffer) {
+  const ocrUrl = process.env.OCR_SERVICE_URL;
+  if (ocrUrl) {
+    try {
+      const { raw_text } = await callOcrService(fileBuffer, 'bill.pdf', 'application/pdf');
+      return structureWithClaude(raw_text);
+    } catch (err) {
+      console.warn('[BillParser] OCR microservice failed, falling back to Claude Sonnet Vision:', err.message);
+    }
+  }
+  // Fallback: Claude Sonnet Vision
   const body = {
     anthropic_version: 'bedrock-2023-05-31',
     max_tokens: 4096,
@@ -122,25 +185,18 @@ async function parseBillPdf(fileBuffer) {
       ]
     }]
   };
-
   const response = await getClient().send(new InvokeModelCommand({
     modelId: getModelId(),
     body: JSON.stringify(body),
     contentType: 'application/json',
     accept: 'application/json'
   }));
-
   const responseText = JSON.parse(Buffer.from(response.body).toString('utf-8'));
   const raw = responseText?.content?.[0]?.text;
   if (!raw) throw new Error('Empty response from Bedrock model');
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}') + 1;
-  if (start === -1 || end === 0) throw new Error('No JSON object found in model response');
-  try {
-    return JSON.parse(raw.slice(start, end));
-  } catch {
-    throw new Error('Model returned malformed JSON');
-  }
+  return JSON.parse(raw.slice(start, end));
 }
 
 function calculateAccuracy(data) {
@@ -184,12 +240,13 @@ function calculateAccuracy(data) {
     const tax = data.tax || (data.cgst || 0) + (data.sgst || 0) + (data.igst || 0);
     const discount = data.discount || 0;
     const expected = data.subtotal - discount + tax;
-    mathChecks.push(Math.abs(expected - data.total_amount) < 1);
+    const tolerance = (data.total_amount || 0) * 0.02;
+    mathChecks.push(Math.abs(expected - data.total_amount) <= tolerance);
   }
-  const mathPct = mathChecks.length > 0 ? (mathChecks.filter(Boolean).length / mathChecks.length) * 10 : 5;
+  const mathPct = mathChecks.length > 0 ? (mathChecks.filter(Boolean).length / mathChecks.length) * 10 : 0;
 
   const score = Math.min(100, presencePct + qualityPct + lineItemsPct + mathPct);
-  const tier = score >= 80 ? 'High' : score >= 50 ? 'Medium' : 'Low';
+  const tier = score >= 90 ? 'High' : score >= 50 ? 'Medium' : 'Low';
 
   return {
     score: Math.round(score * 10) / 10,

@@ -134,6 +134,7 @@ const run = async () => {
   const pranshuMain = await Customer.create({
     companyName: "Pranshu's Company",
     customerType: 'main_admin',
+    clientHandle: 'pranshus-company',
     customerCode: 'CUST242017671',
     contactDetails: {
       primaryContact: 'Pranshu Agrawal',
@@ -350,6 +351,7 @@ const run = async () => {
   const nexusMain = await Customer.create({
     companyName: 'Nexus Trading Co.',
     customerType: 'main_admin',
+    clientHandle: 'nexus-trading-co',
     customerCode: 'CUST551892034',
     contactDetails: {
       primaryContact: 'Vikram Malhotra',
@@ -697,7 +699,10 @@ const run = async () => {
 
   const sharmaSuppliersVendor = await Vendor.create({
     companyName: 'Sharma Suppliers',
+    vendorHandle: 'sharma-suppliers',
     brandName: 'Sharma Products',
+    distributorBrands: ['Sharma Products'],
+    msmeNumber: 'UDYAM-MH-01-0012345',
     gstin: '27AABCR5055K1Z0',
     pan: 'AQUPA9866R',
     contactPerson: {
@@ -793,7 +798,10 @@ const run = async () => {
 
   const guptaOfficeVendor = await Vendor.create({
     companyName: 'Gupta Office Solutions',
+    vendorHandle: 'gupta-office-solutions',
     brandName: 'GOS Enterprises',
+    distributorBrands: ['GOS Enterprises'],
+    msmeNumber: 'UDYAM-MP-02-0023456',
     gstin: '23AAFCG7821M1Z3',
     pan: 'AAFCG7821M',
     contactPerson: {
@@ -893,7 +901,10 @@ const run = async () => {
 
   const capitalFacilitiesVendor = await Vendor.create({
     companyName: 'Capital Facilities Services',
+    vendorHandle: 'capital-facilities-services',
     brandName: 'CapFac',
+    distributorBrands: ['CapFac'],
+    msmeNumber: 'UDYAM-DL-03-0034567',
     gstin: '07AABCC9012N1Z6',
     pan: 'AABCC9012N',
     contactPerson: {

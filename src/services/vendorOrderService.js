@@ -138,7 +138,8 @@ exports.createFromApprovedOrder = async (order) => {
           await sendEmail(
             vendor.contactPerson.email,
             `New Order Assigned — ${order.orderNumber}`,
-            buildVendorAssignedEmailHtml(order, vendorOrder)
+            buildVendorAssignedEmailHtml(order, vendorOrder),
+            null, [], [], process.env.SMTP_REPLY_TO
           );
         } else {
           logger.warn('Vendor assignment email skipped — no vendor contact email', {
@@ -359,8 +360,10 @@ exports.acceptOrder = async (vendorOrderId, vendorId, expectedDate, notes) => {
             to,
             `Your Order Has Been Accepted — ${order.orderNumber}`,
             buildApprovalEmailHtml(order),
-            undefined,
-            cc
+            null,
+            cc,
+            [],
+            process.env.SMTP_REPLY_TO
           );
         } else {
           logger.warn('[vendorOrderService] acceptOrder: could not resolve email recipient', { orderId: order._id });
@@ -461,8 +464,10 @@ exports.rejectOrder = async (vendorOrderId, vendorId, reason, details) => {
             to,
             `Your Order Has Been Rejected by Vendor — ${order.orderNumber}`,
             buildRejectionEmailHtml(order, `${reason}${details ? ' — ' + details : ''}`),
-            undefined,
-            cc
+            null,
+            cc,
+            [],
+            process.env.SMTP_REPLY_TO
           );
         } else {
           logger.warn('[vendorOrderService] rejectOrder: could not resolve email recipient', { orderId: order._id });
@@ -606,8 +611,10 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
               to,
               `Your Order Has Been Delivered — ${order.orderNumber}`,
               buildDeliveredClientEmailHtml(order, vendorOrder),
-              undefined,
-              cc
+              null,
+              cc,
+              [],
+              process.env.SMTP_REPLY_TO
             );
           } else {
             logger.warn('Delivered client email skipped — no valid recipient resolved', {
@@ -629,7 +636,8 @@ exports.updateStatus = async (vendorOrderId, vendorId, status, notes, updatedBy)
             await sendEmail(
               vendorDoc.contactPerson.email,
               `Delivery Confirmed — ${order.orderNumber}`,
-              buildDeliveredVendorEmailHtml(order, vendorOrder)
+              buildDeliveredVendorEmailHtml(order, vendorOrder),
+              null, [], [], process.env.SMTP_REPLY_TO
             );
           } else {
             logger.warn('Delivered vendor email skipped — no vendor contact email', {
