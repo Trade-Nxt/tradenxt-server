@@ -58,6 +58,7 @@ const cxoDashboardRoutes = require('./routes/cxoDashboard');
 const auditLogRoutes = require('./routes/auditLogs');
 const testUserRoutes = require('./routes/testUsers');
 const priceDiscoveryRoutes = require('./routes/priceDiscovery');
+const zohoBooksRoutes = require('./routes/zohoBooks');
 const app = express();
 // Swagger API docs — only loaded and served in local/development (reduces production memory & startup)
 if (env === 'local' || env === 'development') {
@@ -208,6 +209,7 @@ app.use('/api/v1/chatbot', chatbotRoutes);
 app.use('/api/v1/bill-parser', billParserRoutes);
 app.use('/api/v1/audit-logs', auditLogRoutes);
 app.use('/api/v1/customers/:customerId/test-users', testUserRoutes);
+app.use('/api/v1/zoho', zohoBooksRoutes);
 // Order-scoped challan routes
 const { authenticate, authorize } = require('./middleware/auth');
 const { getChallanByOrder, generateChallanManually } = require('./controllers/deliveryChallanController');
