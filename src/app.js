@@ -105,9 +105,19 @@ connectDB().then(async () => {
   startSLAMonitoring();
 });
 // Security middleware — relax CSP only in dev for Swagger UI
+// Build img-src CSP directive — include R2 public URL if configured
+const imgSrcDirective = [
+  "'self'", 'data:', 'blob:',
+  'https://*.s3.ap-south-1.amazonaws.com',
+  'https://images.unsplash.com',
+  'https://d1843be6r77jim.cloudfront.net'
+];
+if (process.env.R2_PUBLIC_URL) {
+  imgSrcDirective.push(process.env.R2_PUBLIC_URL);
+}
 const cspDirectives = {
   ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-  'img-src': ["'self'", 'data:', 'blob:', 'https://*.s3.ap-south-1.amazonaws.com', 'https://images.unsplash.com', 'https://d1843be6r77jim.cloudfront.net'],
+  'img-src': imgSrcDirective,
 };
 if (env === 'local' || env === 'development') {
   cspDirectives['img-src'].push('http://localhost:*');
@@ -118,12 +128,19 @@ app.use(helmet({
   contentSecurityPolicy: { directives: cspDirectives },
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
+const allowedOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map(o => o.trim())
+  : [];
+
 app.use(cors({
   origin: function(origin, callback) {
-    // Allow requests with no origin (mobile apps, curl, etc.)
+    // Allow requests with no origin (mobile apps, curl, server-to-server)
     if (!origin) return callback(null, true);
-    // Allow all origins in development, or whitelist in production
-    return callback(null, true);
+    // In local/development, allow all origins for convenience
+    if (env === 'local' || env === 'development') return callback(null, true);
+    // In production, only allow explicitly listed origins
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error(`CORS: origin ${origin} not allowed`));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
